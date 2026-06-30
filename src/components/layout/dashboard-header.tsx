@@ -274,6 +274,15 @@ export function DashboardHeader({ user, onMenuClick }: DashboardHeaderProps) {
                   <User className="h-4 w-4" />
                   Account security
                 </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive transition-colors hover:bg-muted disabled:opacity-60"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {isLoggingOut ? "Signing out…" : "Sign Out"}
+                </button>
               </div>
             </>
           )}

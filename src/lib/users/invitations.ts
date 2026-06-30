@@ -158,5 +158,19 @@ export async function activateUserWithToken(
     }),
   ]);
 
-  return invitation.user;
+  const activatedUser = await prisma.user.findFirst({
+    where: { id: invitation.userId },
+    include: {
+      tenant: { select: { id: true, name: true, slug: true } },
+      employee: {
+        select: { id: true, firstName: true, lastName: true, jobRole: true },
+      },
+    },
+  });
+
+  if (!activatedUser) {
+    throw new ApiError(500, "Activated account could not be loaded.");
+  }
+
+  return activatedUser;
 }

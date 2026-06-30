@@ -2,12 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PASSWORD_POLICY_HINT } from "@/lib/auth/password";
 
 export default function ActivatePage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
 
@@ -28,10 +27,18 @@ export default function ActivatePage() {
       return;
     }
 
+    // Drop any existing session (e.g. system admin) so activation signs in the right user.
+    void fetch("/api/v1/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    });
+
     async function validate() {
       try {
         const res = await fetch(
-          `/api/v1/auth/activate?token=${encodeURIComponent(token)}`
+          `/api/v1/auth/activate?token=${encodeURIComponent(token)}`,
+          { credentials: "include", cache: "no-store" }
         );
         const data = await res.json();
 
@@ -70,6 +77,8 @@ export default function ActivatePage() {
       const res = await fetch("/api/v1/auth/activate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        cache: "no-store",
         body: JSON.stringify({ token, password }),
       });
 
@@ -80,8 +89,7 @@ export default function ActivatePage() {
         return;
       }
 
-      router.push("/dashboard");
-      router.refresh();
+      window.location.assign("/dashboard");
     } catch {
       setError("Unable to activate account. Please try again.");
     } finally {

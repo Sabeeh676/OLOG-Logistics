@@ -176,9 +176,21 @@ export async function setSessionCookies(user: SessionUser): Promise<string> {
 
 export async function clearSessionCookies(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
-  cookieStore.delete(TENANT_COOKIE);
-  cookieStore.delete(CSRF_COOKIE);
+  const secure = useSecureCookies();
+  const expiredSession = {
+    ...sessionCookieOptions(0),
+    maxAge: 0,
+    expires: new Date(0),
+  };
+  const expiredCsrf = {
+    ...csrfCookieOptions(0),
+    maxAge: 0,
+    expires: new Date(0),
+  };
+
+  cookieStore.set(SESSION_COOKIE, "", { ...expiredSession, secure });
+  cookieStore.set(TENANT_COOKIE, "", { ...expiredSession, secure });
+  cookieStore.set(CSRF_COOKIE, "", { ...expiredCsrf, secure });
 }
 
 export function resolveEffectiveTenantId(
@@ -229,7 +241,44 @@ export function applySessionCookiesToResponse(
 }
 
 export function clearSessionOnResponse(response: NextResponse): void {
-  response.cookies.delete(SESSION_COOKIE);
-  response.cookies.delete(TENANT_COOKIE);
-  response.cookies.delete(CSRF_COOKIE);
+  const secure = useSecureCookies();
+  const expiredSession = {
+    ...sessionCookieOptions(0),
+    maxAge: 0,
+    expires: new Date(0),
+  };
+  const expiredCsrf = {
+    ...csrfCookieOptions(0),
+    maxAge: 0,
+    expires: new Date(0),
+  };
+
+  response.cookies.set(SESSION_COOKIE, "", { ...expiredSession, secure });
+  response.cookies.set(TENANT_COOKIE, "", { ...expiredSession, secure });
+  response.cookies.set(CSRF_COOKIE, "", { ...expiredCsrf, secure });
+}
+
+/** Writes a fresh auth session onto an API/page response (reliable on Netlify/serverless). */
+export async function applyFullSessionToResponse(
+  response: NextResponse,
+  user: SessionUser
+): Promise<void> {
+  const maxAge = env.auth.sessionTimeoutMinutes * 60;
+  const token = await createSessionToken(user);
+  const csrfToken = generateCsrfToken();
+  const secure = useSecureCookies();
+
+  response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(maxAge));
+  response.cookies.set(CSRF_COOKIE, csrfToken, csrfCookieOptions(maxAge));
+
+  if (user.tenantId) {
+    response.cookies.set(TENANT_COOKIE, user.tenantId, sessionCookieOptions(maxAge));
+  } else {
+    response.cookies.set(TENANT_COOKIE, "", {
+      ...sessionCookieOptions(0),
+      maxAge: 0,
+      expires: new Date(0),
+      secure,
+    });
+  }
 }

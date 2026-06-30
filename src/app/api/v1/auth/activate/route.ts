@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { handleApiError, ApiError } from "@/lib/api/errors";
-import { jsonCreated, jsonOk } from "@/lib/api/response";
+import { jsonOk } from "@/lib/api/response";
+import { createAuthenticatedJsonResponse } from "@/lib/auth/auth-response";
 import { hashPassword, validatePasswordStrength } from "@/lib/auth/password";
-import { dbUserToSessionUser, setSessionCookies } from "@/lib/auth/session";
+import { dbUserToSessionUser } from "@/lib/auth/session";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import {
   activateUserWithToken,
@@ -44,12 +45,15 @@ export async function POST(request: Request) {
     }
 
     const sessionUser = dbUserToSessionUser(user);
-    await setSessionCookies(sessionUser);
 
-    return jsonCreated({
-      user: sessionUser,
-      message: "Account activated successfully",
-    });
+    return createAuthenticatedJsonResponse(
+      {
+        user: sessionUser,
+        message: "Account activated successfully",
+      },
+      sessionUser,
+      201
+    );
   } catch (error) {
     return handleApiError(error);
   }
