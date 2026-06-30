@@ -5,6 +5,7 @@ import {
   requireApiRoles,
 } from "@/lib/auth/api-auth";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { resolvePublicAppUrl } from "@/lib/http/public-origin";
 import { createUserInvitation } from "@/lib/users/invitations";
 import { sendEmployeeInviteEmail } from "@/lib/users/invite-email";
 import { provisionUserForEmployee } from "@/lib/users/provision-user";
@@ -13,7 +14,7 @@ import { resolveTenantId } from "@/lib/tenant/context";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function POST(_request: Request, context: RouteContext) {
+export async function POST(request: Request, context: RouteContext) {
   try {
     await requireApiRoles(EMPLOYEE_WRITE_ROLES);
     const tenantId = await resolveTenantId();
@@ -36,7 +37,9 @@ export async function POST(_request: Request, context: RouteContext) {
       lastName: employee.lastName,
     });
 
-    const invite = await createUserInvitation(tenantId, provisioned.userId);
+    const invite = await createUserInvitation(tenantId, provisioned.userId, {
+      appBaseUrl: resolvePublicAppUrl(request),
+    });
 
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },

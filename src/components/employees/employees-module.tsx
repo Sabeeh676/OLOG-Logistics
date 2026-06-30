@@ -3,6 +3,7 @@
 import { Mail, Pencil, Plus, Search, Upload, UserX, X, FolderOpen } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
+import { activationUrlForBrowser } from "@/lib/http/activation-url-client";
 import { ROLE_LABELS } from "@/lib/auth/types";
 import {
   ASSIGNABLE_EMPLOYEE_ROLES,
@@ -212,13 +213,15 @@ export function EmployeesModule({
         message: string;
       }>(`/api/v1/employees/${employee.id}/invite`, { method: "POST" });
 
+      const shareUrl = activationUrlForBrowser(data.activationUrl);
+
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(data.activationUrl);
+        await navigator.clipboard.writeText(shareUrl);
         setImportNotice(
           `Activation link copied for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
         );
       } else {
-        setImportNotice(`${data.message} ${data.activationUrl}`);
+        setImportNotice(`${data.message} ${shareUrl}`);
       }
 
       await refreshEmployees();

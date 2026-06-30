@@ -1,4 +1,26 @@
-import { env } from "@/lib/env";
+/**
+ * Canonical public site URL from environment.
+ * On Netlify, URL is the live site (e.g. olog-logistics.netlify.app) — prefer it over a stale APP_URL.
+ */
+export function resolveConfiguredAppUrl(): string {
+  const netlifySite =
+    process.env.URL?.trim() || process.env.DEPLOY_PRIME_URL?.trim() || "";
+  const configured = process.env.APP_URL?.trim() || "";
+
+  if (process.env.NETLIFY === "true" && netlifySite) {
+    return netlifySite.replace(/\/$/, "");
+  }
+
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+
+  if (netlifySite) {
+    return netlifySite.replace(/\/$/, "");
+  }
+
+  return "http://localhost:3000";
+}
 
 /** Public site URL for invite/activation links (prefers the live request origin). */
 export function resolvePublicAppUrl(request?: Request): string {
@@ -9,14 +31,7 @@ export function resolvePublicAppUrl(request?: Request): string {
     }
   }
 
-  const configured = env.app.url.trim();
-  if (configured) {
-    return configured.replace(/\/$/, "");
-  }
-
-  const netlifyUrl =
-    process.env.URL?.trim() || process.env.DEPLOY_PRIME_URL?.trim() || "";
-  return netlifyUrl.replace(/\/$/, "") || "http://localhost:3000";
+  return resolveConfiguredAppUrl();
 }
 
 function originFromRequest(request: Request): string | null {

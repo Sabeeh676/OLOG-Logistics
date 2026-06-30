@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import type { AdminTenantRecord } from "@/lib/admin/tenants";
+import { activationUrlForBrowser } from "@/lib/http/activation-url-client";
 import { formatAppDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -27,17 +28,6 @@ const EMPTY_FORM: ProvisionFormState = {
   adminFirstName: "",
   adminLastName: "",
 };
-
-/** Use the site you are on, not a stale APP_URL from Netlify env. */
-function activationUrlForBrowser(url: string): string {
-  if (!url || typeof window === "undefined") return url;
-  try {
-    const parsed = new URL(url);
-    return `${window.location.origin}${parsed.pathname}${parsed.search}`;
-  } catch {
-    return url;
-  }
-}
 
 export function TenantsAdminModule({ initialTenants }: TenantsAdminModuleProps) {
   const [tenants, setTenants] = useState(initialTenants);
@@ -153,10 +143,11 @@ export function TenantsAdminModule({ initialTenants }: TenantsAdminModuleProps) 
       });
 
       setMessage(data.message);
-      setActivationUrl(data.activationUrl);
+      const shareUrl = activationUrlForBrowser(data.activationUrl);
+      setActivationUrl(shareUrl);
 
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(data.activationUrl);
+        await navigator.clipboard.writeText(shareUrl);
         setMessage(`${data.message} Link copied to clipboard.`);
       }
     } catch (err) {

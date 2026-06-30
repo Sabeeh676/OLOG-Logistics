@@ -4,6 +4,7 @@
  */
 
 import { isProductionDeploy } from "@/lib/env/production";
+import { resolveConfiguredAppUrl } from "@/lib/http/public-origin";
 
 function required(key: string): string {
   const value = process.env[key];
@@ -25,7 +26,7 @@ export const env = {
 
   app: {
     name: optional("APP_NAME", "OLOG Logistics"),
-    url: optional("APP_URL", "http://localhost:3000"),
+    url: resolveConfiguredAppUrl(),
     port: Number(optional("PORT", "3000")),
   },
 
