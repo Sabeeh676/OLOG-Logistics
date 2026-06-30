@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import {
+  AUTH_SESSION_MUTATION_API_PREFIXES,
   PROTECTED_ROUTE_PREFIXES,
   PUBLIC_ROUTES,
   SYSTEM_ADMIN_ROUTE_PREFIXES,
@@ -29,6 +30,13 @@ export function isProtectedRoute(pathname: string): boolean {
 
 export function isTenantExemptApi(pathname: string): boolean {
   return TENANT_EXEMPT_API_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+/** Login/logout/activate — middleware must not refresh an existing session on these. */
+export function isAuthSessionMutationApi(pathname: string): boolean {
+  return AUTH_SESSION_MUTATION_API_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 }

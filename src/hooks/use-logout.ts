@@ -18,9 +18,9 @@ export function useLogout() {
         throw new Error("Logout failed");
       }
 
-      window.location.assign("/login");
+      window.location.assign("/login?signedOut=1");
     } catch {
-      window.location.assign("/login");
+      window.location.assign("/login?signedOut=1");
     } finally {
       setIsLoggingOut(false);
     }

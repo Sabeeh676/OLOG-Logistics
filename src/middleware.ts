@@ -14,6 +14,7 @@ import {
 import type { AuthSession } from "@/lib/auth/types";
 import {
   getAuthContext,
+  isAuthSessionMutationApi,
   isProtectedRoute,
   isPublicRoute,
   isSystemAdminRoute,
@@ -119,7 +120,7 @@ export async function middleware(request: NextRequest) {
     apiResponse.headers.set("Cache-Control", "no-store");
 
     if (isTenantExemptApi(pathname)) {
-      if (session) {
+      if (session && !isAuthSessionMutationApi(pathname)) {
         return finalizeApiResponse(
           request,
           await withRefreshedSession(request, apiResponse, session)
@@ -166,6 +167,11 @@ export async function middleware(request: NextRequest) {
 
   if (isPublicRoute(pathname)) {
     if (pathname === "/login" && session) {
+      if (request.nextUrl.searchParams.get("signedOut") === "1") {
+        const cleared = applySecurityHeaders(NextResponse.next());
+        clearSessionOnResponse(cleared);
+        return cleared;
+      }
       return applySecurityHeaders(
         NextResponse.redirect(new URL("/dashboard", request.url))
       );

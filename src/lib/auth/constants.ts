@@ -85,11 +85,18 @@ export const PROTECTED_ROUTE_PREFIXES = [
 /** Routes accessible without authentication. */
 export const PUBLIC_ROUTES = ["/", "/login", "/activate"] as const;
 
+/** Auth APIs that set or clear the session — never slide/refresh cookies on these. */
+export const AUTH_SESSION_MUTATION_API_PREFIXES = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/activate",
+  "/api/v1/auth/mfa/verify",
+] as const;
+
 /** API routes that skip tenant header requirement. */
 export const TENANT_EXEMPT_API_PREFIXES = [
   "/api/v1/health",
   "/api/v1/auth/login",
-  "/api/v1/auth/logout",
   "/api/v1/auth/logout",
   "/api/v1/auth/me",
   "/api/v1/auth/roles",
