@@ -1,0 +1,9 @@
+<!-- Layout guide: 1024x1024 app icon safe zone (~80% center). Export as icon-1024.png -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#0f2744"/>
+  <rect x="102" y="102" width="820" height="820" fill="none" stroke="#f97316" stroke-width="4" stroke-dasharray="16 12"/>
+  <circle cx="512" cy="512" r="338" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="8 8"/>
+  <text x="512" y="480" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="48" font-weight="700">OLOG</text>
+  <text x="512" y="560" text-anchor="middle" fill="#f97316" font-family="system-ui,sans-serif" font-size="28">Connect</text>
+  <text x="512" y="920" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="24">1024 � 1024 � icon-1024.png</text>
+</svg>

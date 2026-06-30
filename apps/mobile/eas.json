@@ -1,0 +1,54 @@
+{
+  "cli": {
+    "version": ">= 13.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_IS_PRODUCTION": "false"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_IS_PRODUCTION": "true"
+      }
+    },
+    "pilot": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_IS_PRODUCTION": "true",
+        "EXPO_PUBLIC_API_URL": "http://192.168.18.20:3000",
+        "ANDROID_VERSION_CODE": "10"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_IS_PRODUCTION": "true",
+        "EXPO_PUBLIC_API_URL": "https://app.yourdomain.com"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "REPLACE_WITH_APPLE_ID",
+        "ascAppId": "REPLACE_WITH_APP_STORE_CONNECT_APP_ID"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./google-play-service-account.json",
+        "track": "internal"
+      }
+    }
+  }
+}

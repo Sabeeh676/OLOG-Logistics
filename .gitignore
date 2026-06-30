@@ -30,12 +30,24 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (commit templates only)
 .env*
+!.env.example
+!.env.production.example
+!.env.pilot.example
+!apps/mobile/.env.example
 
 # vercel
 .vercel
 
+# mobile store keys (never commit)
+google-play-service-account.json
+apps/mobile/google-play-service-account.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/uploads
+
+/src/generated/prisma

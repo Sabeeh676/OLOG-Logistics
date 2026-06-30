@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/v1/cron/missed-clock-in",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/v1/cron/license-compliance",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/v1/cron/document-expiry",
+      "schedule": "0 1 * * *"
+    }
+  ]
+}

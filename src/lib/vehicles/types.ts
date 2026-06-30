@@ -1,0 +1,171 @@
+export type VehicleStatus = "ACTIVE" | "OUT_OF_SERVICE" | "MAINTENANCE";
+
+export type VehicleRecord = {
+  id: string;
+  tenantId: string;
+  unitNumber: string;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  licensePlate: string | null;
+  vin: string | null;
+  status: VehicleStatus;
+  insuranceExpiration: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleFormValues = {
+  make: string;
+  model: string;
+  year: string;
+  licensePlate: string;
+  status: VehicleStatus;
+  insuranceExpiration: string;
+  vin: string;
+};
+
+export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
+  ACTIVE: "Active",
+  OUT_OF_SERVICE: "Out of Service",
+  MAINTENANCE: "Maintenance",
+};
+
+import { formatAppDate } from "@/lib/format/date";
+
+export function formatDate(value: string | null): string {
+  return formatAppDate(value);
+}
+
+export function toDateInputValue(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 10);
+}
+
+export function isInsuranceExpired(value: string | null): boolean {
+  if (!value) return false;
+  const exp = new Date(value);
+  if (Number.isNaN(exp.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  exp.setHours(0, 0, 0, 0);
+  return exp < today;
+}
+
+export function isInsuranceExpiringSoon(value: string | null): boolean {
+  if (!value || isInsuranceExpired(value)) return false;
+
+  const exp = new Date(value);
+  if (Number.isNaN(exp.getTime())) return false;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  exp.setHours(0, 0, 0, 0);
+
+  const thirtyDaysFromNow = new Date(today);
+  thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+
+  return exp >= today && exp <= thirtyDaysFromNow;
+}
+
+export type VehicleDisplayStatus = {
+  label: string;
+  className: string;
+};
+
+/** Compliance badge — expired/expiring insurance overrides operational status. */
+export function getVehicleComplianceStatus(vehicle: {
+  status: VehicleStatus;
+  insuranceExpiration: string | null;
+  isActive: boolean;
+}): VehicleDisplayStatus {
+  if (isInsuranceExpired(vehicle.insuranceExpiration)) {
+    return {
+      label: "Non-Compliant",
+      className: "bg-red-50 text-red-700",
+    };
+  }
+
+  if (isInsuranceExpiringSoon(vehicle.insuranceExpiration)) {
+    return {
+      label: "Expiring Soon",
+      className: "bg-yellow-100 text-yellow-800",
+    };
+  }
+
+  if (!vehicle.isActive) {
+    return {
+      label: "Deactivated",
+      className: "bg-slate-100 text-slate-600",
+    };
+  }
+
+  switch (vehicle.status) {
+    case "OUT_OF_SERVICE":
+      return {
+        label: VEHICLE_STATUS_LABELS.OUT_OF_SERVICE,
+        className: "bg-slate-100 text-slate-700",
+      };
+    case "MAINTENANCE":
+      return {
+        label: VEHICLE_STATUS_LABELS.MAINTENANCE,
+        className: "bg-yellow-100 text-yellow-800",
+      };
+    default:
+      return {
+        label: VEHICLE_STATUS_LABELS.ACTIVE,
+        className: "bg-emerald-50 text-emerald-700",
+      };
+  }
+}
+
+export function serializeVehicle(vehicle: {
+  id: string;
+  tenantId: string;
+  unitNumber: string;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  licensePlate: string | null;
+  vin: string | null;
+  status: VehicleStatus;
+  insuranceExpiration: Date | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): VehicleRecord {
+  return {
+    id: vehicle.id,
+    tenantId: vehicle.tenantId,
+    unitNumber: vehicle.unitNumber,
+    make: vehicle.make,
+    model: vehicle.model,
+    year: vehicle.year,
+    licensePlate: vehicle.licensePlate,
+    vin: vehicle.vin,
+    status: vehicle.status,
+    insuranceExpiration: vehicle.insuranceExpiration?.toISOString() ?? null,
+    isActive: vehicle.isActive,
+    createdAt: vehicle.createdAt.toISOString(),
+    updatedAt: vehicle.updatedAt.toISOString(),
+  };
+}
+
+export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
+  return {
+    make: vehicle.make ?? "",
+    model: vehicle.model ?? "",
+    year: vehicle.year ? String(vehicle.year) : "",
+    licensePlate: vehicle.licensePlate ?? "",
+    status: vehicle.status,
+    insuranceExpiration: toDateInputValue(vehicle.insuranceExpiration),
+    vin: vehicle.vin ?? "",
+  };
+}
+
+export function generateUnitNumber(): string {
+  return `TRK-${Date.now().toString(36).toUpperCase()}`;
+}

@@ -1,0 +1,73 @@
+import { handleApiError, ApiError } from "@/lib/api/errors";
+import { jsonCreated } from "@/lib/api/response";
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
+import { getRequestAuditMeta } from "@/lib/audit/request-meta";
+import { recordAuditLog } from "@/lib/audit/service";
+import { loadSessionUserById } from "@/lib/auth/authenticate-user";
+import { verifyMfaForLogin } from "@/lib/auth/mfa";
+import { verifyMfaChallengeToken } from "@/lib/auth/mfa-challenge";
+import {
+  assertMobileAppLoginAllowed,
+  isMobileClientRequest,
+} from "@/lib/auth/mobile-access";
+import { setSessionCookies } from "@/lib/auth/session";
+import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { handleOptionsRequest } from "@/lib/api/handle-options";
+import { mfaVerifyLoginSchema } from "@/lib/validations/auth";
+
+export async function OPTIONS(request: Request) {
+  return handleOptionsRequest(request);
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = mfaVerifyLoginSchema.parse(await request.json());
+    const auditMeta = getRequestAuditMeta(request);
+    const { userId } = await verifyMfaChallengeToken(body.challengeToken);
+
+    const valid = await verifyMfaForLogin(userId, body.code);
+    if (!valid) {
+      throw new ApiError(401, "Invalid authenticator or backup code.");
+    }
+
+    const sessionUser = await loadSessionUserById(userId);
+    if (!sessionUser) {
+      throw new ApiError(401, "Account is not available.");
+    }
+
+    if (isMobileClientRequest(request.headers)) {
+      assertMobileAppLoginAllowed(sessionUser);
+    }
+
+    if (sessionUser.tenantId) {
+      await ensureTenantExists(sessionUser.tenantId);
+    }
+
+    const token = await setSessionCookies(sessionUser);
+
+    if (sessionUser.tenantId) {
+      recordAuditLog({
+        tenantId: sessionUser.tenantId,
+        userId: sessionUser.id,
+        action: AUDIT_ACTIONS.AUTH_LOGIN,
+        entityType: AUDIT_ENTITY_TYPES.USER,
+        entityId: sessionUser.id,
+        ipAndDevice: auditMeta.ipAndDevice,
+        afterData: {
+          email: sessionUser.email,
+          role: sessionUser.role,
+          mfa: true,
+        },
+      });
+    }
+
+    return jsonCreated({
+      user: sessionUser,
+      token,
+      tenantId: sessionUser.tenantId,
+      message: "Authentication successful",
+    });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

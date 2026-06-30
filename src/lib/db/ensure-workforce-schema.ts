@@ -1,0 +1,101 @@
+import { prisma } from "@/lib/prisma";
+
+let workforceSchemaReady = false;
+
+async function columnExists(table: string, column: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<Array<{ exists: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = ${table}
+        AND column_name = ${column}
+    ) AS "exists"
+  `;
+  return Boolean(rows[0]?.exists);
+}
+
+async function tableExists(table: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<Array<{ exists: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = ${table}
+    ) AS "exists"
+  `;
+  return Boolean(rows[0]?.exists);
+}
+
+/**
+ * Idempotent DDL for workforce scheduling fields added after initial deploy.
+ * Safe to call on every scheduling page load when db push was not run yet.
+ */
+export async function ensureWorkforceSchedulingSchema(): Promise<void> {
+  if (workforceSchemaReady) {
+    return;
+  }
+
+  const [hasJobRole, hasCommentsEnabled, hasAckTable] = await Promise.all([
+    columnExists("employees", "job_role"),
+    columnExists("announcements", "comments_enabled"),
+    tableExists("scheduling_compliance_acknowledgments"),
+  ]);
+
+  if (hasJobRole && hasCommentsEnabled && hasAckTable) {
+    workforceSchemaReady = true;
+    return;
+  }
+
+  if (!hasJobRole) {
+    await prisma.$executeRawUnsafe(`
+      DO $$
+      BEGIN
+        CREATE TYPE "SchedulableJobRole" AS ENUM ('DRIVER', 'LEAD_DRIVER', 'DISPATCHER');
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE employees
+      ADD COLUMN IF NOT EXISTS job_role "SchedulableJobRole";
+    `);
+  }
+
+  if (!hasCommentsEnabled) {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE announcements
+      ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT true;
+    `);
+  }
+
+  if (!hasAckTable) {
+    await prisma.$executeRawUnsafe(`
+      DO $$
+      BEGIN
+        CREATE TYPE "SchedulingAcknowledgmentType" AS ENUM ('OVER_40_HOURS', 'OVER_4_DAYS_IN_WEEK');
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS scheduling_compliance_acknowledgments (
+        id UUID PRIMARY KEY,
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+        shift_id UUID,
+        acknowledgment_type "SchedulingAcknowledgmentType" NOT NULL,
+        payday_week_start DATE NOT NULL,
+        acknowledged_by_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        details JSONB,
+        acknowledged_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE INDEX IF NOT EXISTS scheduling_compliance_acknowledgments_tenant_employee_week_idx
+      ON scheduling_compliance_acknowledgments (tenant_id, employee_id, payday_week_start);
+    `);
+  }
+
+  workforceSchemaReady = true;
+}

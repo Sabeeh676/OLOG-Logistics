@@ -1,0 +1,120 @@
+/** How many weeks ahead to auto-generate shift instances. */
+export const DEFAULT_WEEKS_AHEAD = 8;
+
+export const WEEKDAY_OPTIONS = [
+  { value: 1, label: "Mon", short: "M" },
+  { value: 2, label: "Tue", short: "T" },
+  { value: 3, label: "Wed", short: "W" },
+  { value: 4, label: "Thu", short: "T" },
+  { value: 5, label: "Fri", short: "F" },
+  { value: 6, label: "Sat", short: "S" },
+  { value: 0, label: "Sun", short: "S" },
+] as const;
+
+export function parseTimeToMinutes(value: string): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    throw new Error("Invalid time format. Use HH:mm.");
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) {
+    throw new Error("Invalid time value.");
+  }
+  return hours * 60 + minutes;
+}
+
+export function formatMinutesAsTime(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+export function formatDaysOfWeek(days: number[]): string {
+  const sorted = [...days].sort((a, b) => {
+    const rank = (d: number) => (d === 0 ? 7 : d);
+    return rank(a) - rank(b);
+  });
+  return sorted
+    .map((day) => WEEKDAY_OPTIONS.find((option) => option.value === day)?.label ?? "?")
+    .join(", ");
+}
+
+export type WorkScheduleRecord = {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+  startMinutes: number;
+  endMinutes: number;
+  location: string | null;
+  notes: string | null;
+  weeksAhead: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  employee: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    employeeCode: string;
+  };
+};
+
+export type WorkScheduleFormValues = {
+  employeeId: string;
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+  location: string;
+  notes: string;
+  weeksAhead: number;
+};
+
+export function serializeWorkSchedule(schedule: {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  daysOfWeek: number[];
+  startMinutes: number;
+  endMinutes: number;
+  locationName: string | null;
+  notes: string | null;
+  weeksAhead: number;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  employee: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    employeeCode: string;
+  };
+}): WorkScheduleRecord {
+  return {
+    id: schedule.id,
+    tenantId: schedule.tenantId,
+    employeeId: schedule.employeeId,
+    daysOfWeek: schedule.daysOfWeek,
+    startTime: formatMinutesAsTime(schedule.startMinutes),
+    endTime: formatMinutesAsTime(schedule.endMinutes),
+    startMinutes: schedule.startMinutes,
+    endMinutes: schedule.endMinutes,
+    location: schedule.locationName,
+    notes: schedule.notes,
+    weeksAhead: schedule.weeksAhead,
+    isActive: schedule.isActive,
+    createdAt: schedule.createdAt.toISOString(),
+    updatedAt: schedule.updatedAt.toISOString(),
+    employee: schedule.employee,
+  };
+}
+
+export function applyMinutesToDate(day: Date, minutes: number): Date {
+  const result = new Date(day);
+  result.setHours(0, 0, 0, 0);
+  result.setMinutes(minutes);
+  return result;
+}

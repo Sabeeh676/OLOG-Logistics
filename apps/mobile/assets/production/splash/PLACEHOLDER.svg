@@ -1,0 +1,8 @@
+<!-- Layout guide: splash 1284x2778. Export as splash.png -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1284" height="2778" viewBox="0 0 1284 2778">
+  <rect width="1284" height="2778" fill="#0f2744"/>
+  <rect x="142" y="989" width="1000" height="800" fill="none" stroke="#f97316" stroke-width="4" stroke-dasharray="20 14"/>
+  <text x="642" y="1320" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="72" font-weight="700">OLOG Connect</text>
+  <text x="642" y="1420" text-anchor="middle" fill="#f97316" font-family="system-ui,sans-serif" font-size="40">Workforce &amp; Logistics</text>
+  <text x="642" y="2620" text-anchor="middle" fill="#64748b" font-family="system-ui,sans-serif" font-size="28">1284 � 2778 � splash.png</text>
+</svg>

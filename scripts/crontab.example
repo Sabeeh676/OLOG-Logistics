@@ -1,0 +1,10 @@
+# Render / Railway / VPS crontab examples (UTC)
+#
+# Every 10 minutes — missed clock-in alerts
+# */10 * * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh missed-clock-in >> /var/log/olog-cron.log 2>&1
+#
+# Daily at midnight UTC — license compliance scan
+# 0 0 * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh license-compliance >> /var/log/olog-cron.log 2>&1
+#
+# Vercel: use vercel.json (CRON_SECRET is sent as Authorization: Bearer automatically).
+# Docker VPS: docker compose -f docker-compose.prod.yml --profile cron up -d

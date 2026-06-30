@@ -1,0 +1,177 @@
+import { ApiError } from "@/lib/api/errors";
+import { notifyScheduleWeekPublished } from "@/lib/notifications/workforce";
+import { prisma } from "@/lib/prisma";
+import { getTenantSettings } from "@/lib/tenant-settings/service";
+
+export type ShiftPublishFields = {
+  publishedAt: Date | null;
+  publishedByUserId: string | null;
+};
+
+/** One-time migration: existing shifts are treated as already published. */
+export async function ensureShiftPublishBackfill(tenantId: string): Promise<void> {
+  const settings = await prisma.tenantSetting.findUnique({
+    where: { tenantId },
+    select: { schedulePublishMigrated: true },
+  });
+
+  if (settings?.schedulePublishMigrated) {
+    return;
+  }
+
+  await prisma.$executeRaw`
+    UPDATE shifts
+    SET published_at = created_at
+    WHERE tenant_id = ${tenantId}::uuid
+      AND published_at IS NULL
+  `;
+
+  await prisma.tenantSetting.update({
+    where: { tenantId },
+    data: { schedulePublishMigrated: true },
+  });
+}
+
+export async function isSchedulePublishRequired(tenantId: string): Promise<boolean> {
+  const settings = await getTenantSettings(tenantId);
+  return settings.requireSchedulePublish ?? true;
+}
+
+export function isShiftPublished(shift: { publishedAt: Date | null }): boolean {
+  return shift.publishedAt !== null;
+}
+
+export const employeeVisibleShiftFilter = {
+  publishedAt: { not: null },
+} as const;
+
+export async function initialShiftPublishFields(
+  tenantId: string
+): Promise<ShiftPublishFields> {
+  const required = await isSchedulePublishRequired(tenantId);
+  if (required) {
+    return { publishedAt: null, publishedByUserId: null };
+  }
+  return { publishedAt: new Date(), publishedByUserId: null };
+}
+
+/** When publish workflow is on, edits to a published shift revert it to draft. */
+export async function unpublishFieldsOnEdit(
+  tenantId: string,
+  existing: { publishedAt: Date | null }
+): Promise<Partial<ShiftPublishFields> | undefined> {
+  const required = await isSchedulePublishRequired(tenantId);
+  if (!required || existing.publishedAt === null) {
+    return undefined;
+  }
+  return { publishedAt: null, publishedByUserId: null };
+}
+
+export type WeekPublishSummary = {
+  published: number;
+  employeeCount: number;
+  weekStart: string;
+  weekEnd: string;
+};
+
+function parseWeekStart(value: string): Date {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ApiError(400, "Invalid week start date.");
+  }
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+export async function countDraftShiftsInWeek(
+  tenantId: string,
+  weekStartInput: string
+): Promise<number> {
+  const weekStart = parseWeekStart(weekStartInput);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+
+  return prisma.shift.count({
+    where: {
+      tenantId,
+      publishedAt: null,
+      status: { not: "CANCELLED" },
+      startTime: { gte: weekStart, lt: weekEnd },
+    },
+  });
+}
+
+export async function publishWeekShifts(
+  tenantId: string,
+  weekStartInput: string,
+  publishedByUserId: string
+): Promise<WeekPublishSummary> {
+  const required = await isSchedulePublishRequired(tenantId);
+  if (!required) {
+    throw new ApiError(400, "Schedule publish workflow is disabled for this company.");
+  }
+
+  const weekStart = parseWeekStart(weekStartInput);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  const now = new Date();
+
+  const drafts = await prisma.shift.findMany({
+    where: {
+      tenantId,
+      publishedAt: null,
+      status: { not: "CANCELLED" },
+      startTime: { gte: weekStart, lt: weekEnd },
+    },
+    select: {
+      id: true,
+      employeeId: true,
+      startTime: true,
+      endTime: true,
+      locationName: true,
+      status: true,
+    },
+    orderBy: { startTime: "asc" },
+  });
+
+  if (drafts.length === 0) {
+    throw new ApiError(400, "No draft shifts in this week to publish.");
+  }
+
+  await prisma.shift.updateMany({
+    where: {
+      id: { in: drafts.map((shift) => shift.id) },
+      tenantId,
+    },
+    data: {
+      publishedAt: now,
+      publishedByUserId,
+    },
+  });
+
+  const byEmployee = new Map<string, string[]>();
+  for (const shift of drafts) {
+    if (!shift.employeeId || shift.status !== "ASSIGNED") continue;
+    const existing = byEmployee.get(shift.employeeId) ?? [];
+    existing.push(shift.id);
+    byEmployee.set(shift.employeeId, existing);
+  }
+
+  for (const [employeeId, shiftIds] of byEmployee) {
+    void notifyScheduleWeekPublished({
+      tenantId,
+      employeeId,
+      shiftIds,
+      weekStart,
+    }).catch((error) => {
+      console.error("[notify:schedule-published]", error);
+    });
+  }
+
+  return {
+    published: drafts.length,
+    employeeCount: byEmployee.size,
+    weekStart: weekStart.toISOString(),
+    weekEnd: weekEnd.toISOString(),
+  };
+}

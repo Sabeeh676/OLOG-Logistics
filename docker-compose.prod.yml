@@ -1,0 +1,101 @@
+# Production stack for OLOG Logistics (VPS / Render / AWS EC2 / self-hosted Docker).
+# Usage:
+#   cp .env.production.example .env.production
+#   # Edit secrets and APP_URL, then:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_IS_PRODUCTION: "true"
+        IS_PRODUCTION: "true"
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      IS_PRODUCTION: "true"
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-olog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:-olog_logistics}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-olog} -d ${POSTGRES_DB:-olog_logistics}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot: validate env + sync schema
+  # docker compose -f docker-compose.prod.yml --env-file .env.production --profile init run --rm init
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      IS_PRODUCTION: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "npx tsx scripts/validate-production-env.ts &&
+             npx prisma db push &&
+             npx tsx scripts/verify-production-database.ts &&
+             echo 'Schema synced and verified clean. Run: npm run db:bootstrap-admin'"
+    profiles:
+      - init
+
+  # Optional VPS cron runner — triggers secured API endpoints on a schedule.
+  cron:
+    image: curlimages/curl:8.12.1
+    env_file:
+      - .env.production
+    environment:
+      APP_URL: ${APP_URL:?Set APP_URL in .env.production}
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env.production}
+    entrypoint: ["/bin/sh", "/scripts/cron-loop.sh"]
+    volumes:
+      - ./scripts/cron-loop.sh:/scripts/cron-loop.sh:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles:
+      - cron
+
+volumes:
+  postgres_data:
