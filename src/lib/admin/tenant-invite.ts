@@ -15,7 +15,8 @@ export type ResendTenantAdminInviteResult = {
 
 /** Issues a fresh company-admin activation link for a provisioned tenant. */
 export async function resendTenantAdminInvite(
-  tenantId: string
+  tenantId: string,
+  options?: { appBaseUrl?: string }
 ): Promise<ResendTenantAdminInviteResult> {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
@@ -57,7 +58,7 @@ export async function resendTenantAdminInvite(
     );
   }
 
-  const invite = await createUserInvitation(tenant.id, adminUser.id);
+  const invite = await createUserInvitation(tenant.id, adminUser.id, options);
   const adminName = adminUser.employee
     ? `${adminUser.employee.firstName} ${adminUser.employee.lastName}`.trim()
     : adminUser.email;

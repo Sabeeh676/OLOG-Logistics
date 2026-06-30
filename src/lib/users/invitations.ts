@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { ApiError } from "@/lib/api/errors";
-import { env } from "@/lib/env";
+import { resolvePublicAppUrl } from "@/lib/http/public-origin";
 import { prisma } from "@/lib/prisma";
 import { withTenant } from "@/lib/tenant/context";
 
@@ -10,15 +10,19 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function buildActivationUrl(token: string): string {
-  const base = env.app.url.replace(/\/$/, "");
+export function buildActivationUrl(
+  token: string,
+  appBaseUrl?: string
+): string {
+  const base = (appBaseUrl ?? resolvePublicAppUrl()).replace(/\/$/, "");
   return `${base}/activate?token=${encodeURIComponent(token)}`;
 }
 
 /** Issues a single-use activation link for a provisioned user. */
 export async function createUserInvitation(
   tenantId: string,
-  userId: string
+  userId: string,
+  options?: { appBaseUrl?: string }
 ): Promise<{ token: string; activationUrl: string; expiresAt: Date }> {
   const user = await prisma.user.findFirst({
     where: { id: userId, tenantId, isActive: true },
@@ -52,7 +56,7 @@ export async function createUserInvitation(
 
   return {
     token,
-    activationUrl: buildActivationUrl(token),
+    activationUrl: buildActivationUrl(token, options?.appBaseUrl),
     expiresAt,
   };
 }

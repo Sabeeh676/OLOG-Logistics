@@ -111,7 +111,8 @@ async function resolveUniqueSlug(preferred: string): Promise<string> {
 }
 
 export async function provisionTenant(
-  input: ProvisionTenantInput
+  input: ProvisionTenantInput,
+  options?: { appBaseUrl?: string }
 ): Promise<ProvisionTenantResult> {
   const name = input.name.trim();
   const adminEmail = input.adminEmail.trim().toLowerCase();
@@ -187,7 +188,7 @@ export async function provisionTenant(
 
   await ensureLeaveBalances(tenant.id, adminEmployeeId);
 
-  const invite = await createUserInvitation(tenant.id, adminUserId);
+  const invite = await createUserInvitation(tenant.id, adminUserId, options);
 
   sendTenantAdminOnboardingEmail({
     to: adminEmail,

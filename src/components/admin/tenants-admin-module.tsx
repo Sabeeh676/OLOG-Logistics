@@ -28,6 +28,17 @@ const EMPTY_FORM: ProvisionFormState = {
   adminLastName: "",
 };
 
+/** Use the site you are on, not a stale APP_URL from Netlify env. */
+function activationUrlForBrowser(url: string): string {
+  if (!url || typeof window === "undefined") return url;
+  try {
+    const parsed = new URL(url);
+    return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return url;
+  }
+}
+
 export function TenantsAdminModule({ initialTenants }: TenantsAdminModuleProps) {
   const [tenants, setTenants] = useState(initialTenants);
   const [refreshing, setRefreshing] = useState(false);
@@ -115,7 +126,7 @@ export function TenantsAdminModule({ initialTenants }: TenantsAdminModuleProps) 
 
         setTenants((current) => [data.tenant, ...current]);
         setMessage(data.message);
-        setActivationUrl(data.activationUrl);
+        setActivationUrl(activationUrlForBrowser(data.activationUrl));
         setProvisionForm(EMPTY_FORM);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to provision tenant.");

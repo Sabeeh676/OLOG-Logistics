@@ -149,19 +149,21 @@ export function DashboardHeader({ user, onMenuClick }: DashboardHeaderProps) {
           />
         </div>
 
-        {/* Dedicated mobile sign-out — always visible, never buried in dropdown */}
+        {/* Sign out — visible on all screen sizes */}
         <button
           type="button"
           onClick={handleLogout}
           disabled={isLoggingOut}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-navy-muted/50 px-2.5 text-xs font-medium text-white/90 transition-colors hover:border-orange/40 hover:bg-navy-muted hover:text-white disabled:opacity-60 lg:hidden"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-navy-muted/50 px-2.5 text-xs font-medium text-white/90 transition-colors hover:border-orange/40 hover:bg-navy-muted hover:text-white disabled:opacity-60"
           aria-label="Sign out"
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          <span>Sign Out</span>
+          <span className="hidden sm:inline">
+            {isLoggingOut ? "Signing out…" : "Sign Out"}
+          </span>
         </button>
 
-        {/* Profile menu — desktop/tablet; logout also available here on lg+ */}
+        {/* Profile menu — desktop */}
         <div className="relative hidden lg:block">
           <button
             type="button"

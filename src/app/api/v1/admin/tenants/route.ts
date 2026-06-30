@@ -6,6 +6,7 @@ import {
 } from "@/lib/admin/tenants";
 import { requireApiRoles } from "@/lib/auth/api-auth";
 import { provisionTenantSchema } from "@/lib/validations/admin";
+import { resolvePublicAppUrl } from "@/lib/http/public-origin";
 
 export async function GET() {
   try {
@@ -21,7 +22,9 @@ export async function POST(request: Request) {
   try {
     await requireApiRoles(["SYSTEM_ADMIN"]);
     const body = provisionTenantSchema.parse(await request.json());
-    const result = await provisionTenant(body);
+    const result = await provisionTenant(body, {
+      appBaseUrl: resolvePublicAppUrl(request),
+    });
 
     return jsonCreated({
       tenant: result.tenant,
