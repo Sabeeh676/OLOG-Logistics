@@ -6,6 +6,7 @@ import {
   assertVehicleAssignable,
 } from "@/lib/dispatch/compliance";
 import { serializeRoute } from "@/lib/dispatch/types";
+import { notifyDriverForRouteChange } from "@/lib/dispatch/notify";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { updateRouteSchema } from "@/lib/validations/routes";
@@ -102,6 +103,27 @@ export async function PATCH(request: Request, context: RouteContext) {
             : undefined,
       },
       include: routeInclude,
+    });
+
+    void notifyDriverForRouteChange({
+      tenantId,
+      previous: {
+        driverId: existing.driverId,
+        vehicleId: existing.vehicleId,
+        status: existing.status,
+      },
+      route: {
+        id: route.id,
+        routeNumber: route.routeNumber,
+        origin: route.origin,
+        destination: route.destination,
+        status: route.status,
+        driverId: route.driverId,
+        vehicleId: route.vehicleId,
+        vehicle: route.vehicle,
+      },
+    }).catch((error) => {
+      console.error("[notify:dispatch-updated]", error);
     });
 
     return jsonOk(serializeRoute(route));

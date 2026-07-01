@@ -181,6 +181,24 @@ export function DispatchModule({
     }
   }
 
+  async function updateRouteAssignment(
+    id: string,
+    patch: { driverId?: string | null; vehicleId?: string | null }
+  ) {
+    setActionId(id);
+    try {
+      await apiClient(`/api/v1/routes/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      await refreshRoutes();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to update assignment");
+    } finally {
+      setActionId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -366,12 +384,54 @@ export function DispatchModule({
                         {route.destination}
                       </td>
                       <td className="px-4 py-3">
-                        {route.driver
-                          ? formatFullName(route.driver.firstName, route.driver.lastName)
-                          : "—"}
+                        {canManage && route.status !== "DELIVERED" && route.status !== "CANCELLED" ? (
+                          <select
+                            value={route.driverId ?? ""}
+                            disabled={isBusy}
+                            onChange={(e) =>
+                              void updateRouteAssignment(route.id, {
+                                driverId: e.target.value || null,
+                              })
+                            }
+                            className="w-full min-w-[9rem] rounded-md border border-input px-2 py-1.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20 disabled:opacity-60"
+                          >
+                            <option value="">Unassigned</option>
+                            {drivers.map((driver) => (
+                              <option key={driver.id} value={driver.id} disabled={!driver.compliant}>
+                                {driver.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : route.driver ? (
+                          formatFullName(route.driver.firstName, route.driver.lastName)
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-4 py-3">
-                        {route.vehicle ? formatVehicleLabel(route.vehicle) : "—"}
+                        {canManage && route.status !== "DELIVERED" && route.status !== "CANCELLED" ? (
+                          <select
+                            value={route.vehicleId ?? ""}
+                            disabled={isBusy}
+                            onChange={(e) =>
+                              void updateRouteAssignment(route.id, {
+                                vehicleId: e.target.value || null,
+                              })
+                            }
+                            className="w-full min-w-[9rem] rounded-md border border-input px-2 py-1.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20 disabled:opacity-60"
+                          >
+                            <option value="">Unassigned</option>
+                            {vehicles.map((vehicle) => (
+                              <option key={vehicle.id} value={vehicle.id} disabled={!vehicle.compliant}>
+                                {vehicle.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : route.vehicle ? (
+                          formatVehicleLabel(route.vehicle)
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span

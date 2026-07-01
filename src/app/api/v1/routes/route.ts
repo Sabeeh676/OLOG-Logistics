@@ -5,6 +5,7 @@ import {
   assertDriverAssignable,
   assertVehicleAssignable,
 } from "@/lib/dispatch/compliance";
+import { notifyDriverForRouteChange } from "@/lib/dispatch/notify";
 import {
   generateRouteNumber,
   serializeRoute,
@@ -85,6 +86,27 @@ export async function POST(request: Request) {
         deployedAt: body.status === "EN_ROUTE" ? new Date() : undefined,
       }),
       include: routeInclude,
+    });
+
+    void notifyDriverForRouteChange({
+      tenantId,
+      previous: {
+        driverId: null,
+        vehicleId: null,
+        status: "PENDING",
+      },
+      route: {
+        id: route.id,
+        routeNumber: route.routeNumber,
+        origin: route.origin,
+        destination: route.destination,
+        status: route.status,
+        driverId: route.driverId,
+        vehicleId: route.vehicleId,
+        vehicle: route.vehicle,
+      },
+    }).catch((error) => {
+      console.error("[notify:dispatch-assigned]", error);
     });
 
     return jsonCreated(serializeRoute(route));

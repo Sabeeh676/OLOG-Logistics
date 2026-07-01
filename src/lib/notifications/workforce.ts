@@ -595,6 +595,141 @@ export async function notifyShiftUpdated(input: {
   }
 }
 
+export async function notifyDispatchAssigned(input: {
+  tenantId: string;
+  employeeId: string;
+  routeId: string;
+  routeNumber: string;
+  origin: string;
+  destination: string;
+  vehicleLabel: string | null;
+  deployed: boolean;
+}): Promise<void> {
+  const employee = await prisma.employee.findFirst({
+    where: { id: input.employeeId, tenantId: input.tenantId, isActive: true },
+    select: { email: true, firstName: true, lastName: true, userId: true },
+  });
+
+  if (!employee) return;
+
+  const name = formatFullName(employee.firstName, employee.lastName);
+  const routeLine = `${input.origin} → ${input.destination}`;
+  const vehicleLine = input.vehicleLabel ? ` Vehicle: ${input.vehicleLabel}.` : "";
+  const title = input.deployed ? "Dispatch deployed" : "New dispatch assigned";
+  const intro = input.deployed
+    ? "Your dispatch is now active:"
+    : "You have been assigned to a dispatch:";
+  const dashboardUrl = `${env.app.url}/dashboard`;
+
+  if (employee.email) {
+    queueEmail({
+      to: employee.email,
+      subject: `${title} — OLOG Logistics`,
+      text: [
+        `Hi ${name},`,
+        "",
+        intro,
+        `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
+        "",
+        `Open the app: ${dashboardUrl}`,
+        "",
+        "— OLOG Logistics",
+      ].join("\n"),
+      html: `
+        <p>Hi ${name},</p>
+        <p>${intro}</p>
+        <p><strong>Route ${input.routeNumber}</strong><br/>${routeLine}${vehicleLine ? `<br/>${vehicleLine.trim()}` : ""}</p>
+        <p><a href="${dashboardUrl}">Open OLOG Logistics</a></p>
+        <p>— OLOG Logistics</p>
+      `,
+    });
+  }
+
+  if (!employee.userId) return;
+
+  queueNotification({
+    tenantId: input.tenantId,
+    audience: "USER",
+    userId: employee.userId,
+    title,
+    message: `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
+    href: "/dashboard",
+  });
+
+  queueUserPush({
+    tenantId: input.tenantId,
+    userId: employee.userId,
+    title,
+    body: `${input.routeNumber}: ${routeLine}`,
+    data: { screen: "HomeTab", routeId: input.routeId },
+  });
+}
+
+export async function notifyDispatchUpdated(input: {
+  tenantId: string;
+  employeeId: string;
+  routeId: string;
+  routeNumber: string;
+  origin: string;
+  destination: string;
+  vehicleLabel: string | null;
+}): Promise<void> {
+  const employee = await prisma.employee.findFirst({
+    where: { id: input.employeeId, tenantId: input.tenantId, isActive: true },
+    select: { email: true, firstName: true, lastName: true, userId: true },
+  });
+
+  if (!employee) return;
+
+  const name = formatFullName(employee.firstName, employee.lastName);
+  const routeLine = `${input.origin} → ${input.destination}`;
+  const vehicleLine = input.vehicleLabel ? ` Vehicle: ${input.vehicleLabel}.` : "";
+  const dashboardUrl = `${env.app.url}/dashboard`;
+
+  if (employee.email) {
+    queueEmail({
+      to: employee.email,
+      subject: "Dispatch updated — OLOG Logistics",
+      text: [
+        `Hi ${name},`,
+        "",
+        "Your dispatch assignment was updated:",
+        `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
+        "",
+        `Open the app: ${dashboardUrl}`,
+        "",
+        "— OLOG Logistics",
+      ].join("\n"),
+      html: `
+        <p>Hi ${name},</p>
+        <p>Your dispatch assignment was updated:</p>
+        <p><strong>Route ${input.routeNumber}</strong><br/>${routeLine}${vehicleLine ? `<br/>${vehicleLine.trim()}` : ""}</p>
+        <p><a href="${dashboardUrl}">Open OLOG Logistics</a></p>
+        <p>— OLOG Logistics</p>
+      `,
+    });
+  }
+
+  if (!employee.userId) return;
+
+  queueNotification({
+    tenantId: input.tenantId,
+    audience: "USER",
+    userId: employee.userId,
+    title: "Dispatch updated",
+    message: `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
+    href: "/dashboard",
+  });
+
+  queueUserPush({
+    tenantId: input.tenantId,
+    userId: employee.userId,
+    title: "Dispatch updated",
+    body: `${input.routeNumber}: ${routeLine}`,
+    data: { screen: "HomeTab", routeId: input.routeId },
+  });
+}
+
 export async function notifyLeaveSubmitted(
   tenantId: string,
   request: LeaveRequestRecord
