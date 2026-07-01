@@ -112,6 +112,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       assignedEmployeeId != null && assignedEmployeeId !== existing.employeeId;
 
     const unpublishFields = await unpublishFieldsOnEdit(tenantId, existing);
+    const publishOnAssign =
+      isNewAssignment && assignedEmployeeId
+        ? { publishedAt: new Date(), publishedByUserId: session.user.id }
+        : {};
 
     const shift = await prisma.$transaction(async (tx) => {
       if (isNewAssignment) {
@@ -143,6 +147,7 @@ export async function PATCH(request: Request, context: RouteContext) {
             isNewAssignment && assignedEmployeeId ? false : body.isOpen,
           status: body.status ?? status,
           ...unpublishFields,
+          ...publishOnAssign,
         },
         include: shiftInclude,
       });

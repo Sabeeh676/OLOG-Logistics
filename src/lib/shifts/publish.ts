@@ -48,11 +48,42 @@ export const employeeVisibleShiftFilter = {
 export async function initialShiftPublishFields(
   tenantId: string
 ): Promise<ShiftPublishFields> {
+  return resolveShiftPublishFields(tenantId, { hasAssignee: false });
+}
+
+/** Assigned shifts are visible to employees immediately; only unassigned planning rows stay draft. */
+export async function resolveShiftPublishFields(
+  tenantId: string,
+  options: { hasAssignee: boolean; publishedByUserId?: string | null }
+): Promise<ShiftPublishFields> {
   const required = await isSchedulePublishRequired(tenantId);
-  if (required) {
-    return { publishedAt: null, publishedByUserId: null };
+
+  if (!required || options.hasAssignee) {
+    return {
+      publishedAt: new Date(),
+      publishedByUserId: options.publishedByUserId ?? null,
+    };
   }
-  return { publishedAt: new Date(), publishedByUserId: null };
+
+  return { publishedAt: null, publishedByUserId: null };
+}
+
+/** Repairs assigned shifts that were saved as drafts before auto-publish on assignment. */
+export async function publishAssignedDraftShiftsForEmployee(
+  tenantId: string,
+  employeeId: string
+): Promise<number> {
+  const result = await prisma.shift.updateMany({
+    where: {
+      tenantId,
+      employeeId,
+      status: "ASSIGNED",
+      publishedAt: null,
+    },
+    data: { publishedAt: new Date() },
+  });
+
+  return result.count;
 }
 
 /** When publish workflow is on, edits to a published shift revert it to draft. */

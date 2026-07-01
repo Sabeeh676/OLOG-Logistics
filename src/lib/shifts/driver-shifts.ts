@@ -1,4 +1,4 @@
-import { employeeVisibleShiftFilter } from "@/lib/shifts/publish";
+import { employeeVisibleShiftFilter, publishAssignedDraftShiftsForEmployee } from "@/lib/shifts/publish";
 import { prisma } from "@/lib/prisma";
 import {
   serializeDriverShift,
@@ -30,6 +30,8 @@ export async function listDriverAssignedShifts(
   tenantId: string,
   employeeId: string
 ): Promise<DriverShiftRecord[]> {
+  await publishAssignedDraftShiftsForEmployee(tenantId, employeeId);
+
   const shifts = await prisma.shift.findMany({
     where: {
       tenantId,

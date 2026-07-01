@@ -8,7 +8,7 @@ import { requireCoordinatorSession } from "@/lib/auth/dispatcher-auth";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import { notifyShiftAssigned } from "@/lib/notifications/workforce";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
-import { initialShiftPublishFields, isShiftPublished } from "@/lib/shifts/publish";
+import { isShiftPublished, resolveShiftPublishFields } from "@/lib/shifts/publish";
 import {
   deriveShiftStatus,
   parseShiftDateTime,
@@ -106,7 +106,10 @@ export async function POST(request: Request) {
       }
     }
 
-    const publishFields = await initialShiftPublishFields(tenantId);
+    const publishFields = await resolveShiftPublishFields(tenantId, {
+      hasAssignee: Boolean(assignedEmployeeId),
+      publishedByUserId: session.user.id,
+    });
 
     const shift = await prisma.shift.create({
       data: withTenant(tenantId, {

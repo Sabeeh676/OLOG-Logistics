@@ -13,6 +13,7 @@ import { formatFullName } from "@/lib/employees/types";
 import { formatAppDate, formatAppTime } from "@/lib/format/date";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave/types";
 import { prisma } from "@/lib/prisma";
+import { employeeVisibleShiftFilter, publishAssignedDraftShiftsForEmployee } from "@/lib/shifts/publish";
 
 const ON_DUTY_PUNCH_TYPES = new Set(["CLOCK_IN", "BREAK_START", "BREAK_END"]);
 const RECENT_INSPECTION_DAYS = 30;
@@ -581,6 +582,8 @@ export async function getEmployeeDashboardMetrics(
   tenantId: string,
   employeeId: string
 ): Promise<EmployeeDashboardMetrics> {
+  await publishAssignedDraftShiftsForEmployee(tenantId, employeeId);
+
   const now = new Date();
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
@@ -596,8 +599,9 @@ export async function getEmployeeDashboardMetrics(
       where: {
         tenantId,
         employeeId,
-        status: { in: ["ASSIGNED", "UNASSIGNED"] },
+        status: { in: ["ASSIGNED", "COMPLETED"] },
         startTime: { gte: now, lte: horizon },
+        ...employeeVisibleShiftFilter,
       },
     }),
     countOpenShifts(tenantId),
@@ -605,8 +609,9 @@ export async function getEmployeeDashboardMetrics(
       where: {
         tenantId,
         employeeId,
-        status: { not: "CANCELLED" },
+        status: { in: ["ASSIGNED", "COMPLETED"] },
         startTime: { gte: todayStart, lte: todayEnd },
+        ...employeeVisibleShiftFilter,
       },
     }),
     prisma.timePunch.findMany({

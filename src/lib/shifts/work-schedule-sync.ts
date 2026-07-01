@@ -1,4 +1,4 @@
-import { initialShiftPublishFields } from "@/lib/shifts/publish";
+import { resolveShiftPublishFields } from "@/lib/shifts/publish";
 import { ApiError } from "@/lib/api/errors";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import { findApprovedLeaveConflicts } from "@/lib/leave/service";
@@ -106,7 +106,9 @@ export async function syncGeneratedShiftsForSchedule(
       });
 
       if (!conflict) {
-        const publishFields = await initialShiftPublishFields(tenantId);
+        const publishFields = await resolveShiftPublishFields(tenantId, {
+          hasAssignee: true,
+        });
         await db.shift.create({
           data: withTenant(tenantId, {
             employeeId: schedule.employeeId,

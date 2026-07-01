@@ -1,7 +1,7 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/prisma";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
-import { initialShiftPublishFields } from "@/lib/shifts/publish";
+import { resolveShiftPublishFields } from "@/lib/shifts/publish";
 import { deriveShiftStatus, serializeShift } from "@/lib/shifts/types";
 import { withTenant } from "@/lib/tenant/context";
 
@@ -83,7 +83,9 @@ export async function copyWeekShifts(
     }
 
     const status = deriveShiftStatus(assignedEmployeeId, shift.status);
-    const publishFields = await initialShiftPublishFields(tenantId);
+    const publishFields = await resolveShiftPublishFields(tenantId, {
+      hasAssignee: Boolean(assignedEmployeeId),
+    });
 
     const newShift = await prisma.shift.create({
       data: withTenant(tenantId, {

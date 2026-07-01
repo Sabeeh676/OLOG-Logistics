@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api/errors";
-import { initialShiftPublishFields } from "@/lib/shifts/publish";
+import { resolveShiftPublishFields } from "@/lib/shifts/publish";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import { deriveShiftStatus, serializeShift } from "@/lib/shifts/types";
 import {
@@ -144,7 +144,9 @@ export async function applyShiftTemplate(
       notes: template.notes,
       status: deriveShiftStatus(assignedEmployeeId),
       isOpen: input.isOpen ?? !assignedEmployeeId,
-      ...(await initialShiftPublishFields(tenantId)),
+      ...(await resolveShiftPublishFields(tenantId, {
+        hasAssignee: Boolean(assignedEmployeeId),
+      })),
     }),
     include: {
       employee: {

@@ -5,7 +5,7 @@ import { resolveEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { formatFullName } from "@/lib/employees/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
-import { employeeVisibleShiftFilter } from "@/lib/shifts/publish";
+import { employeeVisibleShiftFilter, publishAssignedDraftShiftsForEmployee } from "@/lib/shifts/publish";
 import { serializeShift } from "@/lib/shifts/types";
 import { syncWorkSchedulesForEmployee } from "@/lib/shifts/work-schedule-sync";
 
@@ -29,6 +29,7 @@ export default async function MySchedulePage() {
 
   if (employee) {
     await syncWorkSchedulesForEmployee(tenantId, employee.id);
+    await publishAssignedDraftShiftsForEmployee(tenantId, employee.id);
   }
 
   const shifts = employee
