@@ -254,7 +254,54 @@ export function DispatchModule({
             <h3 className="text-lg font-semibold text-navy">Create Dispatch</h3>
           </div>
 
-          <form onSubmit={handleCreate} className="grid gap-4 lg:grid-cols-2">
+          <form onSubmit={handleCreate} className="space-y-5">
+            <div className="rounded-xl border border-orange/20 bg-orange/5 p-4">
+              <p className="text-sm font-semibold text-navy">Dispatch window</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Required — the assigned driver gets this time block on My Schedule
+                automatically.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="scheduledStartAt"
+                    className="mb-1.5 block text-sm font-medium text-navy"
+                  >
+                    Start date & time
+                  </label>
+                  <input
+                    id="scheduledStartAt"
+                    type="datetime-local"
+                    required
+                    value={form.scheduledStartAt}
+                    onChange={(e) =>
+                      setForm({ ...form, scheduledStartAt: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-input bg-white px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="scheduledEndAt"
+                    className="mb-1.5 block text-sm font-medium text-navy"
+                  >
+                    End date & time
+                  </label>
+                  <input
+                    id="scheduledEndAt"
+                    type="datetime-local"
+                    required
+                    value={form.scheduledEndAt}
+                    onChange={(e) =>
+                      setForm({ ...form, scheduledEndAt: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-input bg-white px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
             <div>
               <label htmlFor="origin" className="mb-1.5 block text-sm font-medium text-navy">
                 Origin
@@ -284,48 +331,6 @@ export function DispatchModule({
                 placeholder="e.g. Houston Terminal B"
                 className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
               />
-            </div>
-
-            <div>
-              <label
-                htmlFor="scheduledStartAt"
-                className="mb-1.5 block text-sm font-medium text-navy"
-              >
-                Start date & time
-              </label>
-              <input
-                id="scheduledStartAt"
-                type="datetime-local"
-                required
-                value={form.scheduledStartAt}
-                onChange={(e) =>
-                  setForm({ ...form, scheduledStartAt: e.target.value })
-                }
-                className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="scheduledEndAt"
-                className="mb-1.5 block text-sm font-medium text-navy"
-              >
-                End date & time
-              </label>
-              <input
-                id="scheduledEndAt"
-                type="datetime-local"
-                required
-                value={form.scheduledEndAt}
-                onChange={(e) =>
-                  setForm({ ...form, scheduledEndAt: e.target.value })
-                }
-                className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                When a driver is assigned, this window is added to their schedule
-                automatically.
-              </p>
             </div>
 
             <div>
@@ -371,8 +376,9 @@ export function DispatchModule({
                 Vehicles with expired insurance are disabled as Non-Compliant.
               </p>
             </div>
+            </div>
 
-            <div className="lg:col-span-2">
+            <div>
               <label htmlFor="notes" className="mb-1.5 block text-sm font-medium text-navy">
                 Notes (optional)
               </label>
@@ -386,11 +392,9 @@ export function DispatchModule({
               />
             </div>
 
-            {error && (
-              <p className="text-sm text-destructive lg:col-span-2">{error}</p>
-            )}
+            {error && <p className="text-sm text-destructive">{error}</p>}
 
-            <div className="lg:col-span-2">
+            <div>
               <button
                 type="submit"
                 disabled={saving}

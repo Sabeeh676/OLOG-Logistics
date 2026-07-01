@@ -11,6 +11,7 @@ import {
   generateRouteNumber,
   serializeRoute,
 } from "@/lib/dispatch/types";
+import { ensureDispatchRouteSchema } from "@/lib/db/ensure-dispatch-route-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { parseShiftDateTime } from "@/lib/shifts/types";
 import { prisma } from "@/lib/prisma";
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
     const session = await requireCoordinatorSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureDispatchRouteSchema();
     const body = createRouteSchema.parse(await request.json());
 
     const scheduledStartAt = parseShiftDateTime(body.scheduledStartAt);

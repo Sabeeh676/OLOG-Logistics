@@ -5,6 +5,7 @@ import {
   listRouteAssignableVehicles,
 } from "@/lib/dispatch/route-drivers";
 import { serializeRoute } from "@/lib/dispatch/types";
+import { ensureDispatchRouteSchema } from "@/lib/db/ensure-dispatch-route-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 
@@ -26,6 +27,7 @@ export default async function DispatchPage() {
   }
 
   await ensureTenantExists(tenantId);
+  await ensureDispatchRouteSchema();
 
   const [routes, drivers, vehicles] = await Promise.all([
     prisma.route.findMany({

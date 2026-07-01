@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/errors";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
+import { ensureDispatchRouteSchema } from "@/lib/db/ensure-dispatch-route-schema";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import { resolveShiftPublishFields } from "@/lib/shifts/publish";
 import { deriveShiftStatus } from "@/lib/shifts/types";
@@ -40,6 +41,7 @@ export async function syncDispatchRouteSchedule(
   options?: { publishedByUserId?: string | null }
 ): Promise<string | null> {
   await ensureWorkforceSchedulingSchema();
+  await ensureDispatchRouteSchema();
 
   if (route.status === "CANCELLED") {
     if (route.shiftId) {

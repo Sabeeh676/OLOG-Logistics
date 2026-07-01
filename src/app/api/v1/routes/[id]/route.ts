@@ -9,6 +9,7 @@ import { serializeRoute } from "@/lib/dispatch/types";
 import { notifyDriverForRouteChange } from "@/lib/dispatch/notify";
 import { syncDispatchRouteSchedule } from "@/lib/dispatch/schedule-sync";
 import { parseShiftDateTime } from "@/lib/shifts/types";
+import { ensureDispatchRouteSchema } from "@/lib/db/ensure-dispatch-route-schema";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { updateRouteSchema } from "@/lib/validations/routes";
@@ -63,6 +64,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const session = await requireCoordinatorSession();
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
+    await ensureDispatchRouteSchema();
     const body = updateRouteSchema.parse(await request.json());
 
     const existing = await prisma.route.findFirst({ where: { id, tenantId } });

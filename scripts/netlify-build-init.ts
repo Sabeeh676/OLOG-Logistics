@@ -32,7 +32,7 @@ function main(): void {
   }
 
   console.log("[netlify:init] Syncing Prisma schema to database...");
-  run("npx", ["prisma", "db", "push"]);
+  run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
 
   const email = process.env.BOOTSTRAP_SYSTEM_ADMIN_EMAIL?.trim();
   if (!email) {
