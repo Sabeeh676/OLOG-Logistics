@@ -15,6 +15,7 @@ export function inferCategoryFromTitle(title: string): NotificationCategory {
   const lower = title.toLowerCase();
   if (lower.includes("announcement")) return "ANNOUNCEMENT";
   if (lower.includes("message") || lower.includes("chat")) return "MESSAGE";
+  if (lower.includes("dispatch") || lower.includes("route")) return "SHIFT";
   if (lower.includes("shift")) return "SHIFT";
   if (lower.includes("leave")) return "LEAVE";
   if (lower.includes("timesheet")) return "TIMESHEET";

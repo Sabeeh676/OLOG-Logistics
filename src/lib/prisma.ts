@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 28;
+const PRISMA_CLIENT_SCHEMA_REVISION = 29;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 
@@ -120,6 +120,32 @@ function employeeSupportsJobRole(client: PrismaClient): boolean {
   return fields.some((field) => field.name === "jobRole");
 }
 
+function employeeShiftSupportsWorkStatus(client: PrismaClient): boolean {
+  const runtime = (
+    client as unknown as {
+      _runtimeDataModel?: {
+        models?: Record<string, { fields?: { name: string }[] }>;
+      };
+    }
+  )._runtimeDataModel;
+
+  const fields = runtime?.models?.Shift?.fields ?? [];
+  return fields.some((field) => field.name === "employeeWorkStatus");
+}
+
+function routeSupportsWorkStatus(client: PrismaClient): boolean {
+  const runtime = (
+    client as unknown as {
+      _runtimeDataModel?: {
+        models?: Record<string, { fields?: { name: string }[] }>;
+      };
+    }
+  )._runtimeDataModel;
+
+  const fields = runtime?.models?.Route?.fields ?? [];
+  return fields.some((field) => field.name === "employeeWorkStatus");
+}
+
 function isStalePrismaClient(client: PrismaClient): boolean {
   return (
     !("userInvitation" in client) ||
@@ -142,6 +168,8 @@ function isStalePrismaClient(client: PrismaClient): boolean {
     !("employeeDocument" in client) ||
     !("employeeOnboardingItem" in client) ||
     !("employeeDocumentBlob" in client) ||
+    !employeeShiftSupportsWorkStatus(client) ||
+    !routeSupportsWorkStatus(client) ||
     !("schedulingComplianceAcknowledgment" in client) ||
     !employeeDocumentSupportsExpiryAlerts(client) ||
     !employeeSupportsJobRole(client) ||

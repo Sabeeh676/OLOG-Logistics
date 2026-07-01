@@ -11,6 +11,7 @@ import { queueNotification } from "@/lib/notifications/inapp";
 import { queueRolePush, queueUserPush } from "@/lib/push/notify-user";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
+import { workItemHref } from "@/lib/work-items/service";
 import type { TimesheetRecord } from "@/lib/timesheets/types";
 import { formatHours } from "@/lib/timesheets/types";
 
@@ -123,7 +124,7 @@ export async function notifyShiftAssigned(input: {
       userId: employeeUser.userId,
       title: "New shift assigned",
       message: `You have a new shift: ${when}${location}.`,
-      href: "/dashboard/my-schedule",
+      href: workItemHref(`SHIFT:${input.shiftId}`),
     });
 
     queueUserPush({
@@ -582,7 +583,7 @@ export async function notifyShiftUpdated(input: {
       userId: employeeUser.userId,
       title: "Shift updated",
       message: `An administrator updated your shift: ${when}${location}.`,
-      href: "/dashboard/my-schedule",
+      href: workItemHref(`SHIFT:${input.shiftId}`),
     });
 
     queueUserPush({
@@ -653,7 +654,7 @@ export async function notifyDispatchAssigned(input: {
     userId: employee.userId,
     title,
     message: `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
-    href: "/dashboard",
+    href: workItemHref(`DISPATCH:${input.routeId}`),
   });
 
   queueUserPush({
@@ -718,7 +719,7 @@ export async function notifyDispatchUpdated(input: {
     userId: employee.userId,
     title: "Dispatch updated",
     message: `Route ${input.routeNumber}: ${routeLine}.${vehicleLine}`,
-    href: "/dashboard",
+    href: workItemHref(`DISPATCH:${input.routeId}`),
   });
 
   queueUserPush({

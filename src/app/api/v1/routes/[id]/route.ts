@@ -93,6 +93,11 @@ export async function PATCH(request: Request, context: RouteContext) {
         vehicleId: body.vehicleId === null ? null : body.vehicleId,
         notes: body.notes,
         status: body.status,
+        ...(body.driverId !== undefined &&
+        body.driverId !== existing.driverId &&
+        body.driverId
+          ? { employeeWorkStatus: "PENDING" as const }
+          : {}),
         deployedAt:
           body.status === "EN_ROUTE" && !existing.deployedAt
             ? new Date()

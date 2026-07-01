@@ -7,10 +7,19 @@ import { resolveEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { listShiftOptionsForTasks, listTasks } from "@/lib/tasks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
+import {
+  listEmployeeWorkItems,
+  listTeamWorkItems,
+} from "@/lib/work-items/service";
 
-export default async function TasksPage() {
+type TasksPageProps = {
+  searchParams: Promise<{ focus?: string }>;
+};
+
+export default async function TasksPage({ searchParams }: TasksPageProps) {
   const session = await enforceRouteAccess("/dashboard/tasks");
   const tenantId = session.user.tenantId;
+  const { focus } = await searchParams;
 
   if (!tenantId) {
     redirect("/dashboard");
@@ -28,11 +37,11 @@ export default async function TasksPage() {
   }
 
   try {
-    const myTasks = employee
-      ? await listTasks(tenantId, { assigneeId: employee.id })
+    const myWorkItems = employee
+      ? await listEmployeeWorkItems(tenantId, employee.id)
       : [];
 
-    const [teamTasks, employees, shiftOptions] = isManager
+    const [teamTasks, employees, shiftOptions, teamWorkItems] = isManager
       ? await Promise.all([
           listTasks(tenantId),
           prisma.employee.findMany({
@@ -46,8 +55,9 @@ export default async function TasksPage() {
             orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
           }),
           listShiftOptionsForTasks(tenantId),
+          listTeamWorkItems(tenantId),
         ])
-      : [[], [], []];
+      : [[], [], [], []];
 
     const viewerName = employee
       ? formatFullName(employee.firstName, employee.lastName)
@@ -56,11 +66,13 @@ export default async function TasksPage() {
     return (
       <TasksModule
         role={session.user.role}
-        initialMyTasks={myTasks}
+        initialMyWorkItems={myWorkItems}
+        initialTeamWorkItems={teamWorkItems}
         initialTeamTasks={teamTasks}
         employees={employees}
         shiftOptions={shiftOptions}
         viewerName={viewerName}
+        focusKey={focus ?? null}
       />
     );
   } catch (error) {

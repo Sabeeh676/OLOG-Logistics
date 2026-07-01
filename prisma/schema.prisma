@@ -206,6 +206,14 @@ enum DocumentReviewStatus {
   REJECTED
 }
 
+enum EmployeeWorkStatus {
+  PENDING
+  ACKNOWLEDGED
+  IN_PROGRESS
+  COMPLETED
+  UNABLE
+}
+
 // ─── Tenant (isolation root) ─────────────────────────────────────────────────
 
 model Tenant {
@@ -613,6 +621,7 @@ model Shift {
   missedClockInNotifiedAt DateTime? @map("missed_clock_in_notified_at")
   publishedAt             DateTime? @map("published_at")
   publishedByUserId       String?   @map("published_by_user_id") @db.Uuid
+  employeeWorkStatus      EmployeeWorkStatus @default(PENDING) @map("employee_work_status")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1337,6 +1346,7 @@ model Route {
   notes       String?
   deployedAt  DateTime?   @map("deployed_at")
   deliveredAt DateTime?   @map("delivered_at")
+  employeeWorkStatus EmployeeWorkStatus @default(PENDING) @map("employee_work_status")
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
 

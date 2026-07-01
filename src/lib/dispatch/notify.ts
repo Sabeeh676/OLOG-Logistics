@@ -36,7 +36,7 @@ export async function notifyDriverForRouteChange(input: {
   };
   route: RouteNotifySnapshot;
 }): Promise<void> {
-  const { tenantId, previous, route } = input;
+  const { previous, route } = input;
   const driverId = route.driverId;
   if (!driverId) return;
 
@@ -46,7 +46,7 @@ export async function notifyDriverForRouteChange(input: {
     route.status === "EN_ROUTE" && previous.status !== "EN_ROUTE";
 
   const payload = {
-    tenantId,
+    tenantId: input.tenantId,
     employeeId: driverId,
     routeId: route.id,
     routeNumber: route.routeNumber,

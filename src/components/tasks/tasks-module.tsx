@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckSquare, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
 import type { UserRole } from "@/lib/auth/types";
@@ -15,6 +15,13 @@ import {
   TASK_STATUS_STYLES,
   type TaskRecord,
 } from "@/lib/tasks/types";
+import {
+  EMPLOYEE_WORK_STATUS_LABELS,
+  isWorkItemOpen,
+  WORK_ITEM_KIND_LABELS,
+  WORK_ITEM_STATUS_STYLES,
+  type WorkItemRecord,
+} from "@/lib/work-items/types";
 import { cn } from "@/lib/utils";
 
 type EmployeeOption = {
@@ -26,11 +33,13 @@ type EmployeeOption = {
 
 type TasksModuleProps = {
   role: UserRole;
-  initialMyTasks: TaskRecord[];
+  initialMyWorkItems: WorkItemRecord[];
+  initialTeamWorkItems?: WorkItemRecord[];
   initialTeamTasks?: TaskRecord[];
   employees?: EmployeeOption[];
   shiftOptions?: ShiftOption[];
   viewerName: string;
+  focusKey?: string | null;
 };
 
 type TaskPriority = TaskRecord["priority"];
@@ -46,15 +55,18 @@ const RECURRENCE_OPTIONS: RecurrenceType[] = [
 
 export function TasksModule({
   role,
-  initialMyTasks,
+  initialMyWorkItems,
+  initialTeamWorkItems = [],
   initialTeamTasks = [],
   employees = [],
   shiftOptions = [],
   viewerName,
+  focusKey = null,
 }: TasksModuleProps) {
   const isManager = role === "COMPANY_ADMIN" || role === "SUPERVISOR";
   const [tab, setTab] = useState<"mine" | "team">(isManager ? "team" : "mine");
-  const [myTasks, setMyTasks] = useState(initialMyTasks);
+  const [myWorkItems, setMyWorkItems] = useState(initialMyWorkItems);
+  const [teamWorkItems, setTeamWorkItems] = useState(initialTeamWorkItems);
   const [teamTasks, setTeamTasks] = useState(initialTeamTasks);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -63,6 +75,14 @@ export function TasksModule({
   const [message, setMessage] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("open");
   const [completeTask, setCompleteTask] = useState<TaskRecord | null>(null);
+
+  useEffect(() => {
+    if (!focusKey) return;
+    const element = document.getElementById(focusKey);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [focusKey, myWorkItems.length]);
 
   const [assigneeId, setAssigneeId] = useState(employees[0]?.id ?? "");
   const [title, setTitle] = useState("");
@@ -79,36 +99,37 @@ export function TasksModule({
     [assigneeId, shiftOptions]
   );
 
-  const visibleTasks = tab === "mine" ? myTasks : teamTasks;
+  const visibleItems = tab === "mine" ? myWorkItems : teamWorkItems;
 
-  const filteredTasks = useMemo(() => {
-    if (statusFilter === "all") return visibleTasks;
+  const filteredItems = useMemo(() => {
+    if (statusFilter === "all") return visibleItems;
     if (statusFilter === "open") {
-      return visibleTasks.filter(
-        (task) => task.status === "PENDING" || task.status === "IN_PROGRESS"
-      );
+      return visibleItems.filter((item) => isWorkItemOpen(item));
     }
-    return visibleTasks.filter((task) => task.status === statusFilter);
-  }, [statusFilter, visibleTasks]);
+    return visibleItems.filter((item) => item.status === statusFilter);
+  }, [statusFilter, visibleItems]);
 
   const openCount = useMemo(
-    () =>
-      myTasks.filter(
-        (task) => task.status === "PENDING" || task.status === "IN_PROGRESS"
-      ).length,
-    [myTasks]
+    () => myWorkItems.filter((item) => isWorkItemOpen(item)).length,
+    [myWorkItems]
   );
 
   const loadTasks = useCallback(async () => {
     setRefreshing(true);
     setError("");
     try {
-      const myData = await apiClient<{ tasks: TaskRecord[] }>("/api/v1/tasks/me");
-      setMyTasks(myData.tasks);
+      const myData = await apiClient<{ items: WorkItemRecord[] }>(
+        "/api/v1/work-items/me"
+      );
+      setMyWorkItems(myData.items);
 
       if (isManager) {
-        const teamData = await apiClient<{ tasks: TaskRecord[] }>("/api/v1/tasks");
-        setTeamTasks(teamData.tasks);
+        const teamData = await apiClient<{ items: WorkItemRecord[] }>(
+          "/api/v1/work-items/team"
+        );
+        setTeamWorkItems(teamData.items);
+        const tasksData = await apiClient<{ tasks: TaskRecord[] }>("/api/v1/tasks");
+        setTeamTasks(tasksData.tasks);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tasks.");
@@ -178,22 +199,57 @@ export function TasksModule({
           body: JSON.stringify({ status: "IN_PROGRESS" }),
         }
       );
-      const merge = (list: TaskRecord[]) =>
-        list.map((task) => (task.id === taskId ? data.task : task));
-      setMyTasks(merge);
-      setTeamTasks(merge);
+      setMyWorkItems((items) =>
+        items.map((item) =>
+          item.kind === "TASK" && item.id === taskId && item.task
+            ? { ...item, task: data.task, status: "IN_PROGRESS" }
+            : item
+        )
+      );
       setMessage(data.message);
+      await loadTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update task.");
     }
   };
 
+  const updateWorkItemStatus = async (
+    item: WorkItemRecord,
+    status: "ACKNOWLEDGED" | "IN_PROGRESS" | "COMPLETED" | "UNABLE"
+  ) => {
+    setError("");
+    setMessage("");
+    try {
+      const data = await apiClient<{ item: WorkItemRecord; message: string }>(
+        "/api/v1/work-items/me",
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            kind: item.kind,
+            id: item.id,
+            status,
+          }),
+        }
+      );
+      setMyWorkItems((items) =>
+        items.map((row) => (row.focusKey === item.focusKey ? data.item : row))
+      );
+      setMessage(data.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status.");
+    }
+  };
+
   const handleTaskCompleted = (task: TaskRecord) => {
-    const merge = (list: TaskRecord[]) =>
-      list.map((row) => (row.id === task.id ? task : row));
-    setMyTasks(merge);
-    setTeamTasks(merge);
+    setMyWorkItems((items) =>
+      items.map((item) =>
+        item.kind === "TASK" && item.id === task.id && item.task
+          ? { ...item, task, status: "COMPLETED" }
+          : item
+      )
+    );
     setMessage("Task completed with submission.");
+    void loadTasks();
   };
 
   const cancelTask = async (taskId: string) => {
@@ -209,9 +265,9 @@ export function TasksModule({
       );
       const merge = (list: TaskRecord[]) =>
         list.map((task) => (task.id === taskId ? data.task : task));
-      setMyTasks(merge);
       setTeamTasks(merge);
       setMessage("Task cancelled.");
+      await loadTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to cancel task.");
     }
@@ -227,12 +283,12 @@ export function TasksModule({
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {isManager
-              ? "Assign work to your team and track completion."
-              : `View and complete tasks assigned to ${viewerName}.`}
+              ? "Assign work to your team and track shifts, dispatches, and task completion."
+              : `Shifts, dispatches, and tasks assigned to ${viewerName}. Update status as you go.`}
           </p>
           {openCount > 0 ? (
             <p className="mt-2 text-sm font-medium text-navy">
-              {openCount} open task{openCount === 1 ? "" : "s"} assigned to you
+              {openCount} open item{openCount === 1 ? "" : "s"} on your list
             </p>
           ) : null}
         </div>
@@ -464,126 +520,172 @@ export function TasksModule({
             {tab === "team" ? "Team tasks" : "My tasks"}
           </h3>
         </div>
-        {filteredTasks.length === 0 ? (
+        {filteredItems.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-            No tasks match this filter.
+            No items match this filter. Assigned shifts and dispatches appear here automatically.
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {filteredTasks.map((task) => (
-              <li key={task.id} className="px-4 py-4">
+            {filteredItems.map((item) => {
+              const task = item.task;
+              const isFocused = focusKey === item.focusKey;
+              const statusLabel =
+                item.kind === "TASK" && task
+                  ? TASK_STATUS_LABELS[task.status]
+                  : item.employeeStatus
+                    ? EMPLOYEE_WORK_STATUS_LABELS[item.employeeStatus]
+                    : item.status.replace(/_/g, " ");
+              const statusStyle =
+                item.kind === "TASK"
+                  ? task
+                    ? TASK_STATUS_STYLES[task.status]
+                    : WORK_ITEM_STATUS_STYLES[item.status]
+                  : WORK_ITEM_STATUS_STYLES[item.status];
+
+              return (
+              <li
+                key={item.focusKey}
+                id={item.focusKey}
+                className={cn(
+                  "px-4 py-4",
+                  isFocused && "bg-orange/5 ring-2 ring-inset ring-orange/30"
+                )}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-navy">{task.title}</p>
-                    {tab === "team" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium text-navy">{item.title}</p>
+                      <span className="rounded-full border border-border bg-canvas px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {WORK_ITEM_KIND_LABELS[item.kind]}
+                      </span>
+                    </div>
+                    {tab === "team" && item.assignee ? (
                       <p className="mt-1 text-sm text-muted-foreground">
                         Assigned to{" "}
                         {formatFullName(
-                          task.assignee.firstName,
-                          task.assignee.lastName
+                          item.assignee.firstName,
+                          item.assignee.lastName
                         )}
                       </p>
                     ) : null}
-                    {task.description ? (
-                      <p className="mt-2 text-sm text-navy/80">{task.description}</p>
+                    {item.description ? (
+                      <p className="mt-2 text-sm text-navy/80">{item.description}</p>
                     ) : null}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <span
-                        className={cn(
-                          "rounded-full border px-2 py-0.5 text-xs font-semibold",
-                          TASK_PRIORITY_STYLES[task.priority]
-                        )}
-                      >
-                        {TASK_PRIORITY_LABELS[task.priority]}
-                      </span>
-                      {task.dueDate ? (
-                        <span className="text-xs text-muted-foreground">
-                          Due {task.dueDate}
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                      {item.kind !== "TASK" ? (
+                        <span className="rounded-full border border-border px-2 py-0.5">
+                          Ops: {item.meta.operationalStatus?.replace(/_/g, " ")}
                         </span>
                       ) : null}
-                      {task.seriesId ? (
-                        <span className="text-xs text-muted-foreground">
-                          Recurring series
-                        </span>
+                      {item.meta.location ? (
+                        <span>{item.meta.location}</span>
                       ) : null}
-                      {task.shift ? (
-                        <span className="text-xs text-muted-foreground">
-                          Linked shift
+                      {item.meta.vehicleLabel ? (
+                        <span>Vehicle: {item.meta.vehicleLabel}</span>
+                      ) : null}
+                      {item.dueDate ? <span>Due {item.dueDate}</span> : null}
+                      {task?.priority ? (
+                        <span
+                          className={cn(
+                            "rounded-full border px-2 py-0.5 font-semibold",
+                            TASK_PRIORITY_STYLES[task.priority]
+                          )}
+                        >
+                          {TASK_PRIORITY_LABELS[task.priority]}
                         </span>
                       ) : null}
                     </div>
-                    {task.status === "COMPLETED" && task.completionNotes ? (
+                    {task?.status === "COMPLETED" && task.completionNotes ? (
                       <p className="mt-2 text-sm text-navy/80">
                         Notes: {task.completionNotes}
                       </p>
-                    ) : null}
-                    {task.photos.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {task.photos.map((photo) => (
-                          <a
-                            key={photo.id}
-                            href={photo.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block overflow-hidden rounded-md border border-border"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={photo.url}
-                              alt="Task completion"
-                              className="h-16 w-16 object-cover"
-                            />
-                          </a>
-                        ))}
-                      </div>
-                    ) : null}
-                    {task.signatureUrl ? (
-                      <div className="mt-3">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          Signature
-                        </p>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={task.signatureUrl}
-                          alt="Task signature"
-                          className="mt-1 h-16 rounded border border-border bg-white"
-                        />
-                      </div>
                     ) : null}
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <span
                       className={cn(
                         "rounded-full border px-2.5 py-1 text-xs font-semibold",
-                        TASK_STATUS_STYLES[task.status]
+                        statusStyle
                       )}
                     >
-                      {TASK_STATUS_LABELS[task.status]}
+                      {statusLabel}
                     </span>
-                    {tab === "mine" &&
-                    task.status !== "COMPLETED" &&
-                    task.status !== "CANCELLED" ? (
-                      <div className="flex gap-2">
-                        {task.status === "PENDING" ? (
-                          <button
-                            type="button"
-                            onClick={() => void updateOwnStatus(task.id)}
-                            className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-navy hover:bg-muted/50"
-                          >
-                            Start
-                          </button>
+                    {tab === "mine" && isWorkItemOpen(item) ? (
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {item.kind === "TASK" && task ? (
+                          <>
+                            {task.status === "PENDING" ? (
+                              <button
+                                type="button"
+                                onClick={() => void updateOwnStatus(task.id)}
+                                className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-navy hover:bg-muted/50"
+                              >
+                                Start
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => setCompleteTask(task)}
+                              className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                            >
+                              Complete
+                            </button>
+                          </>
                         ) : null}
-                        <button
-                          type="button"
-                          onClick={() => setCompleteTask(task)}
-                          className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                        >
-                          Complete
-                        </button>
+                        {item.kind === "SHIFT" || item.kind === "DISPATCH" ? (
+                          <>
+                            {item.employeeStatus === "PENDING" ? (
+                              <button
+                                type="button"
+                                onClick={() => void updateWorkItemStatus(item, "ACKNOWLEDGED")}
+                                className="rounded-lg border border-border px-2 py-1 text-xs font-medium text-navy hover:bg-muted/50"
+                              >
+                                Accept
+                              </button>
+                            ) : null}
+                            {item.employeeStatus === "ACKNOWLEDGED" ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateWorkItemStatus(
+                                    item,
+                                    item.kind === "DISPATCH" ? "IN_PROGRESS" : "IN_PROGRESS"
+                                  )
+                                }
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100"
+                              >
+                                {item.kind === "DISPATCH" ? "On route" : "On shift"}
+                              </button>
+                            ) : null}
+                            {item.employeeStatus === "IN_PROGRESS" ? (
+                              <button
+                                type="button"
+                                onClick={() => void updateWorkItemStatus(item, "COMPLETED")}
+                                className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                {item.kind === "DISPATCH" ? "Delivered" : "Done"}
+                              </button>
+                            ) : null}
+                            {item.employeeStatus &&
+                            ["PENDING", "ACKNOWLEDGED", "IN_PROGRESS"].includes(
+                              item.employeeStatus
+                            ) ? (
+                              <button
+                                type="button"
+                                onClick={() => void updateWorkItemStatus(item, "UNABLE")}
+                                className="rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                              >
+                                Unable
+                              </button>
+                            ) : null}
+                          </>
+                        ) : null}
                       </div>
                     ) : null}
                     {isManager &&
                     tab === "team" &&
+                    item.kind === "TASK" &&
+                    task &&
                     task.status !== "COMPLETED" &&
                     task.status !== "CANCELLED" ? (
                       <button
@@ -597,7 +699,8 @@ export function TasksModule({
                   </div>
                 </div>
               </li>
-            ))}
+            );
+            })}
           </ul>
         )}
       </div>
