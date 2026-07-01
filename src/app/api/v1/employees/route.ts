@@ -5,7 +5,8 @@ import {
   EMPLOYEE_WRITE_ROLES,
   requireApiRoles,
 } from "@/lib/auth/api-auth";
-import { employeeActiveRoutesInclude } from "@/lib/employees/queries";
+import { employeeListInclude } from "@/lib/employees/queries";
+import { listTenantEmployeesForDisplay } from "@/lib/employees/list-employees";
 import { serializeEmployee } from "@/lib/employees/types";
 import { generateEmployeeCode } from "@/lib/employees/codes";
 import {
@@ -20,17 +21,10 @@ import { createEmployeeSchema } from "@/lib/validations";
 import { queueWebhookEvent } from "@/lib/webhooks/dispatch";
 import type { Prisma } from "@/generated/prisma/client";
 
-const employeeListInclude = {
+const employeeListQueryInclude = {
   department: true,
   certifications: true,
-  ...employeeActiveRoutesInclude,
-  user: {
-    select: {
-      id: true,
-      passwordHash: true,
-      isActive: true,
-    },
-  },
+  ...employeeListInclude,
 } as const;
 
 export async function GET() {
@@ -40,13 +34,9 @@ export async function GET() {
     await ensureTenantExists(tenantId);
     await ensureWorkforceSchedulingSchema();
 
-    const employees = await prisma.employee.findMany({
-      where: { tenantId },
-      include: employeeListInclude,
-      orderBy: [{ isActive: "desc" }, { lastName: "asc" }],
-    });
+    const employees = await listTenantEmployeesForDisplay(tenantId);
 
-    return jsonOk(employees.map(serializeEmployee));
+    return jsonOk(employees);
   } catch (error) {
     return handleApiError(error);
   }
@@ -101,7 +91,7 @@ export async function POST(request: Request) {
 
       return tx.employee.findUniqueOrThrow({
         where: { id: created.id },
-        include: employeeListInclude,
+        include: employeeListQueryInclude,
       });
     });
 

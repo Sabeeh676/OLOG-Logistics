@@ -1,9 +1,7 @@
 import { EmployeesModule } from "@/components/employees/employees-module";
 import { enforceRoles } from "@/lib/auth/guards";
-import { serializeEmployee } from "@/lib/employees/types";
-import { employeeActiveRoutesInclude } from "@/lib/employees/queries";
+import { listTenantEmployeesForDisplay } from "@/lib/employees/list-employees";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
-import { prisma } from "@/lib/prisma";
 
 export default async function EmployeesPage() {
   const session = await enforceRoles(["COMPANY_ADMIN", "SUPERVISOR"]);
@@ -24,15 +22,11 @@ export default async function EmployeesPage() {
 
   await ensureTenantExists(tenantId);
 
-  const employees = await prisma.employee.findMany({
-    where: { tenantId },
-    include: employeeActiveRoutesInclude,
-    orderBy: [{ isActive: "desc" }, { lastName: "asc" }],
-  });
+  const employees = await listTenantEmployeesForDisplay(tenantId);
 
   return (
     <EmployeesModule
-      initialEmployees={employees.map(serializeEmployee)}
+      initialEmployees={employees}
       canManage={canManage}
       tenantName={session.user.tenantName}
     />
