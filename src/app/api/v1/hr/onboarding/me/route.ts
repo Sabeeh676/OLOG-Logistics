@@ -2,7 +2,7 @@ import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
 import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
 import { ONBOARDING_SELF_ROLES } from "@/lib/hr/auth";
-import { listEmployeeOnboardingItems } from "@/lib/hr/onboarding";
+import { listEmployeeOnboardingItems, ensureDefaultOnboardingRequirements } from "@/lib/hr/onboarding";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -14,6 +14,7 @@ export async function GET() {
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureDefaultOnboardingRequirements(tenantId);
 
     const employee = await requireEmployeeForSession(tenantId, session.user);
     const profile = await prisma.employee.findFirstOrThrow({

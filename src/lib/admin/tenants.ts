@@ -188,6 +188,11 @@ export async function provisionTenant(
 
   await ensureLeaveBalances(tenant.id, adminEmployeeId);
 
+  const { ensureDefaultOnboardingRequirements, syncEmployeeOnboardingItems } =
+    await import("@/lib/hr/onboarding");
+  await ensureDefaultOnboardingRequirements(tenant.id);
+  await syncEmployeeOnboardingItems(tenant.id, adminEmployeeId);
+
   const invite = await createUserInvitation(tenant.id, adminUserId, options);
 
   sendTenantAdminOnboardingEmail({

@@ -2,7 +2,7 @@ import { MyOnboardingModule } from "@/components/hr/my-onboarding-module";
 import { enforceRouteAccess } from "@/lib/auth/guards";
 import { formatFullName } from "@/lib/employees/types";
 import { resolveEmployeeForSession } from "@/lib/employees/resolve-employee";
-import { listEmployeeOnboardingItems } from "@/lib/hr/onboarding";
+import { listEmployeeOnboardingItems, ensureDefaultOnboardingRequirements } from "@/lib/hr/onboarding";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 
@@ -15,6 +15,8 @@ export default async function MyOnboardingPage() {
   }
 
   await ensureTenantExists(tenantId);
+
+  await ensureDefaultOnboardingRequirements(tenantId);
 
   const employee = await resolveEmployeeForSession(tenantId, session.user);
 

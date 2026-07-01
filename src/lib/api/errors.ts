@@ -84,6 +84,26 @@ export function handleApiError(error: unknown): Response {
     );
   }
 
+  if (error instanceof Error && error.message) {
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof (error as { code: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : null;
+
+    if (code === "EROFS" || code === "EACCES" || code === "ENOENT") {
+      return Response.json(
+        {
+          error:
+            "Document storage is not writable on this host. Redeploy with database-backed storage enabled.",
+        },
+        { status: 503 }
+      );
+    }
+  }
+
   console.error("[API Error]", error);
   return Response.json({ error: "Internal server error" }, { status: 500 });
 }
@@ -106,6 +126,8 @@ function isPrismaKnownError(error: unknown): error is PrismaKnownError {
   return (
     typeof error === "object" &&
     error !== null &&
+    "name" in error &&
+    (error as { name: string }).name === "PrismaClientKnownRequestError" &&
     "code" in error &&
     typeof (error as PrismaKnownError).code === "string"
   );

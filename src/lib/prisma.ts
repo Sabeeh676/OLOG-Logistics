@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 27;
+const PRISMA_CLIENT_SCHEMA_REVISION = 28;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 
@@ -141,6 +141,7 @@ function isStalePrismaClient(client: PrismaClient): boolean {
     !("onboardingRequirement" in client) ||
     !("employeeDocument" in client) ||
     !("employeeOnboardingItem" in client) ||
+    !("employeeDocumentBlob" in client) ||
     !("schedulingComplianceAcknowledgment" in client) ||
     !employeeDocumentSupportsExpiryAlerts(client) ||
     !employeeSupportsJobRole(client) ||

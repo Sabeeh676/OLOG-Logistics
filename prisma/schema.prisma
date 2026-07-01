@@ -766,6 +766,15 @@ model EmployeeDocument {
   @@map("employee_documents")
 }
 
+/// Binary payload for employee documents when object storage / local disk is unavailable (Netlify, Vercel).
+model EmployeeDocumentBlob {
+  storageKey String   @id @map("storage_key")
+  data       Bytes
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("employee_document_blobs")
+}
+
 model EmployeeOnboardingItem {
   id             String               @id @default(uuid()) @db.Uuid
   tenantId       String               @map("tenant_id") @db.Uuid
