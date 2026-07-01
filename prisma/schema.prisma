@@ -641,6 +641,7 @@ model Shift {
   corrections      TimecardCorrection[]
   tasks            Task[]
   locationPings    EmployeeLocationPing[]
+  dispatchRoute    Route?                 @relation("RouteDispatchShift")
 
   @@index([tenantId])
   @@index([tenantId, startTime])
@@ -1346,6 +1347,9 @@ model Route {
   notes       String?
   deployedAt  DateTime?   @map("deployed_at")
   deliveredAt DateTime?   @map("delivered_at")
+  scheduledStartAt DateTime? @map("scheduled_start_at")
+  scheduledEndAt   DateTime? @map("scheduled_end_at")
+  shiftId          String?   @unique @map("shift_id") @db.Uuid
   employeeWorkStatus EmployeeWorkStatus @default(PENDING) @map("employee_work_status")
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
@@ -1353,6 +1357,7 @@ model Route {
   tenant  Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   driver  Employee? @relation(fields: [driverId], references: [id], onDelete: SetNull)
   vehicle Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  shift   Shift?    @relation("RouteDispatchShift", fields: [shiftId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, routeNumber])
   @@index([tenantId])

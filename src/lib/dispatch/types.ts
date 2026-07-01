@@ -33,6 +33,9 @@ export type DispatchRecord = {
   driverId: string | null;
   vehicleId: string | null;
   notes: string | null;
+  scheduledStartAt: string | null;
+  scheduledEndAt: string | null;
+  shiftId: string | null;
   deployedAt: string | null;
   deliveredAt: string | null;
   createdAt: string;
@@ -62,6 +65,8 @@ export type DispatchFormValues = {
   destination: string;
   driverId: string;
   vehicleId: string;
+  scheduledStartAt: string;
+  scheduledEndAt: string;
   notes: string;
 };
 
@@ -104,6 +109,9 @@ export function serializeRoute(route: {
   driverId: string | null;
   vehicleId: string | null;
   notes: string | null;
+  scheduledStartAt: Date | null;
+  scheduledEndAt: Date | null;
+  shiftId: string | null;
   deployedAt: Date | null;
   deliveredAt: Date | null;
   createdAt: Date;
@@ -134,6 +142,9 @@ export function serializeRoute(route: {
     driverId: route.driverId,
     vehicleId: route.vehicleId,
     notes: route.notes,
+    scheduledStartAt: route.scheduledStartAt?.toISOString() ?? null,
+    scheduledEndAt: route.scheduledEndAt?.toISOString() ?? null,
+    shiftId: route.shiftId ?? null,
     deployedAt: route.deployedAt?.toISOString() ?? null,
     deliveredAt: route.deliveredAt?.toISOString() ?? null,
     createdAt: route.createdAt.toISOString(),

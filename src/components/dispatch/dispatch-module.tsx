@@ -14,6 +14,8 @@ import {
   type DispatchFormValues,
   type DispatchRecord,
 } from "@/lib/dispatch/types";
+import { formatAppShiftTimeRange } from "@/lib/format/date";
+import { toDateTimeLocalValue } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
 
 type DispatchModuleProps = {
@@ -24,11 +26,25 @@ type DispatchModuleProps = {
   tenantName: string | null;
 };
 
+function defaultDispatchStart(): string {
+  const date = new Date();
+  date.setHours(8, 0, 0, 0);
+  return toDateTimeLocalValue(date);
+}
+
+function defaultDispatchEnd(): string {
+  const date = new Date();
+  date.setHours(17, 0, 0, 0);
+  return toDateTimeLocalValue(date);
+}
+
 const EMPTY_FORM: DispatchFormValues = {
   origin: "",
   destination: "",
   driverId: "",
   vehicleId: "",
+  scheduledStartAt: defaultDispatchStart(),
+  scheduledEndAt: defaultDispatchEnd(),
   notes: "",
 };
 
@@ -46,6 +62,9 @@ function normalizeRoute(raw: Record<string, unknown>): DispatchRecord {
     driverId: (raw.driverId as string | null) ?? null,
     vehicleId: (raw.vehicleId as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
+    scheduledStartAt: raw.scheduledStartAt ? String(raw.scheduledStartAt) : null,
+    scheduledEndAt: raw.scheduledEndAt ? String(raw.scheduledEndAt) : null,
+    shiftId: (raw.shiftId as string | null) ?? null,
     deployedAt: raw.deployedAt ? String(raw.deployedAt) : null,
     deliveredAt: raw.deliveredAt ? String(raw.deliveredAt) : null,
     createdAt: String(raw.createdAt),
@@ -129,6 +148,16 @@ export function DispatchModule({
         return;
       }
 
+      if (!form.scheduledStartAt || !form.scheduledEndAt) {
+        setError("Start and end date/time are required.");
+        return;
+      }
+
+      if (new Date(form.scheduledEndAt) <= new Date(form.scheduledStartAt)) {
+        setError("End time must be after start time.");
+        return;
+      }
+
       const selectedDriver = drivers.find((driver) => driver.id === form.driverId);
       const selectedVehicle = vehicles.find((vehicle) => vehicle.id === form.vehicleId);
 
@@ -149,12 +178,18 @@ export function DispatchModule({
           destination: form.destination.trim(),
           driverId: form.driverId || null,
           vehicleId: form.vehicleId || null,
+          scheduledStartAt: form.scheduledStartAt,
+          scheduledEndAt: form.scheduledEndAt,
           notes: form.notes.trim() || undefined,
           status: "PENDING",
         }),
       });
 
-      setForm(EMPTY_FORM);
+      setForm({
+        ...EMPTY_FORM,
+        scheduledStartAt: defaultDispatchStart(),
+        scheduledEndAt: defaultDispatchEnd(),
+      });
       await refreshRoutes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create dispatch");
@@ -249,6 +284,48 @@ export function DispatchModule({
                 placeholder="e.g. Houston Terminal B"
                 className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="scheduledStartAt"
+                className="mb-1.5 block text-sm font-medium text-navy"
+              >
+                Start date & time
+              </label>
+              <input
+                id="scheduledStartAt"
+                type="datetime-local"
+                required
+                value={form.scheduledStartAt}
+                onChange={(e) =>
+                  setForm({ ...form, scheduledStartAt: e.target.value })
+                }
+                className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="scheduledEndAt"
+                className="mb-1.5 block text-sm font-medium text-navy"
+              >
+                End date & time
+              </label>
+              <input
+                id="scheduledEndAt"
+                type="datetime-local"
+                required
+                value={form.scheduledEndAt}
+                onChange={(e) =>
+                  setForm({ ...form, scheduledEndAt: e.target.value })
+                }
+                className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                When a driver is assigned, this window is added to their schedule
+                automatically.
+              </p>
             </div>
 
             <div>
@@ -347,6 +424,7 @@ export function DispatchModule({
             <thead>
               <tr className="border-b border-border bg-canvas/80 text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3 font-semibold">Route</th>
+                <th className="px-4 py-3 font-semibold">Scheduled</th>
                 <th className="px-4 py-3 font-semibold">Origin</th>
                 <th className="px-4 py-3 font-semibold">Destination</th>
                 <th className="px-4 py-3 font-semibold">Driver</th>
@@ -359,7 +437,7 @@ export function DispatchModule({
               {activeRoutes.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 7 : 6}
+                    colSpan={canManage ? 8 : 7}
                     className="px-4 py-10 text-center text-muted-foreground"
                   >
                     No active dispatches. Create a route to get started.
@@ -378,6 +456,14 @@ export function DispatchModule({
                     >
                       <td className="px-4 py-3 font-medium text-navy">
                         {route.routeNumber}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {route.scheduledStartAt && route.scheduledEndAt
+                          ? formatAppShiftTimeRange(
+                              route.scheduledStartAt,
+                              route.scheduledEndAt
+                            )
+                          : "—"}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{route.origin}</td>
                       <td className="px-4 py-3 text-muted-foreground">

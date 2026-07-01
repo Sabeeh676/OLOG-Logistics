@@ -7,6 +7,8 @@ import {
 } from "@/lib/dispatch/compliance";
 import { serializeRoute } from "@/lib/dispatch/types";
 import { notifyDriverForRouteChange } from "@/lib/dispatch/notify";
+import { syncDispatchRouteSchedule } from "@/lib/dispatch/schedule-sync";
+import { parseShiftDateTime } from "@/lib/shifts/types";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { updateRouteSchema } from "@/lib/validations/routes";
@@ -58,7 +60,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireCoordinatorSession();
+    const session = await requireCoordinatorSession();
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
     const body = updateRouteSchema.parse(await request.json());
@@ -73,6 +75,22 @@ export async function PATCH(request: Request, context: RouteContext) {
     const nextVehicleId =
       body.vehicleId !== undefined ? body.vehicleId : existing.vehicleId;
     const nextStatus = body.status ?? existing.status;
+    const nextScheduledStartAt =
+      body.scheduledStartAt !== undefined
+        ? parseShiftDateTime(body.scheduledStartAt)
+        : existing.scheduledStartAt;
+    const nextScheduledEndAt =
+      body.scheduledEndAt !== undefined
+        ? parseShiftDateTime(body.scheduledEndAt)
+        : existing.scheduledEndAt;
+
+    if (
+      nextScheduledStartAt &&
+      nextScheduledEndAt &&
+      nextScheduledEndAt <= nextScheduledStartAt
+    ) {
+      throw new ApiError(400, "End time must be after start time.");
+    }
 
     await assertDriverAssignable(tenantId, nextDriverId);
     await assertVehicleAssignable(tenantId, nextVehicleId);
@@ -92,6 +110,10 @@ export async function PATCH(request: Request, context: RouteContext) {
         driverId: body.driverId === null ? null : body.driverId,
         vehicleId: body.vehicleId === null ? null : body.vehicleId,
         notes: body.notes,
+        scheduledStartAt:
+          body.scheduledStartAt !== undefined ? nextScheduledStartAt : undefined,
+        scheduledEndAt:
+          body.scheduledEndAt !== undefined ? nextScheduledEndAt : undefined,
         status: body.status,
         ...(body.driverId !== undefined &&
         body.driverId !== existing.driverId &&
@@ -110,6 +132,28 @@ export async function PATCH(request: Request, context: RouteContext) {
       include: routeInclude,
     });
 
+    await syncDispatchRouteSchedule(
+      tenantId,
+      {
+        id: route.id,
+        routeNumber: route.routeNumber,
+        origin: route.origin,
+        destination: route.destination,
+        driverId: route.driverId,
+        shiftId: route.shiftId,
+        scheduledStartAt: route.scheduledStartAt,
+        scheduledEndAt: route.scheduledEndAt,
+        notes: route.notes,
+        status: route.status,
+      },
+      { publishedByUserId: session.user.id }
+    );
+
+    const refreshed = await prisma.route.findUniqueOrThrow({
+      where: { id: route.id },
+      include: routeInclude,
+    });
+
     void notifyDriverForRouteChange({
       tenantId,
       previous: {
@@ -118,20 +162,20 @@ export async function PATCH(request: Request, context: RouteContext) {
         status: existing.status,
       },
       route: {
-        id: route.id,
-        routeNumber: route.routeNumber,
-        origin: route.origin,
-        destination: route.destination,
-        status: route.status,
-        driverId: route.driverId,
-        vehicleId: route.vehicleId,
-        vehicle: route.vehicle,
+        id: refreshed.id,
+        routeNumber: refreshed.routeNumber,
+        origin: refreshed.origin,
+        destination: refreshed.destination,
+        status: refreshed.status,
+        driverId: refreshed.driverId,
+        vehicleId: refreshed.vehicleId,
+        vehicle: refreshed.vehicle,
       },
     }).catch((error) => {
       console.error("[notify:dispatch-updated]", error);
     });
 
-    return jsonOk(serializeRoute(route));
+    return jsonOk(serializeRoute(refreshed));
   } catch (error) {
     return handleApiError(error);
   }
@@ -152,6 +196,19 @@ export async function DELETE(_request: Request, context: RouteContext) {
       where: { id },
       data: { status: "CANCELLED" },
       include: routeInclude,
+    });
+
+    await syncDispatchRouteSchedule(tenantId, {
+      id: route.id,
+      routeNumber: route.routeNumber,
+      origin: route.origin,
+      destination: route.destination,
+      driverId: route.driverId,
+      shiftId: route.shiftId,
+      scheduledStartAt: route.scheduledStartAt,
+      scheduledEndAt: route.scheduledEndAt,
+      notes: route.notes,
+      status: route.status,
     });
 
     return jsonOk(serializeRoute(route));

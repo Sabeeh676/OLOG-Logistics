@@ -11,6 +11,8 @@ export const createRouteSchema = z.object({
   driverId: uuid.optional().nullable(),
   vehicleId: uuid.optional().nullable(),
   notes: z.string().optional(),
+  scheduledStartAt: z.string().min(1, "Start date and time are required"),
+  scheduledEndAt: z.string().min(1, "End date and time are required"),
   status: routeStatusEnum.default("PENDING"),
 });
 

@@ -6,11 +6,13 @@ import {
   assertVehicleAssignable,
 } from "@/lib/dispatch/compliance";
 import { notifyDriverForRouteChange } from "@/lib/dispatch/notify";
+import { syncDispatchRouteSchedule } from "@/lib/dispatch/schedule-sync";
 import {
   generateRouteNumber,
   serializeRoute,
 } from "@/lib/dispatch/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { parseShiftDateTime } from "@/lib/shifts/types";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { createRouteSchema } from "@/lib/validations/routes";
@@ -57,10 +59,17 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireCoordinatorSession();
+    const session = await requireCoordinatorSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const body = createRouteSchema.parse(await request.json());
+
+    const scheduledStartAt = parseShiftDateTime(body.scheduledStartAt);
+    const scheduledEndAt = parseShiftDateTime(body.scheduledEndAt);
+
+    if (scheduledEndAt <= scheduledStartAt) {
+      throw new ApiError(400, "End time must be after start time.");
+    }
 
     await assertDriverAssignable(tenantId, body.driverId);
     await assertVehicleAssignable(tenantId, body.vehicleId);
@@ -82,9 +91,33 @@ export async function POST(request: Request) {
         driverId: body.driverId ?? undefined,
         vehicleId: body.vehicleId ?? undefined,
         notes: body.notes,
+        scheduledStartAt,
+        scheduledEndAt,
         status: body.status,
         deployedAt: body.status === "EN_ROUTE" ? new Date() : undefined,
       }),
+      include: routeInclude,
+    });
+
+    await syncDispatchRouteSchedule(
+      tenantId,
+      {
+        id: route.id,
+        routeNumber: route.routeNumber,
+        origin: route.origin,
+        destination: route.destination,
+        driverId: route.driverId,
+        shiftId: route.shiftId,
+        scheduledStartAt: route.scheduledStartAt,
+        scheduledEndAt: route.scheduledEndAt,
+        notes: route.notes,
+        status: route.status,
+      },
+      { publishedByUserId: session.user.id }
+    );
+
+    const refreshed = await prisma.route.findUniqueOrThrow({
+      where: { id: route.id },
       include: routeInclude,
     });
 
@@ -96,20 +129,20 @@ export async function POST(request: Request) {
         status: "PENDING",
       },
       route: {
-        id: route.id,
-        routeNumber: route.routeNumber,
-        origin: route.origin,
-        destination: route.destination,
-        status: route.status,
-        driverId: route.driverId,
-        vehicleId: route.vehicleId,
-        vehicle: route.vehicle,
+        id: refreshed.id,
+        routeNumber: refreshed.routeNumber,
+        origin: refreshed.origin,
+        destination: refreshed.destination,
+        status: refreshed.status,
+        driverId: refreshed.driverId,
+        vehicleId: refreshed.vehicleId,
+        vehicle: refreshed.vehicle,
       },
     }).catch((error) => {
       console.error("[notify:dispatch-assigned]", error);
     });
 
-    return jsonCreated(serializeRoute(route));
+    return jsonCreated(serializeRoute(refreshed));
   } catch (error) {
     return handleApiError(error);
   }
