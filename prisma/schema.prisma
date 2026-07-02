@@ -1309,8 +1309,16 @@ model VehicleInspection {
   mirrorsOk    Boolean? @map("mirrors_ok")
   windshieldOk Boolean? @map("windshield_ok")
   fluidsOk     Boolean? @map("fluids_ok")
+  signalsOk    Boolean? @map("signals_ok")
+  seatbeltOk   Boolean? @map("seatbelt_ok")
+  wipersOk     Boolean? @map("wipers_ok")
+  rearCameraOk Boolean? @map("rear_camera_ok")
+  doorsOk      Boolean? @map("doors_ok")
+  gasFullOk    Boolean? @map("gas_full_ok")
   fuelLevel    String?  @map("fuel_level")
   mileage      Int?
+  dashLightsOn   Boolean? @map("dash_lights_on")
+  dashLightsNotes String? @map("dash_lights_notes")
 
   // Defect reporting
   hasDefects     Boolean         @default(false) @map("has_defects")

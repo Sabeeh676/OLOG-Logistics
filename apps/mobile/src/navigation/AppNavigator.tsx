@@ -252,6 +252,7 @@ function MoreStackNavigator({
           <NewInspectionScreen
             token={token}
             tenantId={tenantId}
+            inspectorName={user.name}
             onBack={() => navigation.goBack()}
             onSubmitted={() => navigation.navigate("Inspections")}
           />

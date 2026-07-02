@@ -29,6 +29,7 @@ export default async function InspectionsPage() {
           where: { tenantId, employeeId: employee.id },
           include: {
             vehicle: { select: { id: true, unitNumber: true, licensePlate: true } },
+            employee: { select: { firstName: true, lastName: true } },
           },
           orderBy: { submittedAt: "desc" },
           take: 20,
@@ -38,9 +39,11 @@ export default async function InspectionsPage() {
 
   return (
     <InspectionsModule
+      inspectorName={session.user.name}
       vehicles={vehicles.map((vehicle) => ({
         id: vehicle.id,
         label: formatVehicleLabel(vehicle),
+        unitNumber: vehicle.unitNumber,
       }))}
       initialInspections={inspections.map(serializeInspection)}
     />

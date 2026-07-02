@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -6,13 +6,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/api/client";
+import {
+  DEFAULT_INSPECTION_CHECKLIST,
+  INSPECTION_CHECKLIST_ITEMS,
+  type InspectionChecklistKey,
+  type InspectionChecklistValues,
+} from "@/constants/inspection-checklist";
 import { colors } from "@/theme";
 import type {
   InspectionType,
@@ -25,13 +30,17 @@ import { INSPECTION_TYPE_LABELS } from "@/types/api";
 type NewInspectionScreenProps = {
   token: string;
   tenantId: string;
+  inspectorName: string;
   onBack: () => void;
   onSubmitted: () => void;
 };
 
+const MAX_PHOTOS = 5;
+
 export function NewInspectionScreen({
   token,
   tenantId,
+  inspectorName,
   onBack,
   onSubmitted,
 }: NewInspectionScreenProps) {
@@ -40,17 +49,30 @@ export function NewInspectionScreen({
   const [submitting, setSubmitting] = useState(false);
   const [vehicleId, setVehicleId] = useState("");
   const [inspectionType, setInspectionType] = useState<InspectionType>("PRE_TRIP");
-  const [tiresOk, setTiresOk] = useState(true);
-  const [brakesOk, setBrakesOk] = useState(true);
-  const [lightsOk, setLightsOk] = useState(true);
-  const [fluidsOk, setFluidsOk] = useState(true);
-  const [fuelLevel, setFuelLevel] = useState("");
+  const [checklist, setChecklist] = useState<InspectionChecklistValues>({
+    ...DEFAULT_INSPECTION_CHECKLIST,
+  });
   const [mileage, setMileage] = useState("");
   const [defectNotes, setDefectNotes] = useState("");
   const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
+  const [dashLightsOn, setDashLightsOn] = useState(false);
+  const [dashLightsNotes, setDashLightsNotes] = useState("");
   const [error, setError] = useState("");
 
-  const MAX_PHOTOS = 5;
+  const selectedVehicle = useMemo(
+    () => vehicles.find((vehicle) => vehicle.id === vehicleId) ?? null,
+    [vehicleId, vehicles]
+  );
+
+  const inspectionDateLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    []
+  );
 
   const loadVehicles = useCallback(async () => {
     setError("");
@@ -74,6 +96,10 @@ export function NewInspectionScreen({
       setLoading(false);
     })();
   }, [loadVehicles]);
+
+  function setCheck(key: InspectionChecklistKey, passed: boolean) {
+    setChecklist((current) => ({ ...current, [key]: passed }));
+  }
 
   const pickPhotos = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -105,21 +131,24 @@ export function NewInspectionScreen({
 
   async function handleSubmit() {
     if (!vehicleId) {
-      Alert.alert("Select vehicle", "Choose a vehicle before submitting.");
+      Alert.alert("Select van", "Choose a van before submitting.");
+      return;
+    }
+
+    if (dashLightsOn && !dashLightsNotes.trim()) {
+      Alert.alert("Dash lights", "Describe which dash warning lights are on.");
       return;
     }
 
     const payload: SubmitInspectionPayload = {
       vehicleId,
       inspectionType,
-      tiresOk,
-      brakesOk,
-      lightsOk,
-      fluidsOk,
-      fuelLevel: fuelLevel.trim() || undefined,
+      ...checklist,
       mileage: mileage.trim() ? Number.parseInt(mileage, 10) : undefined,
       defectNotes: defectNotes.trim() || undefined,
       defectPhotos: defectPhotos.length > 0 ? defectPhotos : undefined,
+      dashLightsOn,
+      dashLightsNotes: dashLightsOn ? dashLightsNotes.trim() : undefined,
     };
 
     setSubmitting(true);
@@ -130,7 +159,7 @@ export function NewInspectionScreen({
         tenantId,
         body: payload,
       });
-      Alert.alert("Submitted", "Vehicle inspection recorded.");
+      Alert.alert("Submitted", "Van inspection recorded.");
       onSubmitted();
     } catch (err) {
       Alert.alert(
@@ -156,20 +185,34 @@ export function NewInspectionScreen({
         <Pressable onPress={onBack} hitSlop={8}>
           <Text style={styles.back}>← Back</Text>
         </Pressable>
-        <Text style={styles.title}>New inspection</Text>
+        <Text style={styles.title}>Van inspection</Text>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      <View style={styles.identityCard}>
+        <View style={styles.identityCell}>
+          <Text style={styles.identityLabel}>Name</Text>
+          <Text style={styles.identityValue}>{inspectorName}</Text>
+        </View>
+        <View style={styles.identityCell}>
+          <Text style={styles.identityLabel}>Date</Text>
+          <Text style={styles.identityValue}>{inspectionDateLabel}</Text>
+        </View>
+        <View style={styles.identityCell}>
+          <Text style={styles.identityLabel}>Van #</Text>
+          <Text style={styles.identityValue}>
+            {selectedVehicle?.unitNumber ?? "Select below"}
+          </Text>
+        </View>
+      </View>
 
       <Text style={styles.label}>Inspection type</Text>
       <View style={styles.row}>
         {(["PRE_TRIP", "POST_TRIP"] as InspectionType[]).map((type) => (
           <Pressable
             key={type}
-            style={[
-              styles.chip,
-              inspectionType === type && styles.chipActive,
-            ]}
+            style={[styles.chip, inspectionType === type && styles.chipActive]}
             onPress={() => setInspectionType(type)}
           >
             <Text
@@ -184,22 +227,16 @@ export function NewInspectionScreen({
         ))}
       </View>
 
-      <Text style={styles.label}>Vehicle</Text>
+      <Text style={styles.label}>Van / Vehicle</Text>
       <View style={styles.vehicleList}>
         {vehicles.map((v) => (
           <Pressable
             key={v.id}
-            style={[
-              styles.vehicleChip,
-              vehicleId === v.id && styles.chipActive,
-            ]}
+            style={[styles.vehicleChip, vehicleId === v.id && styles.chipActive]}
             onPress={() => setVehicleId(v.id)}
           >
             <Text
-              style={[
-                styles.chipText,
-                vehicleId === v.id && styles.chipTextActive,
-              ]}
+              style={[styles.chipText, vehicleId === v.id && styles.chipTextActive]}
             >
               Unit {v.unitNumber}
               {v.licensePlate ? ` · ${v.licensePlate}` : ""}
@@ -208,24 +245,18 @@ export function NewInspectionScreen({
         ))}
       </View>
 
-      <CheckRow label="Tires OK" value={tiresOk} onChange={setTiresOk} />
-      <CheckRow label="Brakes OK" value={brakesOk} onChange={setBrakesOk} />
-      <CheckRow label="Lights OK" value={lightsOk} onChange={setLightsOk} />
-      <CheckRow label="Fluids OK" value={fluidsOk} onChange={setFluidsOk} />
+      <Text style={styles.sectionTitle}>Inspection checklist</Text>
+      {INSPECTION_CHECKLIST_ITEMS.map((item) => (
+        <ChecklistRow
+          key={item.key}
+          label={item.label}
+          passed={checklist[item.key]}
+          onPass={() => setCheck(item.key, true)}
+          onFail={() => setCheck(item.key, false)}
+        />
+      ))}
 
-      {inspectionType === "POST_TRIP" ? (
-        <>
-          <Text style={styles.label}>Fuel level (optional)</Text>
-          <TextInput
-            style={styles.input}
-            value={fuelLevel}
-            onChangeText={setFuelLevel}
-            placeholder="e.g. 3/4"
-          />
-        </>
-      ) : null}
-
-      <Text style={styles.label}>Odometer (miles)</Text>
+      <Text style={styles.label}>Odometer / Mileage (miles)</Text>
       <TextInput
         style={styles.input}
         value={mileage}
@@ -233,15 +264,48 @@ export function NewInspectionScreen({
         keyboardType="number-pad"
         placeholder="e.g. 45230"
       />
-      <Text style={styles.hint}>Enter the vehicle odometer reading in miles.</Text>
 
-      <Text style={styles.label}>Notes (optional)</Text>
+      <Text style={styles.sectionTitle}>Are any lights on the dash?</Text>
+      <View style={styles.row}>
+        <Pressable
+          style={[styles.chip, !dashLightsOn && styles.chipActive]}
+          onPress={() => {
+            setDashLightsOn(false);
+            setDashLightsNotes("");
+          }}
+        >
+          <Text style={[styles.chipText, !dashLightsOn && styles.chipTextActive]}>
+            No
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.chip, dashLightsOn && styles.failChipActive]}
+          onPress={() => setDashLightsOn(true)}
+        >
+          <Text style={[styles.chipText, dashLightsOn && styles.chipTextActive]}>
+            Yes
+          </Text>
+        </Pressable>
+      </View>
+      {dashLightsOn ? (
+        <>
+          <Text style={styles.label}>If so, what lights?</Text>
+          <TextInput
+            style={styles.input}
+            value={dashLightsNotes}
+            onChangeText={setDashLightsNotes}
+            placeholder="e.g. Check engine, tire pressure"
+          />
+        </>
+      ) : null}
+
+      <Text style={styles.label}>Any notes about the van</Text>
       <TextInput
         style={[styles.input, styles.textArea]}
         value={defectNotes}
         onChangeText={setDefectNotes}
         multiline
-        placeholder="Observations, defects, or other notes…"
+        placeholder="General observations or issues…"
       />
 
       <View style={styles.photoHeader}>
@@ -284,23 +348,38 @@ export function NewInspectionScreen({
   );
 }
 
-function CheckRow({
+function ChecklistRow({
   label,
-  value,
-  onChange,
+  passed,
+  onPass,
+  onFail,
 }: {
   label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
+  passed: boolean;
+  onPass: () => void;
+  onFail: () => void;
 }) {
   return (
-    <View style={styles.checkRow}>
+    <View style={styles.checklistRow}>
       <Text style={styles.checkLabel}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: colors.orange, false: colors.border }}
-      />
+      <View style={styles.passFailRow}>
+        <Pressable
+          style={[styles.passFailBtn, passed && styles.passBtnActive]}
+          onPress={onPass}
+        >
+          <Text style={[styles.passFailText, passed && styles.passFailTextActive]}>
+            Pass
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.passFailBtn, !passed && styles.failBtnActive]}
+          onPress={onFail}
+        >
+          <Text style={[styles.passFailText, !passed && styles.passFailTextActive]}>
+            Fail
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -341,6 +420,30 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     fontSize: 14,
   },
+  identityCard: {
+    backgroundColor: colors.white,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    gap: 10,
+    marginBottom: 4,
+  },
+  identityCell: {
+    gap: 2,
+  },
+  identityLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  identityValue: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.navy,
+  },
   label: {
     fontSize: 13,
     fontWeight: "600",
@@ -349,6 +452,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textTransform: "uppercase",
     letterSpacing: 0.4,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.navy,
+    marginTop: 16,
+    marginBottom: 4,
   },
   row: {
     flexDirection: "row",
@@ -366,6 +476,10 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: colors.navy,
     borderColor: colors.navy,
+  },
+  failChipActive: {
+    backgroundColor: colors.danger,
+    borderColor: colors.danger,
   },
   chipText: {
     fontSize: 13,
@@ -385,22 +499,48 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     padding: 12,
   },
-  checkRow: {
+  checklistRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     backgroundColor: colors.white,
     borderRadius: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 8,
     borderWidth: 1,
     borderColor: colors.border,
   },
   checkLabel: {
-    fontSize: 15,
+    flex: 1,
+    fontSize: 14,
     color: colors.navy,
     fontWeight: "500",
+  },
+  passFailRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  passFailBtn: {
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "#f1f5f9",
+  },
+  passBtnActive: {
+    backgroundColor: "#dcfce7",
+  },
+  failBtnActive: {
+    backgroundColor: "#fee2e2",
+  },
+  passFailText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+  },
+  passFailTextActive: {
+    color: colors.navy,
   },
   input: {
     backgroundColor: colors.white,
@@ -414,12 +554,6 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 90,
     textAlignVertical: "top",
-  },
-  hint: {
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: -4,
-    marginBottom: 4,
   },
   photoHeader: {
     flexDirection: "row",

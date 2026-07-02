@@ -1,33 +1,40 @@
+import {
+  DEFAULT_INSPECTION_CHECKLIST,
+  INSPECTION_CHECKLIST_ITEMS,
+  pickChecklistValues,
+  hasChecklistFailure,
+  hasSafetyCriticalFailure,
+  type InspectionChecklistValues,
+} from "@/lib/inspections/checklist";
+
 export type InspectionType = "PRE_TRIP" | "POST_TRIP";
 
 export type InspectionFormValues = {
   inspectionType: InspectionType;
   vehicleId: string;
-  tiresOk: boolean;
-  brakesOk: boolean;
-  lightsOk: boolean;
-  fluidsOk: boolean;
-  fuelLevel: string;
+  checklist: InspectionChecklistValues;
   mileage: string;
   defectNotes: string;
   defectPhotos: string[];
+  dashLightsOn: boolean;
+  dashLightsNotes: string;
 };
 
 export type InspectionRecord = {
   id: string;
   inspectionType: InspectionType;
   status: string;
-  tiresOk: boolean;
-  brakesOk: boolean;
-  lightsOk: boolean | null;
-  fluidsOk: boolean | null;
+  checklist: InspectionChecklistValues;
   fuelLevel: string | null;
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
   defectPhotos: string[];
+  dashLightsOn: boolean | null;
+  dashLightsNotes: string | null;
   defectSeverity: string | null;
   submittedAt: string;
+  inspectorName?: string | null;
   vehicle: {
     id: string;
     unitNumber: string;
@@ -48,6 +55,19 @@ function parseStoredInspectionPhotoPaths(defectPhotos: unknown): string[] {
   return defectPhotos.filter((value): value is string => typeof value === "string");
 }
 
+export function createEmptyInspectionForm(): InspectionFormValues {
+  return {
+    inspectionType: "PRE_TRIP",
+    vehicleId: "",
+    checklist: { ...DEFAULT_INSPECTION_CHECKLIST },
+    mileage: "",
+    defectNotes: "",
+    defectPhotos: [],
+    dashLightsOn: false,
+    dashLightsNotes: "",
+  };
+}
+
 export function serializeInspection(inspection: {
   id: string;
   inspectionType: InspectionType;
@@ -55,35 +75,65 @@ export function serializeInspection(inspection: {
   tiresOk: boolean;
   brakesOk: boolean;
   lightsOk: boolean | null;
+  mirrorsOk: boolean | null;
+  windshieldOk: boolean | null;
   fluidsOk: boolean | null;
+  signalsOk?: boolean | null;
+  seatbeltOk?: boolean | null;
+  wipersOk?: boolean | null;
+  rearCameraOk?: boolean | null;
+  doorsOk?: boolean | null;
+  gasFullOk?: boolean | null;
   fuelLevel: string | null;
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
   defectPhotos?: unknown;
+  dashLightsOn?: boolean | null;
+  dashLightsNotes?: string | null;
   defectSeverity: string | null;
   submittedAt: Date;
+  employee?: {
+    firstName: string;
+    lastName: string;
+  } | null;
   vehicle?: {
     id: string;
     unitNumber: string;
     licensePlate: string | null;
   } | null;
 }): InspectionRecord {
+  const checklist = pickChecklistValues({
+    gasFullOk: inspection.gasFullOk ?? undefined,
+    tiresOk: inspection.tiresOk,
+    lightsOk: inspection.lightsOk ?? undefined,
+    signalsOk: inspection.signalsOk ?? undefined,
+    seatbeltOk: inspection.seatbeltOk ?? undefined,
+    fluidsOk: inspection.fluidsOk ?? undefined,
+    wipersOk: inspection.wipersOk ?? undefined,
+    mirrorsOk: inspection.mirrorsOk ?? undefined,
+    windshieldOk: inspection.windshieldOk ?? undefined,
+    rearCameraOk: inspection.rearCameraOk ?? undefined,
+    doorsOk: inspection.doorsOk ?? undefined,
+  });
+
   return {
     id: inspection.id,
     inspectionType: inspection.inspectionType,
     status: inspection.status,
-    tiresOk: inspection.tiresOk,
-    brakesOk: inspection.brakesOk,
-    lightsOk: inspection.lightsOk,
-    fluidsOk: inspection.fluidsOk,
+    checklist,
     fuelLevel: inspection.fuelLevel,
     mileage: inspection.mileage,
     hasDefects: inspection.hasDefects,
     defectNotes: inspection.defectNotes,
     defectPhotos: parseStoredInspectionPhotoPaths(inspection.defectPhotos),
+    dashLightsOn: inspection.dashLightsOn ?? null,
+    dashLightsNotes: inspection.dashLightsNotes ?? null,
     defectSeverity: inspection.defectSeverity,
     submittedAt: inspection.submittedAt.toISOString(),
+    inspectorName: inspection.employee
+      ? `${inspection.employee.firstName} ${inspection.employee.lastName}`.trim()
+      : null,
     vehicle: inspection.vehicle
       ? {
           id: inspection.vehicle.id,
@@ -94,11 +144,19 @@ export function serializeInspection(inspection: {
   };
 }
 
-export function hasCriticalInspectionFailure(values: {
-  tiresOk: boolean;
-  brakesOk: boolean;
-  lightsOk: boolean;
-  fluidsOk: boolean;
-}): boolean {
-  return !values.tiresOk || !values.brakesOk || !values.lightsOk || !values.fluidsOk;
+export function hasCriticalInspectionFailure(
+  values: InspectionChecklistValues & {
+    dashLightsOn?: boolean;
+  }
+): boolean {
+  return hasChecklistFailure(values) || Boolean(values.dashLightsOn);
 }
+
+export function isSafetyCriticalInspectionFailure(
+  values: InspectionChecklistValues
+): boolean {
+  return hasSafetyCriticalFailure(values);
+}
+
+export { INSPECTION_CHECKLIST_ITEMS };
+export type { InspectionChecklistKey, InspectionChecklistValues } from "@/lib/inspections/checklist";

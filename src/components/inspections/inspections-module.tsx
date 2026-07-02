@@ -1,11 +1,14 @@
 "use client";
 
 import { AlertTriangle, Camera, CheckCircle2, ClipboardCheck, X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import {
+  createEmptyInspectionForm,
+  INSPECTION_CHECKLIST_ITEMS,
   INSPECTION_TYPE_LABELS,
   serializeInspection,
+  type InspectionChecklistKey,
   type InspectionFormValues,
   type InspectionRecord,
   type InspectionType,
@@ -17,42 +20,35 @@ import { cn } from "@/lib/utils";
 type VehicleOption = {
   id: string;
   label: string;
+  unitNumber: string;
 };
 
 type InspectionsModuleProps = {
+  inspectorName: string;
   vehicles: VehicleOption[];
   initialInspections: InspectionRecord[];
 };
 
-const EMPTY_FORM: InspectionFormValues = {
-  inspectionType: "PRE_TRIP",
-  vehicleId: "",
-  tiresOk: true,
-  brakesOk: true,
-  lightsOk: true,
-  fluidsOk: true,
-  fuelLevel: "",
-  mileage: "",
-  defectNotes: "",
-  defectPhotos: [],
-};
-
-const CHECKLIST_ITEMS = [
-  { key: "tiresOk" as const, label: "Tires" },
-  { key: "brakesOk" as const, label: "Brakes" },
-  { key: "lightsOk" as const, label: "Lights" },
-  { key: "fluidsOk" as const, label: "Fluid Levels" },
-];
-
 export function InspectionsModule({
+  inspectorName,
   vehicles,
   initialInspections,
 }: InspectionsModuleProps) {
-  const [form, setForm] = useState<InspectionFormValues>(EMPTY_FORM);
+  const [form, setForm] = useState<InspectionFormValues>(createEmptyInspectionForm);
   const [inspections, setInspections] = useState(initialInspections);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const selectedVehicle = useMemo(
+    () => vehicles.find((vehicle) => vehicle.id === form.vehicleId) ?? null,
+    [form.vehicleId, vehicles]
+  );
+
+  const inspectionDateLabel = useMemo(
+    () => formatAppDate(new Date().toISOString()),
+    []
+  );
 
   const refresh = useCallback(async () => {
     const data = await apiClient<Record<string, unknown>[]>(
@@ -61,8 +57,11 @@ export function InspectionsModule({
     setInspections(data.map((row) => serializeInspection(row as never)));
   }, []);
 
-  function setCheck(key: keyof Pick<InspectionFormValues, "tiresOk" | "brakesOk" | "lightsOk" | "fluidsOk">, passed: boolean) {
-    setForm((prev) => ({ ...prev, [key]: passed }));
+  function setCheck(key: InspectionChecklistKey, passed: boolean) {
+    setForm((prev) => ({
+      ...prev,
+      checklist: { ...prev.checklist, [key]: passed },
+    }));
   }
 
   function readFileAsDataUrl(file: File): Promise<string> {
@@ -112,6 +111,10 @@ export function InspectionsModule({
     }));
   }
 
+  const checklistFailed = INSPECTION_CHECKLIST_ITEMS.some(
+    (item) => !form.checklist[item.key]
+  );
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -119,7 +122,12 @@ export function InspectionsModule({
 
     try {
       if (!form.vehicleId) {
-        setNotice("Select a vehicle.");
+        setNotice("Select a van / vehicle.");
+        return;
+      }
+
+      if (form.dashLightsOn && !form.dashLightsNotes.trim()) {
+        setNotice("Describe which dash warning lights are on.");
         return;
       }
 
@@ -128,25 +136,25 @@ export function InspectionsModule({
         body: JSON.stringify({
           vehicleId: form.vehicleId,
           inspectionType: form.inspectionType,
-          tiresOk: form.tiresOk,
-          brakesOk: form.brakesOk,
-          lightsOk: form.lightsOk,
-          fluidsOk: form.fluidsOk,
-          fuelLevel: form.fuelLevel || undefined,
+          ...form.checklist,
           mileage: form.mileage ? Number(form.mileage) : undefined,
           defectNotes: form.defectNotes || undefined,
           defectPhotos:
             form.defectPhotos.length > 0 ? form.defectPhotos : undefined,
+          dashLightsOn: form.dashLightsOn,
+          dashLightsNotes: form.dashLightsOn
+            ? form.dashLightsNotes.trim()
+            : undefined,
         }),
       });
 
-      const failed = !form.tiresOk || !form.brakesOk || !form.lightsOk || !form.fluidsOk;
+      const failed = checklistFailed || form.dashLightsOn;
       setNotice(
         failed
           ? "Inspection submitted. Vehicle flagged for maintenance due to failed items."
           : "Inspection submitted successfully."
       );
-      setForm(EMPTY_FORM);
+      setForm(createEmptyInspectionForm());
       await refresh();
       void result;
     } catch (err) {
@@ -161,8 +169,7 @@ export function InspectionsModule({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-navy">Vehicle Inspections</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Complete pre-trip or post-trip checklists. Failed critical items flag the vehicle
-          automatically.
+          Complete the van inspection checklist before and after each trip.
         </p>
       </div>
 
@@ -185,7 +192,30 @@ export function InspectionsModule({
       >
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-5 w-5 text-orange" />
-          <h3 className="text-lg font-semibold text-navy">New Inspection</h3>
+          <h3 className="text-lg font-semibold text-navy">Van Inspection</h3>
+        </div>
+
+        <div className="grid gap-3 rounded-lg border border-border bg-canvas/40 p-3 sm:grid-cols-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Name
+            </p>
+            <p className="text-sm font-medium text-navy">{inspectorName}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Date
+            </p>
+            <p className="text-sm font-medium text-navy">{inspectionDateLabel}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Van #
+            </p>
+            <p className="text-sm font-medium text-navy">
+              {selectedVehicle?.unitNumber ?? "Select vehicle below"}
+            </p>
+          </div>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2">
@@ -208,7 +238,7 @@ export function InspectionsModule({
 
         <div>
           <label htmlFor="vehicleId" className="mb-1.5 block text-sm font-medium text-navy">
-            Vehicle
+            Van / Vehicle
           </label>
           <select
             id="vehicleId"
@@ -217,7 +247,7 @@ export function InspectionsModule({
             onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
             className="w-full rounded-lg border border-input px-3 py-3 text-sm"
           >
-            <option value="">Select vehicle…</option>
+            <option value="">Select van…</option>
             {vehicles.map((vehicle) => (
               <option key={vehicle.id} value={vehicle.id}>
                 {vehicle.label}
@@ -227,16 +257,16 @@ export function InspectionsModule({
         </div>
 
         <div className="space-y-3">
-          <p className="text-sm font-medium text-navy">Checklist</p>
-          {CHECKLIST_ITEMS.map((item) => {
-            const passed = form[item.key];
+          <p className="text-sm font-medium text-navy">Inspection checklist</p>
+          {INSPECTION_CHECKLIST_ITEMS.map((item) => {
+            const passed = form.checklist[item.key];
             return (
               <div
                 key={item.key}
-                className="flex items-center justify-between rounded-lg border border-border p-3"
+                className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
               >
                 <span className="text-sm font-medium text-navy">{item.label}</span>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 gap-2">
                   <button
                     type="button"
                     onClick={() => setCheck(item.key, true)}
@@ -267,30 +297,9 @@ export function InspectionsModule({
           })}
         </div>
 
-        {form.inspectionType === "POST_TRIP" && (
-          <div>
-            <label htmlFor="fuelLevel" className="mb-1.5 block text-sm font-medium text-navy">
-              Fuel Level
-            </label>
-            <select
-              id="fuelLevel"
-              value={form.fuelLevel}
-              onChange={(e) => setForm({ ...form, fuelLevel: e.target.value })}
-              className="w-full rounded-lg border border-input px-3 py-2 text-sm"
-            >
-              <option value="">Select…</option>
-              <option value="Full">Full</option>
-              <option value="3/4">3/4</option>
-              <option value="1/2">1/2</option>
-              <option value="1/4">1/4</option>
-              <option value="Empty">Empty</option>
-            </select>
-          </div>
-        )}
-
         <div>
           <label htmlFor="mileage" className="mb-1.5 block text-sm font-medium text-navy">
-            Odometer (miles)
+            Odometer / Mileage (miles)
           </label>
           <input
             id="mileage"
@@ -302,14 +311,63 @@ export function InspectionsModule({
             className="w-full rounded-lg border border-input px-3 py-2 text-sm"
             placeholder="e.g. 45230"
           />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Enter the vehicle odometer reading in miles (US standard).
-          </p>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <p className="text-sm font-medium text-navy">Are any lights on the dash?</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  dashLightsOn: false,
+                  dashLightsNotes: "",
+                }))
+              }
+              className={cn(
+                "rounded-md px-3 py-1.5 text-xs font-semibold",
+                !form.dashLightsOn
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-100 text-slate-500"
+              )}
+            >
+              No
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm((prev) => ({ ...prev, dashLightsOn: true }))}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-xs font-semibold",
+                form.dashLightsOn
+                  ? "bg-red-50 text-red-700"
+                  : "bg-slate-100 text-slate-500"
+              )}
+            >
+              Yes
+            </button>
+          </div>
+          {form.dashLightsOn ? (
+            <div>
+              <label htmlFor="dashLightsNotes" className="mb-1.5 block text-sm text-navy">
+                If so, what lights?
+              </label>
+              <input
+                id="dashLightsNotes"
+                value={form.dashLightsNotes}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, dashLightsNotes: e.target.value }))
+                }
+                className="w-full rounded-lg border border-input px-3 py-2 text-sm"
+                placeholder="e.g. Check engine, tire pressure"
+              />
+            </div>
+          ) : null}
         </div>
 
         <div>
           <label htmlFor="defectNotes" className="mb-1.5 block text-sm font-medium text-navy">
-            Notes (optional)
+            Any notes about the van
           </label>
           <textarea
             id="defectNotes"
@@ -317,7 +375,7 @@ export function InspectionsModule({
             value={form.defectNotes}
             onChange={(e) => setForm({ ...form, defectNotes: e.target.value })}
             className="w-full rounded-lg border border-input px-3 py-2 text-sm"
-            placeholder="Add observations, defect details, or other notes…"
+            placeholder="General observations or issues…"
           />
         </div>
 
@@ -368,10 +426,10 @@ export function InspectionsModule({
           </div>
         </div>
 
-        {(!form.tiresOk || !form.brakesOk || !form.lightsOk || !form.fluidsOk) && (
+        {(checklistFailed || form.dashLightsOn) && (
           <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            Failed critical items will mark this vehicle as MAINTENANCE or OUT OF SERVICE.
+            Failed items or dash warning lights will flag this vehicle for maintenance review.
           </div>
         )}
 
@@ -399,14 +457,20 @@ export function InspectionsModule({
                   <div>
                     <p className="font-medium text-navy">
                       {INSPECTION_TYPE_LABELS[inspection.inspectionType]}
-                      {inspection.vehicle ? ` · ${inspection.vehicle.unitNumber}` : ""}
+                      {inspection.vehicle ? ` · Van ${inspection.vehicle.unitNumber}` : ""}
                     </p>
                     <p className="text-sm text-muted-foreground">
+                      {inspection.inspectorName ? `${inspection.inspectorName} · ` : ""}
                       {formatAppDate(inspection.submittedAt)}
                       {inspection.mileage != null
                         ? ` · ${inspection.mileage.toLocaleString()} mi`
                         : ""}
                     </p>
+                    {inspection.dashLightsOn ? (
+                      <p className="mt-1 text-sm text-amber-800">
+                        Dash lights: {inspection.dashLightsNotes || "On"}
+                      </p>
+                    ) : null}
                     {inspection.defectNotes ? (
                       <p className="mt-1 text-sm text-navy/80">{inspection.defectNotes}</p>
                     ) : null}

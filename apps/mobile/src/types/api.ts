@@ -503,16 +503,15 @@ export type VehicleInspection = {
   id: string;
   inspectionType: InspectionType;
   status: string;
-  tiresOk: boolean;
-  brakesOk: boolean;
-  lightsOk: boolean | null;
-  fluidsOk: boolean | null;
-  fuelLevel: string | null;
+  checklist?: Record<string, boolean>;
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
   defectPhotos: string[];
+  dashLightsOn?: boolean | null;
+  dashLightsNotes?: string | null;
   submittedAt: string;
+  inspectorName?: string | null;
   vehicle: {
     id: string;
     unitNumber: string;
@@ -523,14 +522,22 @@ export type VehicleInspection = {
 export type SubmitInspectionPayload = {
   vehicleId: string;
   inspectionType: InspectionType;
+  gasFullOk: boolean;
   tiresOk: boolean;
-  brakesOk: boolean;
   lightsOk: boolean;
+  signalsOk: boolean;
+  seatbeltOk: boolean;
   fluidsOk: boolean;
-  fuelLevel?: string;
+  wipersOk: boolean;
+  mirrorsOk: boolean;
+  windshieldOk: boolean;
+  rearCameraOk: boolean;
+  doorsOk: boolean;
   mileage?: number;
   defectNotes?: string;
   defectPhotos?: string[];
+  dashLightsOn?: boolean;
+  dashLightsNotes?: string;
 };
 
 export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {
