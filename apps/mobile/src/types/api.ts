@@ -511,6 +511,7 @@ export type VehicleInspection = {
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
+  defectPhotos: string[];
   submittedAt: string;
   vehicle: {
     id: string;
@@ -529,6 +530,7 @@ export type SubmitInspectionPayload = {
   fuelLevel?: string;
   mileage?: number;
   defectNotes?: string;
+  defectPhotos?: string[];
 };
 
 export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {

@@ -10,6 +10,7 @@ export type InspectionFormValues = {
   fuelLevel: string;
   mileage: string;
   defectNotes: string;
+  defectPhotos: string[];
 };
 
 export type InspectionRecord = {
@@ -24,6 +25,7 @@ export type InspectionRecord = {
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
+  defectPhotos: string[];
   defectSeverity: string | null;
   submittedAt: string;
   vehicle: {
@@ -38,6 +40,14 @@ export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {
   POST_TRIP: "Post-Trip",
 };
 
+function parseStoredInspectionPhotoPaths(defectPhotos: unknown): string[] {
+  if (!Array.isArray(defectPhotos)) {
+    return [];
+  }
+
+  return defectPhotos.filter((value): value is string => typeof value === "string");
+}
+
 export function serializeInspection(inspection: {
   id: string;
   inspectionType: InspectionType;
@@ -50,6 +60,7 @@ export function serializeInspection(inspection: {
   mileage: number | null;
   hasDefects: boolean;
   defectNotes: string | null;
+  defectPhotos?: unknown;
   defectSeverity: string | null;
   submittedAt: Date;
   vehicle?: {
@@ -70,6 +81,7 @@ export function serializeInspection(inspection: {
     mileage: inspection.mileage,
     hasDefects: inspection.hasDefects,
     defectNotes: inspection.defectNotes,
+    defectPhotos: parseStoredInspectionPhotoPaths(inspection.defectPhotos),
     defectSeverity: inspection.defectSeverity,
     submittedAt: inspection.submittedAt.toISOString(),
     vehicle: inspection.vehicle

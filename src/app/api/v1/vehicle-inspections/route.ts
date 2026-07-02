@@ -14,6 +14,7 @@ import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { submitInspectionSchema } from "@/lib/validations/inspections";
+import { saveInspectionPhoto } from "@/lib/storage/inspection-photos";
 
 export async function GET(request: Request) {
   try {
@@ -70,7 +71,11 @@ export async function POST(request: Request) {
     }
 
     const criticalFailed = hasCriticalInspectionFailure(body);
-    const hasDefects = criticalFailed || Boolean(body.defectNotes?.trim());
+    const photoInputs = body.defectPhotos ?? [];
+    const hasDefects =
+      criticalFailed ||
+      Boolean(body.defectNotes?.trim()) ||
+      photoInputs.length > 0;
     const defectSeverity = criticalFailed ? "CRITICAL" : hasDefects ? "MEDIUM" : null;
 
     const inspection = await prisma.$transaction(async (tx) => {
@@ -112,7 +117,26 @@ export async function POST(request: Request) {
       return created;
     });
 
-    return jsonCreated(serializeInspection(inspection));
+    let defectPhotoUrls: string[] = [];
+    if (photoInputs.length > 0) {
+      defectPhotoUrls = await Promise.all(
+        photoInputs.map((photo) =>
+          saveInspectionPhoto(tenantId, inspection.id, photo)
+        )
+      );
+
+      await prisma.vehicleInspection.update({
+        where: { id: inspection.id },
+        data: { defectPhotos: defectPhotoUrls },
+      });
+    }
+
+    return jsonCreated(
+      serializeInspection({
+        ...inspection,
+        defectPhotos: defectPhotoUrls,
+      })
+    );
   } catch (error) {
     return handleApiError(error);
   }

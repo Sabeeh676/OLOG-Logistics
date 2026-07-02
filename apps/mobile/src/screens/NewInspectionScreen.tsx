@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/api/client";
 import { colors } from "@/theme";
 import type {
@@ -45,7 +47,10 @@ export function NewInspectionScreen({
   const [fuelLevel, setFuelLevel] = useState("");
   const [mileage, setMileage] = useState("");
   const [defectNotes, setDefectNotes] = useState("");
+  const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
   const [error, setError] = useState("");
+
+  const MAX_PHOTOS = 5;
 
   const loadVehicles = useCallback(async () => {
     setError("");
@@ -70,6 +75,34 @@ export function NewInspectionScreen({
     })();
   }, [loadVehicles]);
 
+  const pickPhotos = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError("Photo library permission is required.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+      base64: true,
+      allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, MAX_PHOTOS - defectPhotos.length),
+    });
+
+    if (result.canceled) return;
+
+    const next = result.assets
+      .filter((asset) => asset.base64)
+      .map(
+        (asset) =>
+          `data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`
+      );
+
+    setDefectPhotos((current) => [...current, ...next].slice(0, MAX_PHOTOS));
+    setError("");
+  };
+
   async function handleSubmit() {
     if (!vehicleId) {
       Alert.alert("Select vehicle", "Choose a vehicle before submitting.");
@@ -86,6 +119,7 @@ export function NewInspectionScreen({
       fuelLevel: fuelLevel.trim() || undefined,
       mileage: mileage.trim() ? Number.parseInt(mileage, 10) : undefined,
       defectNotes: defectNotes.trim() || undefined,
+      defectPhotos: defectPhotos.length > 0 ? defectPhotos : undefined,
     };
 
     setSubmitting(true);
@@ -179,31 +213,63 @@ export function NewInspectionScreen({
       <CheckRow label="Lights OK" value={lightsOk} onChange={setLightsOk} />
       <CheckRow label="Fluids OK" value={fluidsOk} onChange={setFluidsOk} />
 
-      <Text style={styles.label}>Fuel level (optional)</Text>
-      <TextInput
-        style={styles.input}
-        value={fuelLevel}
-        onChangeText={setFuelLevel}
-        placeholder="e.g. 3/4"
-      />
+      {inspectionType === "POST_TRIP" ? (
+        <>
+          <Text style={styles.label}>Fuel level (optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={fuelLevel}
+            onChangeText={setFuelLevel}
+            placeholder="e.g. 3/4"
+          />
+        </>
+      ) : null}
 
-      <Text style={styles.label}>Mileage (optional)</Text>
+      <Text style={styles.label}>Odometer (miles)</Text>
       <TextInput
         style={styles.input}
         value={mileage}
         onChangeText={setMileage}
         keyboardType="number-pad"
-        placeholder="Odometer reading"
+        placeholder="e.g. 45230"
       />
+      <Text style={styles.hint}>Enter the vehicle odometer reading in miles.</Text>
 
-      <Text style={styles.label}>Defect notes (if any)</Text>
+      <Text style={styles.label}>Notes (optional)</Text>
       <TextInput
         style={[styles.input, styles.textArea]}
         value={defectNotes}
         onChangeText={setDefectNotes}
         multiline
-        placeholder="Describe any defects…"
+        placeholder="Observations, defects, or other notes…"
       />
+
+      <View style={styles.photoHeader}>
+        <Text style={styles.label}>Photos (optional)</Text>
+        <Text style={styles.photoCount}>
+          {defectPhotos.length}/{MAX_PHOTOS}
+        </Text>
+      </View>
+      <View style={styles.photoRow}>
+        {defectPhotos.map((photo, index) => (
+          <View key={`${index}-${photo.slice(0, 24)}`} style={styles.photoThumbWrap}>
+            <Image source={{ uri: photo }} style={styles.photoThumb} />
+            <Pressable
+              style={styles.photoRemove}
+              onPress={() =>
+                setDefectPhotos((current) => current.filter((_, i) => i !== index))
+              }
+            >
+              <Text style={styles.photoRemoveText}>×</Text>
+            </Pressable>
+          </View>
+        ))}
+        {defectPhotos.length < MAX_PHOTOS ? (
+          <Pressable style={styles.addPhotoBtn} onPress={() => void pickPhotos()}>
+            <Text style={styles.addPhotoText}>+ Photo</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       <Pressable
         style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
@@ -348,6 +414,71 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 90,
     textAlignVertical: "top",
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: -4,
+    marginBottom: 4,
+  },
+  photoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+  },
+  photoCount: {
+    fontSize: 12,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  photoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  photoThumbWrap: {
+    position: "relative",
+  },
+  photoThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  photoRemove: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoRemoveText: {
+    color: colors.white,
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: "700",
+  },
+  addPhotoBtn: {
+    width: 72,
+    height: 72,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+  },
+  addPhotoText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
   },
   submitBtn: {
     marginTop: 24,
