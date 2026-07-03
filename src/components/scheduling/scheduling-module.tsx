@@ -29,6 +29,8 @@ import {
 import { WorkSchedulesPanel } from "@/components/scheduling/work-schedules-panel";
 import { ShiftTemplatesPanel } from "@/components/scheduling/shift-templates-panel";
 import { ScheduleTimelineGrid } from "@/components/scheduling/schedule-timeline-grid";
+import { ScheduleGanttGrid } from "@/components/scheduling/schedule-gantt-grid";
+import { SchedulePublishDialog } from "@/components/scheduling/schedule-publish-dialog";
 import {
   ShiftConflictBadges,
   ShiftConflictStripe,
@@ -150,7 +152,10 @@ export function SchedulingModule({
   const [actionId, setActionId] = useState<string | null>(null);
   const [copyingWeek, setCopyingWeek] = useState(false);
   const [publishingWeek, setPublishingWeek] = useState(false);
-  const [scheduleView, setScheduleView] = useState<"timeline" | "cards">("timeline");
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [scheduleView, setScheduleView] = useState<"gantt" | "timeline" | "cards">("gantt");
+  const [ganttScope, setGanttScope] = useState<"day" | "week">("week");
+  const [dayAnchor, setDayAnchor] = useState(() => new Date(initialWeekAnchor));
   const [draggingShiftId, setDraggingShiftId] = useState<string | null>(null);
   const [dropTargetDay, setDropTargetDay] = useState<string | null>(null);
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -199,6 +204,16 @@ export function SchedulingModule({
     () => weekShifts.filter((shift) => shift.isDraft).length,
     [weekShifts]
   );
+
+  const draftEmployeeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const shift of weekShifts) {
+      if (shift.isDraft && shift.assignedEmployeeId) {
+        ids.add(shift.assignedEmployeeId);
+      }
+    }
+    return [...ids];
+  }, [weekShifts]);
 
   const workOverrides = useMemo<SchedulingWorkOverrides>(
     () =>
@@ -471,17 +486,9 @@ export function SchedulingModule({
     }
   }
 
-  async function publishCurrentWeek() {
+  async function publishScheduleUpdates(employeeIds: string[] | null) {
     if (weekDraftCount === 0) {
       alert("No draft shifts in this week to publish.");
-      return;
-    }
-
-    if (
-      !confirm(
-        `Publish ${weekDraftCount} draft shift${weekDraftCount === 1 ? "" : "s"} for this week? Assigned employees will be notified.`
-      )
-    ) {
       return;
     }
 
@@ -492,15 +499,19 @@ export function SchedulingModule({
         employeeCount: number;
       }>("/api/v1/shifts/publish-week", {
         method: "POST",
-        body: JSON.stringify({ weekStart: weekStart.toISOString() }),
+        body: JSON.stringify({
+          weekStart: weekStart.toISOString(),
+          ...(employeeIds ? { employeeIds } : {}),
+        }),
       });
 
       await refreshShifts();
+      setPublishDialogOpen(false);
       alert(
         `Published ${result.published} shift${result.published === 1 ? "" : "s"}. ${result.employeeCount} employee${result.employeeCount === 1 ? "" : "s"} notified.`
       );
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to publish week");
+      alert(err instanceof Error ? err.message : "Failed to publish schedule");
     } finally {
       setPublishingWeek(false);
     }
@@ -578,6 +589,18 @@ export function SchedulingModule({
               <div className="inline-flex rounded-lg border border-border p-0.5">
                 <button
                   type="button"
+                  onClick={() => setScheduleView("gantt")}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium",
+                    scheduleView === "gantt"
+                      ? "bg-navy text-white"
+                      : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  Gantt
+                </button>
+                <button
+                  type="button"
                   onClick={() => setScheduleView("timeline")}
                   className={cn(
                     "rounded-md px-3 py-1.5 text-xs font-medium",
@@ -602,17 +625,45 @@ export function SchedulingModule({
                 </button>
               </div>
             )}
+            {canManage && scheduleView === "gantt" && (
+              <div className="inline-flex rounded-lg border border-border p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setGanttScope("week")}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium",
+                    ganttScope === "week"
+                      ? "bg-orange text-white"
+                      : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  Week
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGanttScope("day")}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-medium",
+                    ganttScope === "day"
+                      ? "bg-orange text-white"
+                      : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  Day
+                </button>
+              </div>
+            )}
             {canManage && requireSchedulePublish && (
               <button
                 type="button"
-                onClick={() => void publishCurrentWeek()}
+                onClick={() => setPublishDialogOpen(true)}
                 disabled={publishingWeek || weekDraftCount === 0}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
               >
                 <Send className="h-3.5 w-3.5" />
                 {publishingWeek
                   ? "Publishing…"
-                  : `Publish week${weekDraftCount > 0 ? ` (${weekDraftCount})` : ""}`}
+                  : `Push updates${weekDraftCount > 0 ? ` (${weekDraftCount})` : ""}`}
               </button>
             )}
             {canManage && (
@@ -629,33 +680,51 @@ export function SchedulingModule({
             <button
               type="button"
               onClick={() => {
+                if (scheduleView === "gantt" && ganttScope === "day") {
+                  const prev = new Date(dayAnchor);
+                  prev.setDate(prev.getDate() - 1);
+                  setDayAnchor(prev);
+                  return;
+                }
                 const prev = new Date(weekAnchor);
                 prev.setDate(prev.getDate() - 7);
                 setWeekAnchor(prev);
               }}
               className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
-              aria-label="Previous week"
+              aria-label="Previous period"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="min-w-[10rem] text-center text-sm font-medium text-navy">
-              {weekLabel}
+              {scheduleView === "gantt" && ganttScope === "day"
+                ? formatAppDateRange(dayAnchor, dayAnchor)
+                : weekLabel}
             </span>
             <button
               type="button"
               onClick={() => {
+                if (scheduleView === "gantt" && ganttScope === "day") {
+                  const next = new Date(dayAnchor);
+                  next.setDate(next.getDate() + 1);
+                  setDayAnchor(next);
+                  return;
+                }
                 const next = new Date(weekAnchor);
                 next.setDate(next.getDate() + 7);
                 setWeekAnchor(next);
               }}
               className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
-              aria-label="Next week"
+              aria-label="Next period"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
             <button
               type="button"
-              onClick={() => setWeekAnchor(new Date())}
+              onClick={() => {
+                const today = new Date();
+                setWeekAnchor(today);
+                setDayAnchor(today);
+              }}
               className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-navy hover:bg-muted"
             >
               Today
@@ -663,7 +732,19 @@ export function SchedulingModule({
           </div>
         </div>
 
-        {scheduleView === "timeline" ? (
+        {scheduleView === "gantt" ? (
+          <ScheduleGanttGrid
+            scope={ganttScope}
+            weekDays={weekDays}
+            dayAnchor={dayAnchor}
+            employees={employees}
+            shifts={weekShifts}
+            conflictByShiftId={conflictByShiftId}
+            canManage={canManage}
+            hydrated={hydrated}
+            onEditShift={openEdit}
+          />
+        ) : scheduleView === "timeline" ? (
           <ScheduleTimelineGrid
             weekDays={weekDays}
             shifts={weekShifts}
@@ -1178,6 +1259,17 @@ export function SchedulingModule({
           </div>
         </div>
       ) : null}
+
+      <SchedulePublishDialog
+        open={publishDialogOpen}
+        weekLabel={weekLabel}
+        draftShiftCount={weekDraftCount}
+        employees={employees}
+        draftEmployeeIds={draftEmployeeIds}
+        publishing={publishingWeek}
+        onClose={() => setPublishDialogOpen(false)}
+        onPublish={(employeeIds) => void publishScheduleUpdates(employeeIds)}
+      />
     </div>
   );
 }

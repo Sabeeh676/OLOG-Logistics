@@ -12,6 +12,7 @@ import { resolveTenantId } from "@/lib/tenant/context";
 
 const publishWeekSchema = z.object({
   weekStart: z.string().min(1),
+  employeeIds: z.array(z.string().uuid()).optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,7 +27,8 @@ export async function POST(request: Request) {
     const result = await publishWeekShifts(
       tenantId,
       body.weekStart,
-      session.user.id
+      session.user.id,
+      body.employeeIds ? { employeeIds: body.employeeIds } : undefined
     );
 
     recordAuditLog({
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
         weekEnd: result.weekEnd,
         published: result.published,
         employeeCount: result.employeeCount,
+        targetedEmployeeIds: result.targetedEmployeeIds,
       },
     });
 

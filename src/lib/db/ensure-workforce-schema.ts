@@ -36,13 +36,33 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     return;
   }
 
-  const [hasJobRole, hasCommentsEnabled, hasAckTable] = await Promise.all([
+  const [
+    hasJobRole,
+    hasCommentsEnabled,
+    hasAckTable,
+    hasShiftWorkStatus,
+    hasShiftPublishedAt,
+    hasShiftWorkScheduleId,
+    hasInspectionSignals,
+  ] = await Promise.all([
     columnExists("employees", "job_role"),
     columnExists("announcements", "comments_enabled"),
     tableExists("scheduling_compliance_acknowledgments"),
+    columnExists("shifts", "employee_work_status"),
+    columnExists("shifts", "published_at"),
+    columnExists("shifts", "work_schedule_id"),
+    columnExists("vehicle_inspections", "signals_ok"),
   ]);
 
-  if (hasJobRole && hasCommentsEnabled && hasAckTable) {
+  if (
+    hasJobRole &&
+    hasCommentsEnabled &&
+    hasAckTable &&
+    hasShiftWorkStatus &&
+    hasShiftPublishedAt &&
+    hasShiftWorkScheduleId &&
+    hasInspectionSignals
+  ) {
     workforceSchemaReady = true;
     return;
   }
@@ -94,6 +114,87 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     await prisma.$executeRawUnsafe(`
       CREATE INDEX IF NOT EXISTS scheduling_compliance_acknowledgments_tenant_employee_week_idx
       ON scheduling_compliance_acknowledgments (tenant_id, employee_id, payday_week_start);
+    `);
+  }
+
+  if (!hasShiftWorkStatus || !hasShiftPublishedAt || !hasShiftWorkScheduleId) {
+    await prisma.$executeRawUnsafe(`
+      DO $$
+      BEGIN
+        CREATE TYPE "EmployeeWorkStatus" AS ENUM (
+          'PENDING',
+          'ACKNOWLEDGED',
+          'IN_PROGRESS',
+          'COMPLETED',
+          'UNABLE'
+        );
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+
+    if (!hasShiftWorkStatus) {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS employee_work_status "EmployeeWorkStatus" NOT NULL DEFAULT 'PENDING';
+      `);
+    }
+
+    if (!hasShiftPublishedAt) {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
+      `);
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS published_by_user_id UUID;
+      `);
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS missed_clock_in_notified_at TIMESTAMPTZ;
+      `);
+    }
+
+    if (!hasShiftWorkScheduleId) {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS work_schedule_id UUID;
+      `);
+    }
+  }
+
+  if (!hasInspectionSignals) {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS signals_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS seatbelt_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS wipers_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS rear_camera_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS doors_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS gas_full_ok BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS dash_lights_on BOOLEAN;
+    `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE vehicle_inspections
+      ADD COLUMN IF NOT EXISTS dash_lights_notes TEXT;
     `);
   }
 

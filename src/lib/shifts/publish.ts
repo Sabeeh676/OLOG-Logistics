@@ -103,6 +103,7 @@ export type WeekPublishSummary = {
   employeeCount: number;
   weekStart: string;
   weekEnd: string;
+  targetedEmployeeIds: string[];
 };
 
 function parseWeekStart(value: string): Date {
@@ -135,7 +136,8 @@ export async function countDraftShiftsInWeek(
 export async function publishWeekShifts(
   tenantId: string,
   weekStartInput: string,
-  publishedByUserId: string
+  publishedByUserId: string,
+  options?: { employeeIds?: string[] }
 ): Promise<WeekPublishSummary> {
   const required = await isSchedulePublishRequired(tenantId);
   if (!required) {
@@ -146,6 +148,11 @@ export async function publishWeekShifts(
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 7);
   const now = new Date();
+  const targetedEmployeeIds = options?.employeeIds?.filter(Boolean) ?? [];
+
+  if (options?.employeeIds && targetedEmployeeIds.length === 0) {
+    throw new ApiError(400, "Select at least one employee to notify.");
+  }
 
   const drafts = await prisma.shift.findMany({
     where: {
@@ -153,6 +160,9 @@ export async function publishWeekShifts(
       publishedAt: null,
       status: { not: "CANCELLED" },
       startTime: { gte: weekStart, lt: weekEnd },
+      ...(targetedEmployeeIds.length > 0
+        ? { employeeId: { in: targetedEmployeeIds } }
+        : {}),
     },
     select: {
       id: true,
@@ -166,7 +176,12 @@ export async function publishWeekShifts(
   });
 
   if (drafts.length === 0) {
-    throw new ApiError(400, "No draft shifts in this week to publish.");
+    throw new ApiError(
+      400,
+      targetedEmployeeIds.length > 0
+        ? "No draft shifts for the selected employees in this week."
+        : "No draft shifts in this week to publish."
+    );
   }
 
   await prisma.shift.updateMany({
@@ -204,5 +219,6 @@ export async function publishWeekShifts(
     employeeCount: byEmployee.size,
     weekStart: weekStart.toISOString(),
     weekEnd: weekEnd.toISOString(),
+    targetedEmployeeIds,
   };
 }
