@@ -4,6 +4,7 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -16,6 +17,7 @@ type CreateGroupChatScreenProps = {
   token: string;
   tenantId: string;
   currentUserId: string;
+  canLockMembership: boolean;
   onBack: () => void;
   onCreated: (conversation: Conversation) => void;
 };
@@ -24,12 +26,14 @@ export function CreateGroupChatScreen({
   token,
   tenantId,
   currentUserId,
+  canLockMembership,
   onBack,
   onCreated,
 }: CreateGroupChatScreenProps) {
   const [contacts, setContacts] = useState<ChatContact[]>([]);
   const [groupName, setGroupName] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [membersLocked, setMembersLocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +80,7 @@ export function CreateGroupChatScreen({
             kind: "group",
             name: groupName.trim(),
             memberUserIds: selectedIds.filter((id) => id !== currentUserId),
+            ...(canLockMembership ? { membersLocked } : {}),
           },
         }
       );
@@ -114,6 +119,21 @@ export function CreateGroupChatScreen({
           onChangeText={setGroupName}
           placeholder="e.g. Warehouse team"
         />
+        {canLockMembership ? (
+          <View style={styles.lockRow}>
+            <View style={styles.lockText}>
+              <Text style={styles.lockTitle}>Lock membership</Text>
+              <Text style={styles.lockHint}>
+                Only administrators and supervisors can add or remove members.
+              </Text>
+            </View>
+            <Switch
+              value={membersLocked}
+              onValueChange={setMembersLocked}
+              trackColor={{ true: colors.orange, false: colors.border }}
+            />
+          </View>
+        ) : null}
       </View>
 
       <Text style={styles.label}>Members</Text>
@@ -215,6 +235,30 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
     backgroundColor: colors.white,
+  },
+  lockRow: {
+    marginTop: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: 12,
+  },
+  lockText: {
+    flex: 1,
+  },
+  lockTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.navy,
+  },
+  lockHint: {
+    marginTop: 4,
+    fontSize: 12,
+    color: colors.muted,
   },
   list: {
     paddingHorizontal: 20,

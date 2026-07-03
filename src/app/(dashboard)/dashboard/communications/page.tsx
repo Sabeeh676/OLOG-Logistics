@@ -11,6 +11,9 @@ import {
   type ChatContactRecord,
 } from "@/lib/communications/types";
 import { findDirectConversation } from "@/lib/communications/direct-chat";
+import { serializeConversationSummary } from "@/lib/communications/serialize-conversation";
+import { ensureSystemCommunicationChannels } from "@/lib/communications/system-channels";
+import { ensureCommunicationsSchema } from "@/lib/db/ensure-communications-schema";
 import { formatFullName } from "@/lib/employees/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +37,8 @@ export default async function DashboardCommunicationsPage() {
   }
 
   await ensureTenantExists(tenantId);
+  await ensureCommunicationsSchema();
+  await ensureSystemCommunicationChannels(tenantId);
 
   const canPostAnnouncements = ANNOUNCEMENT_POST_ROLES.includes(session.user.role);
   const now = new Date();
@@ -114,35 +119,9 @@ export default async function DashboardCommunicationsPage() {
     include: authorInclude,
   });
 
-  const conversations = initialConversations.map((conversation) => {
-    const others = conversation.members
-      .filter((member) => member.userId !== session.user.id)
-      .map((member) => resolveUserDisplayName(member.user));
-    const last = conversation.messages[0];
-    const displayName =
-      conversation.type === "DIRECT"
-        ? others.join(", ") || "Direct chat"
-        : conversation.name ??
-          (conversation.type === "LOCATION"
-            ? conversation.location?.name
-              ? `${conversation.location.name} Channel`
-              : "Location channel"
-            : "Group chat");
-
-    return {
-      id: conversation.id,
-      type: conversation.type,
-      name: conversation.name,
-      displayName,
-      locationId: conversation.location?.id ?? null,
-      participantIds: conversation.members.map((member) => member.userId),
-      participantNames: others,
-      memberCount: conversation.members.length,
-      lastMessage: last?.content ?? null,
-      lastMessageAt: last?.createdAt.toISOString() ?? null,
-      updatedAt: conversation.updatedAt.toISOString(),
-    };
-  });
+  const conversations = initialConversations.map((conversation) =>
+    serializeConversationSummary(conversation, session.user.id, session.user.role)
+  );
 
   return (
     <Suspense

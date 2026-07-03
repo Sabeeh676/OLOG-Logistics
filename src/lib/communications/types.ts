@@ -18,6 +18,11 @@ export type ConversationRecord = {
   type: "DIRECT" | "GROUP" | "LOCATION";
   name: string | null;
   displayName: string;
+  systemKey: string | null;
+  membersLocked: boolean;
+  adminOnlyPost: boolean;
+  canManageMembers: boolean;
+  canPostMessage: boolean;
   locationId: string | null;
   participantIds: string[];
   participantNames: string[];
@@ -25,6 +30,17 @@ export type ConversationRecord = {
   lastMessage: string | null;
   lastMessageAt: string | null;
   updatedAt: string;
+};
+
+export type ConversationMemberRecord = {
+  userId: string;
+  name: string;
+  role: UserRole;
+  isMe: boolean;
+};
+
+export type ConversationDetailRecord = ConversationRecord & {
+  members: ConversationMemberRecord[];
 };
 
 export type MessageRecord = {

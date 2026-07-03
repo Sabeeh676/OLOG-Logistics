@@ -6,7 +6,10 @@ import {
   COMMUNICATIONS_WRITE_ROLES,
 } from "@/lib/auth/communications-auth";
 import { assertConversationMember } from "@/lib/communications/direct-chat";
+import { getConversationForTenant } from "@/lib/communications/group-chat";
+import { assertCanPostToConversation } from "@/lib/communications/permissions";
 import { serializeMessage, resolveUserDisplayName } from "@/lib/communications/types";
+import { ensureCommunicationsSchema } from "@/lib/db/ensure-communications-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
@@ -68,9 +71,12 @@ export async function POST(request: Request) {
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureCommunicationsSchema();
     const body = createMessageSchema.parse(await request.json());
 
     await assertConversationMember(tenantId, body.conversationId, session.user.id);
+    const conversation = await getConversationForTenant(tenantId, body.conversationId);
+    assertCanPostToConversation(session.user.role, conversation);
 
     const memberCount = await prisma.conversationMember.count({
       where: { tenantId, conversationId: body.conversationId },

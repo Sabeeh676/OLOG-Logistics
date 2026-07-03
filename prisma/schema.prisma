@@ -1134,20 +1134,24 @@ model SchedulingComplianceAcknowledgment {
 // ─── Team Communication (Item 12) ────────────────────────────────────────────
 
 model Conversation {
-  id         String           @id @default(uuid()) @db.Uuid
-  tenantId   String           @map("tenant_id") @db.Uuid
-  type       ConversationType @default(GROUP)
-  name       String?
-  locationId String?          @map("location_id") @db.Uuid
-  isActive   Boolean          @default(true) @map("is_active")
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
+  id            String           @id @default(uuid()) @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  type          ConversationType @default(GROUP)
+  name          String?
+  locationId    String?          @map("location_id") @db.Uuid
+  systemKey     String?          @map("system_key")
+  membersLocked Boolean          @default(false) @map("members_locked")
+  adminOnlyPost Boolean          @default(false) @map("admin_only_post")
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
 
   tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   location Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
   members  ConversationMember[]
   messages Message[]
 
+  @@unique([tenantId, systemKey])
   @@index([tenantId])
   @@index([tenantId, type, locationId])
   @@map("conversations")

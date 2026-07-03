@@ -29,7 +29,12 @@ type MessagesHubScreenProps = {
   onOpenChat: (
     conversationId: string,
     title: string,
-    meta?: { type: Conversation["type"]; memberCount: number }
+    meta?: {
+      type: Conversation["type"];
+      memberCount: number;
+      adminOnlyPost?: boolean;
+      canPostMessage?: boolean;
+    }
   ) => void;
   onOpenAnnouncement: (announcementId: string) => void;
   onCreateGroup: () => void;
@@ -37,7 +42,12 @@ type MessagesHubScreenProps = {
 
 function conversationSubtitle(conversation: Conversation): string {
   if (conversation.type === "GROUP") {
-    return `Group · ${conversation.memberCount} members`;
+    const parts = [
+      conversation.adminOnlyPost ? "Admin channel" : "Group",
+      conversation.membersLocked ? "Locked" : null,
+      `${conversation.memberCount} members`,
+    ].filter(Boolean);
+    return parts.join(" · ");
   }
   if (conversation.type === "LOCATION") {
     return "Location channel";
@@ -135,6 +145,8 @@ export function MessagesHubScreen({
       onOpenChat(conversation.id, conversation.displayName, {
         type: conversation.type,
         memberCount: conversation.memberCount,
+        adminOnlyPost: conversation.adminOnlyPost,
+        canPostMessage: conversation.canPostMessage,
       });
       await load();
     } catch (err) {
@@ -161,6 +173,8 @@ export function MessagesHubScreen({
       onOpenChat(conversation.id, conversation.displayName, {
         type: conversation.type,
         memberCount: conversation.memberCount,
+        adminOnlyPost: conversation.adminOnlyPost,
+        canPostMessage: conversation.canPostMessage,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open location channel.");
@@ -173,6 +187,8 @@ export function MessagesHubScreen({
     onOpenChat(conversation.id, conversation.displayName, {
       type: conversation.type,
       memberCount: conversation.memberCount,
+      adminOnlyPost: conversation.adminOnlyPost,
+      canPostMessage: conversation.canPostMessage,
     });
   }
 

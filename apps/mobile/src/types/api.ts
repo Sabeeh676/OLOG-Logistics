@@ -375,6 +375,11 @@ export type Conversation = {
   type: "DIRECT" | "GROUP" | "LOCATION";
   name: string | null;
   displayName: string;
+  systemKey: string | null;
+  membersLocked: boolean;
+  adminOnlyPost: boolean;
+  canManageMembers: boolean;
+  canPostMessage: boolean;
   locationId: string | null;
   participantIds: string[];
   participantNames: string[];

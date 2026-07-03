@@ -1,6 +1,12 @@
 import { ApiError } from "@/lib/api/errors";
+import {
+  assertCanManageConversationMembers,
+  canManageConversationMembers,
+  isCommunicationsLeader,
+} from "@/lib/communications/permissions";
 import { prisma } from "@/lib/prisma";
 import { withTenant } from "@/lib/tenant/context";
+import type { UserRole } from "@/lib/auth/types";
 
 const userInclude = {
   employee: {
@@ -12,7 +18,7 @@ const userInclude = {
   },
 } as const;
 
-const conversationInclude = {
+export const conversationInclude = {
   members: {
     include: {
       user: { include: userInclude },
@@ -37,8 +43,20 @@ async function uniqueUserIds(userIds: string[]): Promise<string[]> {
 export async function createGroupConversation(
   tenantId: string,
   creatorUserId: string,
-  input: { name: string; memberUserIds: string[] }
+  creatorRole: UserRole,
+  input: {
+    name: string;
+    memberUserIds: string[];
+    membersLocked?: boolean;
+  }
 ) {
+  if (input.membersLocked && !isCommunicationsLeader(creatorRole)) {
+    throw new ApiError(
+      403,
+      "Only administrators and supervisors can create locked groups."
+    );
+  }
+
   const memberIds = await uniqueUserIds([creatorUserId, ...input.memberUserIds]);
 
   if (memberIds.length < 2) {
@@ -58,11 +76,116 @@ export async function createGroupConversation(
     data: withTenant(tenantId, {
       type: "GROUP",
       name: input.name.trim(),
+      membersLocked: input.membersLocked ?? false,
       members: {
         create: memberIds.map((userId) => withTenant(tenantId, { userId })),
       },
     }),
     include: conversationInclude,
+  });
+}
+
+export async function getConversationForTenant(
+  tenantId: string,
+  conversationId: string
+) {
+  const conversation = await prisma.conversation.findFirst({
+    where: { id: conversationId, tenantId, isActive: true },
+    include: conversationInclude,
+  });
+
+  if (!conversation) {
+    throw new ApiError(404, "Conversation not found.");
+  }
+
+  return conversation;
+}
+
+export async function addConversationMembers(
+  tenantId: string,
+  conversationId: string,
+  actorRole: UserRole,
+  memberUserIds: string[]
+): Promise<void> {
+  const conversation = await getConversationForTenant(tenantId, conversationId);
+
+  if (conversation.type === "DIRECT") {
+    throw new ApiError(400, "Cannot add members to a direct message.");
+  }
+
+  assertCanManageConversationMembers(actorRole, conversation);
+
+  const uniqueIds = await uniqueUserIds(memberUserIds);
+  if (uniqueIds.length === 0) {
+    throw new ApiError(400, "Select at least one member to add.");
+  }
+
+  const users = await prisma.user.findMany({
+    where: { tenantId, isActive: true, id: { in: uniqueIds } },
+    select: { id: true },
+  });
+
+  if (users.length !== uniqueIds.length) {
+    throw new ApiError(400, "One or more members were not found.");
+  }
+
+  await prisma.conversationMember.createMany({
+    data: uniqueIds.map((userId) =>
+      withTenant(tenantId, {
+        conversationId,
+        userId,
+      })
+    ),
+    skipDuplicates: true,
+  });
+
+  await prisma.conversation.update({
+    where: { id: conversationId },
+    data: { updatedAt: new Date() },
+  });
+}
+
+export async function removeConversationMember(
+  tenantId: string,
+  conversationId: string,
+  actorUserId: string,
+  actorRole: UserRole,
+  targetUserId: string
+): Promise<void> {
+  const conversation = await getConversationForTenant(tenantId, conversationId);
+
+  if (conversation.type === "DIRECT") {
+    throw new ApiError(400, "Cannot remove members from a direct message.");
+  }
+
+  if (targetUserId === actorUserId) {
+    if (conversation.systemKey && !canManageConversationMembers(actorRole, conversation)) {
+      throw new ApiError(403, "You cannot leave this company channel.");
+    }
+  } else {
+    assertCanManageConversationMembers(actorRole, conversation);
+  }
+
+  const memberCount = conversation.members.length;
+  if (memberCount <= 2) {
+    throw new ApiError(400, "A group chat must keep at least two members.");
+  }
+
+  const deleted = await prisma.conversationMember.deleteMany({
+    where: {
+      tenantId,
+      conversationId,
+      userId: targetUserId,
+    },
+  });
+
+  if (deleted.count === 0) {
+    throw new ApiError(404, "Member not found in this conversation.");
+  }
+
+  await prisma.conversation.update({
+    where: { id: conversationId },
+    data: { updatedAt: new Date() },
   });
 }
 

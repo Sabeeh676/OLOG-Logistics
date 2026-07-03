@@ -3,11 +3,14 @@
 import {
   Check,
   Hash,
+  Lock,
   Megaphone,
   MessageSquare,
   Plus,
   Send,
+  UserCog,
   Users,
+  X,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +21,7 @@ import type {
   AnnouncementRecord,
   ChatContactRecord,
   ConversationRecord,
+  ConversationDetailRecord,
   MessageRecord,
 } from "@/lib/communications/types";
 import { formatAppDate, formatAppTime } from "@/lib/format/date";
@@ -66,6 +70,11 @@ export function CommunicationsModule({
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
+  const [groupMembersLocked, setGroupMembersLocked] = useState(false);
+  const [membersModalOpen, setMembersModalOpen] = useState(false);
+  const [conversationDetail, setConversationDetail] =
+    useState<ConversationDetailRecord | null>(null);
+  const [memberAddIds, setMemberAddIds] = useState<string[]>([]);
   const [expandedAnnouncementId, setExpandedAnnouncementId] = useState<string | null>(
     null
   );
@@ -237,17 +246,84 @@ export function CommunicationsModule({
             kind: "group",
             name: groupName.trim(),
             memberUserIds: groupMemberIds,
+            ...(canPostAnnouncements ? { membersLocked: groupMembersLocked } : {}),
           }),
         }
       );
       setGroupModalOpen(false);
       setGroupName("");
       setGroupMemberIds([]);
+      setGroupMembersLocked(false);
       await refreshConversations();
       await openConversation(conversation.id);
       setNotice(`Group "${conversation.displayName}" created.`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Failed to create group chat");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function openMembersModal() {
+    if (!activeConversationId) return;
+    setMembersModalOpen(true);
+    setMemberAddIds([]);
+    setSending(true);
+    try {
+      const detail = await apiClient<ConversationDetailRecord>(
+        `/api/v1/communications/conversations/${activeConversationId}`
+      );
+      setConversationDetail(detail);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to load members");
+      setMembersModalOpen(false);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function addMembersToConversation() {
+    if (!activeConversationId || memberAddIds.length === 0) return;
+    setSending(true);
+    setNotice("");
+    try {
+      const detail = await apiClient<ConversationDetailRecord>(
+        `/api/v1/communications/conversations/${activeConversationId}/members`,
+        {
+          method: "POST",
+          body: JSON.stringify({ memberUserIds: memberAddIds }),
+        }
+      );
+      setConversationDetail(detail);
+      setMemberAddIds([]);
+      await refreshConversations();
+      setNotice("Members added.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to add members");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function removeMemberFromConversation(userId: string) {
+    if (!activeConversationId) return;
+    setSending(true);
+    setNotice("");
+    try {
+      const detail = await apiClient<ConversationDetailRecord>(
+        `/api/v1/communications/conversations/${activeConversationId}/members?userId=${userId}`,
+        { method: "DELETE" }
+      );
+      setConversationDetail(detail);
+      await refreshConversations();
+      if (userId === currentUserId) {
+        setMembersModalOpen(false);
+        setActiveConversationId(null);
+        setMessages([]);
+      }
+      setNotice("Member updated.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to remove member");
     } finally {
       setSending(false);
     }
@@ -421,12 +497,20 @@ export function CommunicationsModule({
 
   const chatSubtitle =
     activeConversation?.type === "GROUP"
-      ? `Group · ${activeConversation.memberCount} members`
+      ? [
+          activeConversation.adminOnlyPost ? "Admin broadcast" : "Group",
+          activeConversation.membersLocked ? "Locked membership" : null,
+          `${activeConversation.memberCount} members`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : activeConversation?.type === "LOCATION"
         ? "Location channel"
         : activeContact
           ? "Direct message"
           : "Messages update every few seconds";
+
+  const canPostInActiveChat = activeConversation?.canPostMessage ?? true;
 
   return (
     <div className="space-y-6">
@@ -687,7 +771,13 @@ export function CommunicationsModule({
                           {conversation.type === "DIRECT"
                             ? "Direct"
                             : conversation.type === "GROUP"
-                              ? `Group · ${conversation.memberCount}`
+                              ? [
+                                  conversation.adminOnlyPost ? "Admin channel" : "Group",
+                                  conversation.membersLocked ? "Locked" : null,
+                                  `${conversation.memberCount} members`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")
                               : "Location"}
                           {conversation.lastMessage
                             ? ` · ${conversation.lastMessage.slice(0, 40)}`
@@ -766,8 +856,23 @@ export function CommunicationsModule({
 
           <section className="flex min-h-[400px] flex-col">
             <div className="border-b border-border px-4 py-3">
-              <h3 className="font-semibold text-navy">{chatTitle}</h3>
-              <p className="text-xs text-muted-foreground">{chatSubtitle}</p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold text-navy">{chatTitle}</h3>
+                  <p className="text-xs text-muted-foreground">{chatSubtitle}</p>
+                </div>
+                {activeConversation &&
+                  activeConversation.type !== "DIRECT" && (
+                    <button
+                      type="button"
+                      onClick={() => void openMembersModal()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-navy hover:bg-slate-50"
+                    >
+                      <UserCog className="h-3.5 w-3.5" />
+                      Members
+                    </button>
+                  )}
+              </div>
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
@@ -823,14 +928,20 @@ export function CommunicationsModule({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={
-                  activeConversationId ? "Type a message…" : "Select a conversation first"
+                  !activeConversationId
+                    ? "Select a conversation first"
+                    : canPostInActiveChat
+                      ? "Type a message…"
+                      : "Only administrators can post in this channel"
                 }
-                disabled={!activeConversationId || sending}
+                disabled={!activeConversationId || sending || !canPostInActiveChat}
                 className="flex-1 rounded-lg border border-border px-3 py-2 text-sm disabled:bg-slate-50"
               />
               <button
                 type="submit"
-                disabled={!activeConversationId || sending || !draft.trim()}
+                disabled={
+                  !activeConversationId || sending || !draft.trim() || !canPostInActiveChat
+                }
                 className="inline-flex items-center gap-2 rounded-lg bg-orange px-4 py-2 text-sm font-semibold text-white hover:bg-orange/90 disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
@@ -874,6 +985,25 @@ export function CommunicationsModule({
                   </label>
                 ))}
               </div>
+              {canPostAnnouncements && (
+                <label className="flex items-start gap-2 text-sm text-navy">
+                  <input
+                    type="checkbox"
+                    checked={groupMembersLocked}
+                    onChange={(e) => setGroupMembersLocked(e.target.checked)}
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <Lock className="h-3.5 w-3.5" />
+                      Lock membership
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Only administrators and supervisors can add or remove members.
+                    </span>
+                  </span>
+                </label>
+              )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -891,6 +1021,115 @@ export function CommunicationsModule({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {membersModalOpen && conversationDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div>
+                <h3 className="text-lg font-semibold text-navy">Manage Members</h3>
+                <p className="text-xs text-muted-foreground">
+                  {conversationDetail.displayName}
+                  {conversationDetail.membersLocked ? " · Locked group" : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMembersModalOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              <ul className="space-y-2">
+                {conversationDetail.members.map((member) => (
+                  <li
+                    key={member.userId}
+                    className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-navy">
+                        {member.name}
+                        {member.isMe ? " (you)" : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {ROLE_LABELS[member.role]}
+                      </p>
+                    </div>
+                    {conversationDetail.canManageMembers && !member.isMe && (
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => void removeMemberFromConversation(member.userId)}
+                          className="text-xs font-medium text-red-600 hover:underline disabled:opacity-60"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    {member.isMe &&
+                      !conversationDetail.systemKey &&
+                      (!conversationDetail.membersLocked ||
+                        conversationDetail.canManageMembers) && (
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => void removeMemberFromConversation(member.userId)}
+                          className="text-xs font-medium text-navy hover:underline disabled:opacity-60"
+                        >
+                          Leave
+                        </button>
+                      )}
+                  </li>
+                ))}
+              </ul>
+
+              {conversationDetail.canManageMembers && (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <p className="text-sm font-medium text-navy">Add members</p>
+                  <div className="max-h-40 overflow-y-auto rounded-lg border border-border p-2">
+                    {messageableContacts
+                      .filter(
+                        (contact) =>
+                          contact.userId &&
+                          !conversationDetail.participantIds.includes(contact.userId)
+                      )
+                      .map((contact) => (
+                        <label
+                          key={contact.employeeId}
+                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={memberAddIds.includes(contact.userId!)}
+                            onChange={(e) => {
+                              const userId = contact.userId!;
+                              setMemberAddIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, userId]
+                                  : prev.filter((id) => id !== userId)
+                              );
+                            }}
+                          />
+                          <span className="text-sm text-navy">{contact.name}</span>
+                        </label>
+                      ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={sending || memberAddIds.length === 0}
+                    onClick={() => void addMembersToConversation()}
+                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    Add selected
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

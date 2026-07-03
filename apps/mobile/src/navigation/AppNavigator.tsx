@@ -37,6 +37,8 @@ export type MessagesStackParamList = {
     title: string;
     conversationType?: "DIRECT" | "GROUP" | "LOCATION";
     memberCount?: number;
+    adminOnlyPost?: boolean;
+    canPostMessage?: boolean;
   };
   AnnouncementDetail: { announcementId: string };
   CreateGroupChat: undefined;
@@ -147,6 +149,8 @@ function MessagesStackNavigator({
                 title,
                 conversationType: meta?.type,
                 memberCount: meta?.memberCount,
+                adminOnlyPost: meta?.adminOnlyPost,
+                canPostMessage: meta?.canPostMessage,
               })
             }
             onOpenAnnouncement={(announcementId) =>
@@ -163,6 +167,8 @@ function MessagesStackNavigator({
             title={route.params.title}
             conversationType={route.params.conversationType}
             memberCount={route.params.memberCount}
+            adminOnlyPost={route.params.adminOnlyPost}
+            canPostMessage={route.params.canPostMessage}
             token={token}
             tenantId={tenantId}
             onBack={() => navigation.goBack()}
@@ -185,6 +191,9 @@ function MessagesStackNavigator({
             token={token}
             tenantId={tenantId}
             currentUserId={user.id}
+            canLockMembership={
+              user.role === "COMPANY_ADMIN" || user.role === "SUPERVISOR"
+            }
             onBack={() => navigation.goBack()}
             onCreated={(conversation) => {
               navigation.replace("ChatThread", {
@@ -192,6 +201,8 @@ function MessagesStackNavigator({
                 title: conversation.displayName,
                 conversationType: conversation.type,
                 memberCount: conversation.memberCount,
+                adminOnlyPost: conversation.adminOnlyPost,
+                canPostMessage: conversation.canPostMessage,
               });
             }}
           />

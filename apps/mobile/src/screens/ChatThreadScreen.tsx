@@ -21,6 +21,8 @@ type ChatThreadScreenProps = {
   title: string;
   conversationType?: Conversation["type"];
   memberCount?: number;
+  adminOnlyPost?: boolean;
+  canPostMessage?: boolean;
   token: string;
   tenantId: string;
   onBack: () => void;
@@ -28,10 +30,14 @@ type ChatThreadScreenProps = {
 
 function threadSubtitle(
   type?: Conversation["type"],
-  memberCount?: number
+  memberCount?: number,
+  adminOnlyPost?: boolean
 ): string {
   if (type === "GROUP") {
-    return `Group · ${memberCount ?? 0} members`;
+    return [
+      adminOnlyPost ? "Admin channel" : "Group",
+      `${memberCount ?? 0} members`,
+    ].join(" · ");
   }
   if (type === "LOCATION") {
     return "Location channel";
@@ -44,6 +50,8 @@ export function ChatThreadScreen({
   title,
   conversationType,
   memberCount,
+  adminOnlyPost,
+  canPostMessage = true,
   token,
   tenantId,
   onBack,
@@ -148,7 +156,7 @@ export function ChatThreadScreen({
             {title}
           </Text>
           <Text style={styles.subtitle}>
-            {threadSubtitle(conversationType, memberCount)}
+            {threadSubtitle(conversationType, memberCount, adminOnlyPost)}
           </Text>
         </View>
       </View>
@@ -202,12 +210,20 @@ export function ChatThreadScreen({
           style={styles.input}
           value={draft}
           onChangeText={setDraft}
-          placeholder="Type a message…"
+          placeholder={
+            canPostMessage
+              ? "Type a message…"
+              : "Only administrators can post in this channel"
+          }
+          editable={canPostMessage}
           multiline
         />
         <Pressable
-          style={[styles.sendBtn, sending && styles.sendBtnDisabled]}
-          disabled={sending || !draft.trim()}
+          style={[
+            styles.sendBtn,
+            (sending || !canPostMessage) && styles.sendBtnDisabled,
+          ]}
+          disabled={sending || !draft.trim() || !canPostMessage}
           onPress={() => void handleSend()}
         >
           <Text style={styles.sendText}>Send</Text>

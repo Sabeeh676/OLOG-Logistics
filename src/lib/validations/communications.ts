@@ -14,6 +14,15 @@ export const createGroupConversationSchema = z.object({
   kind: z.literal("group"),
   name: z.string().min(1, "Group name is required").max(120),
   memberUserIds: z.array(z.string().uuid()).min(1, "Select at least one member"),
+  membersLocked: z.boolean().optional(),
+});
+
+export const updateConversationSchema = z.object({
+  membersLocked: z.boolean().optional(),
+});
+
+export const conversationMembersSchema = z.object({
+  memberUserIds: z.array(z.string().uuid()).min(1, "Select at least one member"),
 });
 
 export const openLocationConversationSchema = z.object({
