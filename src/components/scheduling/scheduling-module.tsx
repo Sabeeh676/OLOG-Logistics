@@ -21,6 +21,7 @@ import {
   SHIFT_STATUS_STYLES,
   shiftOccursOnDay,
   shiftToFormValues,
+  dateTimeLocalToIso,
   toDateTimeLocalValue,
   type AssignableShiftEmployee,
   type ShiftFormValues,
@@ -280,10 +281,22 @@ export function SchedulingModule({
   }
 
   function openEdit(shift: ShiftRecord) {
-    setEditingId(shift.id);
-    setForm(shiftToFormValues(shift));
+    const latest = shifts.find((row) => row.id === shift.id) ?? shift;
+    setEditingId(latest.id);
+    setForm(shiftToFormValues(latest));
     setError("");
     setPanelOpen(true);
+  }
+
+  function buildShiftPayloadFromForm(): Record<string, unknown> {
+    return {
+      startTime: dateTimeLocalToIso(form.startTime),
+      endTime: dateTimeLocalToIso(form.endTime),
+      assignedEmployeeId: form.assignedEmployeeId || null,
+      locationId: form.locationId || null,
+      location: form.location.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+    };
   }
 
   function closePanel() {
@@ -333,14 +346,7 @@ export function SchedulingModule({
         return;
       }
 
-      const payload = {
-        startTime: form.startTime,
-        endTime: form.endTime,
-        assignedEmployeeId: form.assignedEmployeeId || null,
-        locationId: form.locationId || null,
-        location: form.location.trim() || undefined,
-        notes: form.notes.trim() || undefined,
-      };
+      const payload = buildShiftPayloadFromForm();
 
       await saveShift(payload, editingId);
       await refreshShifts();
@@ -353,14 +359,7 @@ export function SchedulingModule({
         if (details?.code === "SCHEDULING_ACK_REQUIRED" && details.warnings?.length) {
           setAckDialog({
             warnings: details.warnings,
-            payload: {
-              startTime: form.startTime,
-              endTime: form.endTime,
-              assignedEmployeeId: form.assignedEmployeeId || null,
-              locationId: form.locationId || null,
-              location: form.location.trim() || undefined,
-              notes: form.notes.trim() || undefined,
-            },
+            payload: buildShiftPayloadFromForm(),
             editingId,
           });
           return;

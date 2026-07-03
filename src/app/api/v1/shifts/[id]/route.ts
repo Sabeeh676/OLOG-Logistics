@@ -111,6 +111,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const isNewAssignment =
       assignedEmployeeId != null && assignedEmployeeId !== existing.employeeId;
 
+    const timesChanged =
+      existing.startTime.getTime() !== startTime.getTime() ||
+      existing.endTime.getTime() !== endTime.getTime();
+
     const unpublishFields = await unpublishFieldsOnEdit(tenantId, existing);
     const publishOnAssign =
       isNewAssignment && assignedEmployeeId
@@ -146,6 +150,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           isOpen:
             isNewAssignment && assignedEmployeeId ? false : body.isOpen,
           status: body.status ?? status,
+          ...(timesChanged ? { workScheduleId: null } : {}),
           ...unpublishFields,
           ...publishOnAssign,
         },

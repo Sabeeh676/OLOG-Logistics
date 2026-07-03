@@ -69,6 +69,11 @@ export function parseShiftDateTime(value: string): Date {
   return parsed;
 }
 
+/** Convert a datetime-local input value to UTC ISO for API payloads. */
+export function dateTimeLocalToIso(value: string): string {
+  return parseShiftDateTime(value).toISOString();
+}
+
 export function toDateTimeLocalValue(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
