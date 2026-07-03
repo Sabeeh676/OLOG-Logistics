@@ -51,14 +51,14 @@ export async function initialShiftPublishFields(
   return resolveShiftPublishFields(tenantId, { hasAssignee: false });
 }
 
-/** Assigned shifts are visible to employees immediately; only unassigned planning rows stay draft. */
+/** When publish workflow is on, new and edited shifts stay draft until Push updates. */
 export async function resolveShiftPublishFields(
   tenantId: string,
   options: { hasAssignee: boolean; publishedByUserId?: string | null }
 ): Promise<ShiftPublishFields> {
   const required = await isSchedulePublishRequired(tenantId);
 
-  if (!required || options.hasAssignee) {
+  if (!required) {
     return {
       publishedAt: new Date(),
       publishedByUserId: options.publishedByUserId ?? null,
@@ -68,11 +68,15 @@ export async function resolveShiftPublishFields(
   return { publishedAt: null, publishedByUserId: null };
 }
 
-/** Repairs assigned shifts that were saved as drafts before auto-publish on assignment. */
+/** Repairs assigned shifts that were saved as drafts when publish workflow is off. */
 export async function publishAssignedDraftShiftsForEmployee(
   tenantId: string,
   employeeId: string
 ): Promise<number> {
+  if (await isSchedulePublishRequired(tenantId)) {
+    return 0;
+  }
+
   const result = await prisma.shift.updateMany({
     where: {
       tenantId,
@@ -89,24 +93,12 @@ export async function publishAssignedDraftShiftsForEmployee(
 /** When publish workflow is on, edits to a published shift revert it to draft. */
 export async function unpublishFieldsOnEdit(
   tenantId: string,
-  existing: { publishedAt: Date | null; employeeId: string | null },
-  options?: { assignedEmployeeId?: string | null }
+  existing: { publishedAt: Date | null }
 ): Promise<Partial<ShiftPublishFields> | undefined> {
   const required = await isSchedulePublishRequired(tenantId);
   if (!required || existing.publishedAt === null) {
     return undefined;
   }
-
-  const nextAssignee =
-    options?.assignedEmployeeId !== undefined
-      ? options.assignedEmployeeId
-      : existing.employeeId;
-
-  // Same assignee: keep the shift published and notify via shift-updated instead.
-  if (existing.employeeId && nextAssignee === existing.employeeId) {
-    return undefined;
-  }
-
   return { publishedAt: null, publishedByUserId: null };
 }
 

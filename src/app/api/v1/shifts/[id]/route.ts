@@ -115,20 +115,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       existing.startTime.getTime() !== startTime.getTime() ||
       existing.endTime.getTime() !== endTime.getTime();
 
-    const unpublishFields = await unpublishFieldsOnEdit(tenantId, existing, {
-      assignedEmployeeId,
-    });
-    const publishOnAssign =
-      isNewAssignment && assignedEmployeeId
-        ? { publishedAt: new Date(), publishedByUserId: session.user.id }
-        : {};
-    const republishAssignedDraft =
-      assignedEmployeeId &&
-      existing.employeeId === assignedEmployeeId &&
-      existing.publishedAt === null &&
-      status === "ASSIGNED"
-        ? { publishedAt: new Date(), publishedByUserId: session.user.id }
-        : {};
+    const unpublishFields = await unpublishFieldsOnEdit(tenantId, existing);
 
     const shift = await prisma.$transaction(async (tx) => {
       if (isNewAssignment) {
@@ -161,8 +148,6 @@ export async function PATCH(request: Request, context: RouteContext) {
           status: body.status ?? status,
           ...(timesChanged ? { workScheduleId: null } : {}),
           ...unpublishFields,
-          ...publishOnAssign,
-          ...republishAssignedDraft,
         },
         include: shiftInclude,
       });
