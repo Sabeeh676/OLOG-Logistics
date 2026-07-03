@@ -89,12 +89,24 @@ export async function publishAssignedDraftShiftsForEmployee(
 /** When publish workflow is on, edits to a published shift revert it to draft. */
 export async function unpublishFieldsOnEdit(
   tenantId: string,
-  existing: { publishedAt: Date | null }
+  existing: { publishedAt: Date | null; employeeId: string | null },
+  options?: { assignedEmployeeId?: string | null }
 ): Promise<Partial<ShiftPublishFields> | undefined> {
   const required = await isSchedulePublishRequired(tenantId);
   if (!required || existing.publishedAt === null) {
     return undefined;
   }
+
+  const nextAssignee =
+    options?.assignedEmployeeId !== undefined
+      ? options.assignedEmployeeId
+      : existing.employeeId;
+
+  // Same assignee: keep the shift published and notify via shift-updated instead.
+  if (existing.employeeId && nextAssignee === existing.employeeId) {
+    return undefined;
+  }
+
   return { publishedAt: null, publishedByUserId: null };
 }
 

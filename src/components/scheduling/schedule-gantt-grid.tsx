@@ -180,7 +180,11 @@ export function ScheduleGanttGrid({
                               SHIFT_STATUS_STYLES[shift.status]
                             )}
                           >
-                            {shift.isDraft ? "Draft" : shift.status}
+                            {shift.isDraft && shift.status === "ASSIGNED"
+                              ? "ASSIGNED · Draft"
+                              : shift.isDraft
+                                ? "Draft"
+                                : shift.status}
                           </span>
                         </button>
                       );
