@@ -61,19 +61,25 @@ function main(): void {
   }
 
   if (!process.env.BOOTSTRAP_SYSTEM_ADMIN_FIRST_NAME?.trim()) {
-    console.error("[netlify:init] Missing BOOTSTRAP_SYSTEM_ADMIN_FIRST_NAME");
-    process.exit(1);
+    console.warn(
+      "[netlify:init] Skip bootstrap: BOOTSTRAP_SYSTEM_ADMIN_FIRST_NAME is not set."
+    );
+    return;
   }
 
   if (!process.env.BOOTSTRAP_SYSTEM_ADMIN_LAST_NAME?.trim()) {
-    console.error("[netlify:init] Missing BOOTSTRAP_SYSTEM_ADMIN_LAST_NAME");
-    process.exit(1);
+    console.warn(
+      "[netlify:init] Skip bootstrap: BOOTSTRAP_SYSTEM_ADMIN_LAST_NAME is not set."
+    );
+    return;
   }
 
   console.log("[netlify:init] Bootstrapping platform system administrator...");
   if (!run("npm", ["run", "db:bootstrap-admin"])) {
-    console.error("[netlify:init] Bootstrap admin failed.");
-    process.exit(1);
+    console.warn(
+      "[netlify:init] Bootstrap admin failed — app will still deploy. Run db:bootstrap-admin manually if needed."
+    );
+    return;
   }
 
   console.log(
