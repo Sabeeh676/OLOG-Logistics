@@ -14,7 +14,7 @@ function shouldRun(): boolean {
   return true;
 }
 
-function run(command: string, args: string[]): void {
+function run(command: string, args: string[]): boolean {
   const result = spawnSync(command, args, {
     stdio: "inherit",
     shell: true,
@@ -22,8 +22,13 @@ function run(command: string, args: string[]): void {
   });
 
   if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+    console.error(
+      `[netlify:init] Command failed (exit ${result.status ?? "unknown"}): ${command} ${args.join(" ")}`
+    );
+    return false;
   }
+
+  return true;
 }
 
 function main(): void {
@@ -32,15 +37,25 @@ function main(): void {
   }
 
   console.log("[netlify:init] Syncing Prisma schema to database...");
-  run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
+  const dbPushOk = run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
+  if (!dbPushOk) {
+    console.warn(
+      "[netlify:init] prisma db push failed — app will still deploy; tables are created at runtime on first use."
+    );
+  }
 
   console.log("[netlify:init] Ensuring security profile tables...");
-  run("npx", ["tsx", "scripts/ensure-security-profiles-schema.ts"]);
+  const schemaOk = run("npx", ["tsx", "scripts/ensure-security-profiles-schema.ts"]);
+  if (!schemaOk) {
+    console.warn(
+      "[netlify:init] security profile DDL failed — app will still deploy; retried at runtime."
+    );
+  }
 
   const email = process.env.BOOTSTRAP_SYSTEM_ADMIN_EMAIL?.trim();
   if (!email) {
     console.log(
-      "[netlify:init] Schema synced. Set BOOTSTRAP_SYSTEM_ADMIN_EMAIL (+ first/last name) in Netlify and redeploy to create the system admin."
+      "[netlify:init] Schema step finished. Set BOOTSTRAP_SYSTEM_ADMIN_EMAIL (+ first/last name) in Netlify to bootstrap a system admin."
     );
     return;
   }
@@ -56,7 +71,11 @@ function main(): void {
   }
 
   console.log("[netlify:init] Bootstrapping platform system administrator...");
-  run("npm", ["run", "db:bootstrap-admin"]);
+  if (!run("npm", ["run", "db:bootstrap-admin"])) {
+    console.error("[netlify:init] Bootstrap admin failed.");
+    process.exit(1);
+  }
+
   console.log(
     "[netlify:init] Done. Copy the Activation URL from the log above, then open /login on your site."
   );
