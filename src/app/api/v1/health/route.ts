@@ -8,6 +8,7 @@ export async function GET() {
     status: "healthy",
     timestamp: new Date().toISOString(),
     version: "phase-1",
+    commit: process.env.COMMIT_REF?.trim() || null,
   });
 }
 

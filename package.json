@@ -18,6 +18,7 @@
     "db:push:dev": "prisma db push --accept-data-loss",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:bootstrap-admin": "npx tsx prisma/bootstrap-system-admin.ts",
+    "netlify:init": "npx tsx scripts/netlify-build-init.ts",
     "prod:validate": "npx tsx scripts/validate-production-env.ts",
     "prod:verify-db": "npx tsx scripts/verify-production-database.ts",
     "prod:verify": "npm run prod:validate && npm run prod:verify-db",

@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build && npx tsx scripts/netlify-build-init.ts"
+  command = "npm run build"
   publish = ".next"
 
 [build.environment]
