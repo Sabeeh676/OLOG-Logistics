@@ -1,16 +1,14 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import {
-  EMPLOYEE_READ_ROLES,
-  EMPLOYEE_WRITE_ROLES,
-  requireApiRoles,
-} from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import { serializeEmployee } from "@/lib/employees/types";
 import { employeeActiveRoutesInclude } from "@/lib/employees/queries";
 import { syncUserFromEmployee } from "@/lib/users/provision-user";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 import { updateEmployeeSchema } from "@/lib/validations";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -31,7 +29,9 @@ const employeeDetailInclude = {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(EMPLOYEE_READ_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.view", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
 
@@ -52,7 +52,9 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(EMPLOYEE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.manage", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
     await ensureWorkforceSchedulingSchema();
@@ -108,7 +110,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(EMPLOYEE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.manage", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
 

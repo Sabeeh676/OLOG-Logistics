@@ -1,11 +1,10 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import {
-  EMPLOYEE_WRITE_ROLES,
-  requireApiRoles,
-} from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { runBulkEmployeeImport } from "@/lib/employees/bulk-import";
 import { resolveTenantId } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 import { bulkEmployeeImportSchema } from "@/lib/validations/employee-import";
 
 /**
@@ -14,7 +13,9 @@ import { bulkEmployeeImportSchema } from "@/lib/validations/employee-import";
  */
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(EMPLOYEE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.manage", user);
     const tenantId = await resolveTenantId();
     const body = bulkEmployeeImportSchema.parse(await request.json());
 

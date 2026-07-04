@@ -4,6 +4,7 @@ import {
   enrichSessionUser,
   isCoordinatorUser,
 } from "@/lib/auth/dispatcher-auth";
+import { hasPermission } from "@/lib/security/permissions";
 import { getSessionFromCookies } from "@/lib/auth/session";
 import type { UserRole } from "@/lib/auth/types";
 
@@ -32,7 +33,12 @@ export async function enforceCoordinatorAccess() {
 
   const user = await enrichSessionUser(session.user);
 
-  if (!isCoordinatorUser(user)) {
+  const coordinatorByPermission =
+    user.permissions &&
+    (hasPermission(user.permissions, "scheduling.manage") ||
+      hasPermission(user.permissions, "dispatch.manage"));
+
+  if (!coordinatorByPermission && !isCoordinatorUser(user)) {
     redirect("/dashboard");
   }
 

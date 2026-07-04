@@ -1,9 +1,10 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { VEHICLE_WRITE_ROLES } from "@/lib/auth/vehicle-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { runBulkVehicleImport } from "@/lib/vehicles/bulk-import";
 import { resolveTenantId } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 import { bulkVehicleImportSchema } from "@/lib/validations/vehicle-import";
 
 /**
@@ -12,7 +13,9 @@ import { bulkVehicleImportSchema } from "@/lib/validations/vehicle-import";
  */
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(VEHICLE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
     const body = bulkVehicleImportSchema.parse(await request.json());
 

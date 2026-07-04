@@ -27,7 +27,7 @@ import {
   clearSessionOnResponse,
   touchSession,
 } from "@/lib/auth/session";
-import { TENANT_HEADER } from "@/lib/tenant/context";
+import { TENANT_HEADER } from "@/lib/tenant/constants";
 import { applyApiCors } from "@/lib/api/cors";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
 

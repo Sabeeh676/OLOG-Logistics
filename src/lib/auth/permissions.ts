@@ -1,5 +1,7 @@
 import type { SessionUser, UserRole } from "@/lib/auth/types";
 import { isCoordinatorPortalRole, isDispatcherJobRole } from "@/lib/auth/dispatcher-utils";
+import type { SecurityPermission } from "@/lib/security/permissions";
+import { hasPermission } from "@/lib/security/permissions";
 
 export type NavItem = {
   label: string;
@@ -99,7 +101,7 @@ export const DASHBOARD_NAV: NavItem[] = [
     label: "Payroll Export",
     href: "/dashboard/payroll",
     icon: "landmark",
-    roles: ["COMPANY_ADMIN"],
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
   },
   {
     label: "Reports",
@@ -354,9 +356,26 @@ const DISPATCHER_EXTRA_NAV: NavItem[] = [
     icon: "calendar",
     roles: ["EMPLOYEE"],
   },
+  {
+    label: "Employees",
+    href: "/employees",
+    icon: "users",
+    roles: ["EMPLOYEE"],
+  },
+  {
+    label: "Fleet Registry",
+    href: "/dashboard/vehicles",
+    icon: "car",
+    roles: ["EMPLOYEE"],
+  },
+  {
+    label: "Payroll Export",
+    href: "/dashboard/payroll",
+    icon: "landmark",
+    roles: ["EMPLOYEE"],
+  },
 ];
 
-/** Legacy paths that redirect to current dashboard routes. */
 const LEGACY_ROUTE_ALIASES: Record<string, string> = {
   "/schedules": "/dashboard/my-schedule",
   "/shift-marketplace": "/dashboard/marketplace",
@@ -364,8 +383,65 @@ const LEGACY_ROUTE_ALIASES: Record<string, string> = {
   "/communications": "/dashboard/communications",
 };
 
+/** Any matching permission grants access to the route (when session is enriched). */
+const ROUTE_PERMISSION_OPTIONS: Record<string, SecurityPermission[]> = {
+  "/employees": ["employees.view", "employees.manage"],
+  "/dashboard/vehicles": ["vehicles.view", "vehicles.manage"],
+  "/dashboard/dispatch": ["dispatch.manage"],
+  "/dashboard/live-gps": ["live_gps.view"],
+  "/dashboard/scheduling": ["scheduling.manage"],
+  "/dashboard/my-schedule": ["field.schedule", "scheduling.manage"],
+  "/dashboard/availability": ["field.schedule", "scheduling.manage"],
+  "/dashboard/timecard": ["field.timecard", "timesheets.approve"],
+  "/dashboard/leave/approvals": ["leave.approve"],
+  "/dashboard/leave": ["field.leave", "leave.approve"],
+  "/dashboard/timesheets": ["timesheets.approve"],
+  "/dashboard/payroll": ["payroll.export"],
+  "/dashboard/reports": ["reports.view"],
+  "/dashboard/audit": ["audit.view"],
+  "/dashboard/marketplace": ["marketplace.manage", "field.marketplace"],
+  "/dashboard/communications": ["communications.participate", "communications.post"],
+  "/dashboard/hr": ["hr.manage"],
+  "/dashboard/my-onboarding": ["field.onboarding", "hr.manage"],
+  "/dashboard/inspections": ["field.inspections", "vehicles.view"],
+  "/dashboard/tasks": ["tasks.manage", "field.schedule"],
+  "/dashboard/settings": ["settings.manage"],
+};
+
+function routeAllowedByPermissions(user: SessionUser, pathname: string): boolean | null {
+  if (!user.permissions) {
+    return null;
+  }
+
+  const resolvedPath = LEGACY_ROUTE_ALIASES[pathname] ?? pathname;
+  const options = ROUTE_PERMISSION_OPTIONS[resolvedPath];
+
+  if (!options) {
+    return null;
+  }
+
+  return options.some((permission) => hasPermission(user.permissions!, permission));
+}
+
+function navItemAllowed(user: SessionUser, item: NavItem): boolean {
+  const permissionCheck = routeAllowedByPermissions(user, item.href);
+  if (permissionCheck !== null) {
+    return permissionCheck;
+  }
+
+  return item.roles.includes(user.role);
+}
+
 export function getNavForUser(user: SessionUser): NavItem[] {
-  const base = getNavForRole(user.role);
+  const base = getNavForRole(user.role).filter((item) => navItemAllowed(user, item));
+
+  if (user.permissions) {
+    const existing = new Set(base.map((item) => item.href));
+    const extras = DASHBOARD_NAV.filter(
+      (item) => !existing.has(item.href) && navItemAllowed(user, item)
+    );
+    return [...base, ...extras];
+  }
 
   if (!isDispatcherJobRole(user.jobRole)) {
     return base;
@@ -378,11 +454,22 @@ export function getNavForUser(user: SessionUser): NavItem[] {
 }
 
 export function canUserAccessRoute(user: SessionUser, pathname: string): boolean {
+  const permissionCheck = routeAllowedByPermissions(user, pathname);
+  if (permissionCheck !== null) {
+    return permissionCheck;
+  }
+
   if (canAccessRoute(user.role, pathname)) {
     return true;
   }
 
-  const coordinatorPaths = ["/dashboard/dispatch", "/dashboard/scheduling"];
+  const coordinatorPaths = [
+    "/dashboard/dispatch",
+    "/dashboard/scheduling",
+    "/dashboard/payroll",
+    "/employees",
+    "/dashboard/vehicles",
+  ];
   const resolvedPath = LEGACY_ROUTE_ALIASES[pathname] ?? pathname;
   const isCoordinatorPath = coordinatorPaths.some(
     (href) => resolvedPath === href || resolvedPath.startsWith(`${href}/`)

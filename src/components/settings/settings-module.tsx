@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { PayrollSettingsPanel } from "@/components/settings/payroll-settings-panel";
 import { HolidaysSettingsPanel } from "@/components/settings/holidays-settings-panel";
 import { WebhooksSettingsPanel } from "@/components/settings/webhooks-settings-panel";
+import { SecurityProfilesSettingsPanel } from "@/components/settings/security-profiles-settings-panel";
 import type { CompanyHolidayRecord } from "@/lib/holidays/types";
 import type { PayrollExportLogRecord } from "@/lib/payroll/integration";
 import type { WebhookEndpointRecord } from "@/lib/webhooks/types";
@@ -30,7 +31,7 @@ type SettingsModuleProps = {
   tenantName: string | null;
 };
 
-type TabId = "policies" | "holidays" | "payroll" | "webhooks" | "locations";
+type TabId = "policies" | "holidays" | "payroll" | "webhooks" | "locations" | "security";
 
 const EMPTY_LOCATION: LocationFormValues = {
   name: "",
@@ -312,6 +313,19 @@ export function SettingsModule({
         >
           <MapPin className="h-4 w-4" />
           Location Management
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("security")}
+          className={cn(
+            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            tab === "security"
+              ? "border-orange text-navy"
+              : "border-transparent text-muted-foreground hover:text-navy"
+          )}
+        >
+          <Shield className="h-4 w-4" />
+          Security Profiles
         </button>
       </div>
 
@@ -788,6 +802,8 @@ export function SettingsModule({
           </div>
         </div>
       )}
+
+      {tab === "security" && <SecurityProfilesSettingsPanel />}
     </div>
   );
 }

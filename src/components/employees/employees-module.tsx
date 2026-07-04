@@ -19,7 +19,16 @@ import {
   type EmployeeFormValues,
   type EmployeeRecord,
 } from "@/lib/employees/types";
-import { SCHEDULABLE_JOB_ROLE_LABELS, formatSchedulableJobRoleLabel } from "@/lib/employees/job-roles";
+import {
+  SCHEDULABLE_JOB_ROLES,
+  SCHEDULABLE_JOB_ROLE_LABELS,
+  formatSchedulableJobRoleLabel,
+} from "@/lib/employees/job-roles";
+import {
+  WORKFORCE_ROLE_LABELS,
+  WORKFORCE_ROLE_SLUGS,
+  type WorkforceRoleSlug,
+} from "@/lib/security/permissions";
 import { getAccountStatusBadge } from "@/lib/employees/account-status";
 import { getOnboardingStatusBadge } from "@/lib/hr/onboarding-status";
 import { EmployeeHrPanel } from "@/components/employees/employee-hr-panel";
@@ -115,6 +124,7 @@ export function EmployeesModule({
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<EmployeeFormValues>(EMPTY_FORM);
+  const [workforceRoles, setWorkforceRoles] = useState<WorkforceRoleSlug[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -150,21 +160,35 @@ export function EmployeesModule({
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setWorkforceRoles(["DRIVER"]);
     setError("");
     setPanelOpen(true);
   }
 
-  function openEdit(employee: EmployeeRecord) {
+  async function openEdit(employee: EmployeeRecord) {
     setEditingId(employee.id);
     setForm(employeeToFormValues(employee));
+    setWorkforceRoles([]);
     setError("");
     setPanelOpen(true);
+
+    if (canManage && employee.userId) {
+      try {
+        const data = await apiClient<{ roleSlugs: WorkforceRoleSlug[] }>(
+          `/api/v1/employees/${employee.id}/workforce-roles`
+        );
+        setWorkforceRoles(data.roleSlugs);
+      } catch {
+        setWorkforceRoles([]);
+      }
+    }
   }
 
   function closePanel() {
     setPanelOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setWorkforceRoles([]);
     setError("");
   }
 
@@ -182,10 +206,30 @@ export function EmployeesModule({
       }
 
       if (editingId) {
-        await apiClient(`/api/v1/employees/${editingId}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
+        const updated = await apiClient<Record<string, unknown>>(
+          `/api/v1/employees/${editingId}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          }
+        );
+
+        const linkedUserId = (updated.userId as string | null) ?? null;
+
+        if (canManage && form.role === "EMPLOYEE" && workforceRoles.length > 0) {
+          if (!linkedUserId) {
+            setError(
+              "Employee saved, but workforce roles require a login account. Send an invite first, then assign roles."
+            );
+            await refreshEmployees();
+            return;
+          }
+
+          await apiClient(`/api/v1/employees/${editingId}/workforce-roles`, {
+            method: "PATCH",
+            body: JSON.stringify({ roleSlugs: workforceRoles }),
+          });
+        }
       } else {
         await apiClient("/api/v1/employees", {
           method: "POST",
@@ -668,16 +712,52 @@ export function EmployeesModule({
                     className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
                   >
                     <option value="">Not schedulable</option>
-                    {Object.entries(SCHEDULABLE_JOB_ROLE_LABELS).map(([value, label]) => (
+                    {SCHEDULABLE_JOB_ROLES.map((value) => (
                       <option key={value} value={value}>
-                        {label}
+                        {SCHEDULABLE_JOB_ROLE_LABELS[value]}
                       </option>
                     ))}
                   </select>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Only Driver, Lead Driver, and Dispatcher can be assigned to shifts.
+                    Only Driver and Dispatcher can be assigned to shifts.
                   </p>
                 </div>
+
+                {canManage && form.role === "EMPLOYEE" ? (
+                  <div>
+                    <p className="block text-sm font-medium text-navy">
+                      Workforce security roles
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Assign multiple roles (e.g. Driver + Dispatcher). Permissions are combined.
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {WORKFORCE_ROLE_SLUGS.filter((slug) => slug !== "ADMIN").map(
+                        (roleSlug) => (
+                          <label
+                            key={roleSlug}
+                            className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-navy"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={workforceRoles.includes(roleSlug)}
+                              onChange={(e) => {
+                                setWorkforceRoles((current) => {
+                                  if (e.target.checked) {
+                                    return [...new Set([...current, roleSlug])];
+                                  }
+                                  return current.filter((slug) => slug !== roleSlug);
+                                });
+                              }}
+                              className="h-4 w-4 rounded border-input text-orange focus:ring-orange"
+                            />
+                            {WORKFORCE_ROLE_LABELS[roleSlug]}
+                          </label>
+                        )
+                      )}
+                    </div>
+                  </div>
+                ) : null}
 
                 <div>
                   <label htmlFor="phone" className="block text-sm font-medium text-navy">

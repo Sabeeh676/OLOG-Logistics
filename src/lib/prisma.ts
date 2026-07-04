@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 30;
+const PRISMA_CLIENT_SCHEMA_REVISION = 31;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 
@@ -146,6 +146,10 @@ function routeSupportsWorkStatus(client: PrismaClient): boolean {
   return fields.some((field) => field.name === "employeeWorkStatus");
 }
 
+function securityProfileModelsReady(client: PrismaClient): boolean {
+  return "securityProfile" in client && "userWorkforceRole" in client;
+}
+
 function isStalePrismaClient(client: PrismaClient): boolean {
   return (
     !("userInvitation" in client) ||
@@ -168,6 +172,7 @@ function isStalePrismaClient(client: PrismaClient): boolean {
     !("employeeDocument" in client) ||
     !("employeeOnboardingItem" in client) ||
     !("employeeDocumentBlob" in client) ||
+    !securityProfileModelsReady(client) ||
     !employeeShiftSupportsWorkStatus(client) ||
     !routeSupportsWorkStatus(client) ||
     !("schedulingComplianceAcknowledgment" in client) ||
@@ -201,6 +206,10 @@ function recreatePrismaClient(): PrismaClient {
   globalForPrisma.pgPool = pool;
   globalForPrisma.prisma = client;
   globalForPrisma.prismaSchemaRevision = PRISMA_CLIENT_SCHEMA_REVISION;
+
+  void import("@/lib/db/ensure-security-profiles-schema").then((mod) => {
+    mod.resetSecurityProfilesSchemaCache();
+  });
 
   return client;
 }

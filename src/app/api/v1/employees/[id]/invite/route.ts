@@ -1,9 +1,7 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonCreated } from "@/lib/api/response";
-import {
-  EMPLOYEE_WRITE_ROLES,
-  requireApiRoles,
-} from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolvePublicAppUrl } from "@/lib/http/public-origin";
 import { createUserInvitation } from "@/lib/users/invitations";
@@ -11,12 +9,15 @@ import { sendEmployeeInviteEmail } from "@/lib/users/invite-email";
 import { provisionUserForEmployee } from "@/lib/users/provision-user";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(EMPLOYEE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.manage", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id } = await context.params;

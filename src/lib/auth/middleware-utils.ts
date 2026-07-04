@@ -7,7 +7,7 @@ import {
   TENANT_EXEMPT_API_PREFIXES,
   TENANT_COOKIE,
 } from "@/lib/auth/constants";
-import { TENANT_HEADER } from "@/lib/tenant/context";
+import { TENANT_HEADER } from "@/lib/tenant/constants";
 import {
   getSessionFromRequest,
   resolveEffectiveTenantId,

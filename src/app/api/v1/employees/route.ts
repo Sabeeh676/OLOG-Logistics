@@ -1,10 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import {
-  EMPLOYEE_READ_ROLES,
-  EMPLOYEE_WRITE_ROLES,
-  requireApiRoles,
-} from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { employeeListInclude } from "@/lib/employees/queries";
 import { listTenantEmployeesForDisplay } from "@/lib/employees/list-employees";
 import { serializeEmployee } from "@/lib/employees/types";
@@ -19,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { createEmployeeSchema } from "@/lib/validations";
 import { queueWebhookEvent } from "@/lib/webhooks/dispatch";
+import { requirePermission } from "@/lib/security/require-permission";
 import type { Prisma } from "@/generated/prisma/client";
 
 const employeeListQueryInclude = {
@@ -29,7 +27,9 @@ const employeeListQueryInclude = {
 
 export async function GET() {
   try {
-    await requireApiRoles(EMPLOYEE_READ_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.view", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     await ensureWorkforceSchedulingSchema();
@@ -44,7 +44,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(EMPLOYEE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("employees.manage", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     await ensureWorkforceSchedulingSchema();

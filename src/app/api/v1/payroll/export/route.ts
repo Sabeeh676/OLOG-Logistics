@@ -3,8 +3,9 @@ import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { PAYROLL_EXPORT_ROLES } from "@/lib/payroll/auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import { exportPayrollCsv, getPayrollPreview } from "@/lib/payroll/service";
 import type { PayrollExportFormat } from "@/lib/payroll/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -29,7 +30,9 @@ function parsePreviewQuery(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(PAYROLL_EXPORT_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("payroll.export", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -49,8 +52,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(PAYROLL_EXPORT_ROLES);
     const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("payroll.export", user);
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

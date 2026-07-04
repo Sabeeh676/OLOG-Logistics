@@ -20,6 +20,13 @@ enum UserRole {
   EMPLOYEE
 }
 
+enum WorkforceRoleSlug {
+  ADMIN
+  SUPERVISOR
+  DISPATCHER
+  DRIVER
+}
+
 enum VehicleStatus {
   ACTIVE
   OUT_OF_SERVICE
@@ -271,6 +278,8 @@ model Tenant {
   onboardingRequirements OnboardingRequirement[]
   employeeDocuments       EmployeeDocument[]
   employeeOnboardingItems EmployeeOnboardingItem[]
+  securityProfiles        SecurityProfile[]
+  userWorkforceRoles      UserWorkforceRole[]
 
   @@map("tenants")
 }
@@ -396,11 +405,42 @@ model User {
   reviewedEmployeeDocuments    EmployeeDocument[]   @relation("EmployeeDocumentReviewer")
   schedulingAcknowledgments    SchedulingComplianceAcknowledgment[] @relation("SchedulingAcknowledgedBy")
   waivedOnboardingItems        EmployeeOnboardingItem[] @relation("OnboardingItemWaivedBy")
+  workforceRoles               UserWorkforceRole[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@index([email])
   @@map("users")
+}
+
+model SecurityProfile {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  roleSlug    WorkforceRoleSlug @map("role_slug")
+  permissions Json
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, roleSlug])
+  @@index([tenantId])
+  @@map("security_profiles")
+}
+
+model UserWorkforceRole {
+  id         String            @id @default(uuid()) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  userId     String            @map("user_id") @db.Uuid
+  roleSlug   WorkforceRoleSlug @map("role_slug")
+  assignedAt DateTime          @default(now()) @map("assigned_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, roleSlug])
+  @@index([tenantId, userId])
+  @@map("user_workforce_roles")
 }
 
 model MfaBackupCode {

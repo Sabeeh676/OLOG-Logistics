@@ -1,19 +1,19 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import {
-  VEHICLE_READ_ROLES,
-  VEHICLE_WRITE_ROLES,
-} from "@/lib/auth/vehicle-auth";
-import { requireApiRoles } from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { generateUnitNumber } from "@/lib/vehicles/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 import { createVehicleSchema } from "@/lib/validations/vehicles";
 
 export async function GET() {
   try {
-    await requireApiRoles(VEHICLE_READ_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.view", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -32,7 +32,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(VEHICLE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const body = createVehicleSchema.parse(await request.json());

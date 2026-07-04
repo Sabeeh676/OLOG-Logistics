@@ -34,6 +34,9 @@ function main(): void {
   console.log("[netlify:init] Syncing Prisma schema to database...");
   run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
 
+  console.log("[netlify:init] Ensuring security profile tables...");
+  run("npx", ["tsx", "scripts/ensure-security-profiles-schema.ts"]);
+
   const email = process.env.BOOTSTRAP_SYSTEM_ADMIN_EMAIL?.trim();
   if (!email) {
     console.log(

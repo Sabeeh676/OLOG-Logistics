@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { ApiError } from "@/lib/api/errors";
+import { TENANT_HEADER } from "@/lib/tenant/constants";
 
-export const TENANT_HEADER = "x-tenant-id";
+export { TENANT_HEADER, withTenant } from "@/lib/tenant/constants";
 
 /** Resolves tenant UUID from request headers for multi-tenant API isolation. */
 export async function resolveTenantId(): Promise<string> {
@@ -20,12 +21,4 @@ export async function resolveTenantId(): Promise<string> {
   }
 
   return tenantId;
-}
-
-/** Scopes every Prisma query to the active tenant. */
-export function withTenant<T extends Record<string, unknown>>(
-  tenantId: string,
-  data: T
-): T & { tenantId: string } {
-  return { ...data, tenantId };
 }

@@ -1,12 +1,32 @@
 import { EmployeesModule } from "@/components/employees/employees-module";
-import { enforceRoles } from "@/lib/auth/guards";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
+import { getSessionFromCookies } from "@/lib/auth/session";
 import { listTenantEmployeesForDisplay } from "@/lib/employees/list-employees";
+import { hasPermission } from "@/lib/security/permissions";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { redirect } from "next/navigation";
 
 export default async function EmployeesPage() {
-  const session = await enforceRoles(["COMPANY_ADMIN", "SUPERVISOR"]);
-  const canManage = session.user.role === "COMPANY_ADMIN";
-  const tenantId = session.user.tenantId;
+  const session = await getSessionFromCookies();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  const user = await enrichSessionUser(session.user);
+  const canView = user.permissions
+    ? hasPermission(user.permissions, "employees.view")
+    : user.role === "COMPANY_ADMIN" || user.role === "SUPERVISOR";
+
+  if (!canView) {
+    redirect("/dashboard");
+  }
+
+  const canManage = user.permissions
+    ? hasPermission(user.permissions, "employees.manage")
+    : user.role === "COMPANY_ADMIN";
+
+  const tenantId = user.tenantId;
 
   if (!tenantId) {
     return (
@@ -28,7 +48,7 @@ export default async function EmployeesPage() {
     <EmployeesModule
       initialEmployees={employees}
       canManage={canManage}
-      tenantName={session.user.tenantName}
+      tenantName={user.tenantName}
     />
   );
 }

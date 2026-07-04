@@ -1,19 +1,19 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import {
-  VEHICLE_READ_ROLES,
-  VEHICLE_WRITE_ROLES,
-} from "@/lib/auth/vehicle-auth";
-import { requireApiRoles } from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
+import { requirePermission } from "@/lib/security/require-permission";
 import { updateVehicleSchema } from "@/lib/validations/vehicles";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(VEHICLE_READ_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.view", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
 
@@ -35,7 +35,9 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(VEHICLE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
     const body = updateVehicleSchema.parse(await request.json());
@@ -75,7 +77,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(VEHICLE_WRITE_ROLES);
+    const session = await requireApiSession();
+    const user = await enrichSessionUser(session.user);
+    await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
 
@@ -89,7 +93,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await withPrismaRetry(() =>
       prisma.vehicle.update({
         where: { id },
-        data: { isActive: false, status: "OUT_OF_SERVICE" },
+        data: { isActive: false },
       })
     );
 

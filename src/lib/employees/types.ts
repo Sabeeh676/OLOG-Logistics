@@ -319,7 +319,7 @@ export function formValuesToPayload(values: EmployeeFormValues) {
     lastName,
     email: values.email,
     role: values.role,
-    jobRole: values.jobRole || undefined,
+    jobRole: values.jobRole ? values.jobRole : null,
     phone: values.phone || undefined,
     driverLicense: values.driverLicense || undefined,
     licenseExpiration: values.licenseExpiration || undefined,

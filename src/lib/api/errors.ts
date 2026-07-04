@@ -41,6 +41,18 @@ export function handleApiError(error: unknown): Response {
     );
   }
 
+  if (
+    error instanceof Error &&
+    error.message.includes("Cannot use a pool after calling end on the pool")
+  ) {
+    return Response.json(
+      {
+        error: "Database connection reset. Please refresh the page and try again.",
+      },
+      { status: 503 }
+    );
+  }
+
   if (isPrismaValidationError(error)) {
     const detail =
       error instanceof Error ? error.message : "Unknown Prisma validation error";
@@ -92,6 +104,19 @@ export function handleApiError(error: unknown): Response {
       typeof (error as { code: unknown }).code === "string"
         ? (error as { code: string }).code
         : null;
+
+    if (
+      error.message.includes("Cannot read properties of undefined") ||
+      error.message.includes("is not a function")
+    ) {
+      return Response.json(
+        {
+          error:
+            "Database client is out of date. Restart the dev server, then retry.",
+        },
+        { status: 503 }
+      );
+    }
 
     if (code === "EROFS" || code === "EACCES" || code === "ENOENT") {
       return Response.json(

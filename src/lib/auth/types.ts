@@ -10,6 +10,9 @@ export type SchedulableJobRole =
   | "LEAD_DRIVER"
   | "DISPATCHER";
 
+import type { SecurityPermissionMap } from "@/lib/security/permissions";
+import type { WorkforceRoleSlug } from "@/lib/security/permissions";
+
 export type SessionUser = {
   id: string;
   email: string;
@@ -19,8 +22,12 @@ export type SessionUser = {
   tenantName: string | null;
   /** Linked workforce employee record (field users). */
   employeeId?: string | null;
-  /** Operational job role — Driver, Lead Driver, or Dispatcher. */
+  /** Operational job role — Driver or Dispatcher. */
   jobRole?: SchedulableJobRole | null;
+  /** Effective workforce roles for permission union (server-enriched). */
+  workforceRoles?: WorkforceRoleSlug[];
+  /** Effective merged permissions (server-enriched). */
+  permissions?: SecurityPermissionMap;
 };
 
 export type AuthSession = {
