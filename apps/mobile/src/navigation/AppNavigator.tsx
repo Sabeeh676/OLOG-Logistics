@@ -7,6 +7,7 @@ import { MyRosterScreen } from "@/screens/MyRosterScreen";
 import { ShiftDetailScreen } from "@/screens/ShiftDetailScreen";
 import { OpenShiftsScreen } from "@/screens/OpenShiftsScreen";
 import { ShiftSwapScreen } from "@/screens/ShiftSwapScreen";
+import { EmployeeTeamScheduleScreen } from "@/screens/EmployeeTeamScheduleScreen";
 import { MessagesHubScreen } from "@/screens/MessagesHubScreen";
 import { ChatThreadScreen } from "@/screens/ChatThreadScreen";
 import { AnnouncementDetailScreen } from "@/screens/AnnouncementDetailScreen";
@@ -30,7 +31,8 @@ export type ShiftsStackParamList = {
   MyShifts: undefined;
   MyRoster: undefined;
   ShiftDetail: { shift: DriverShift };
-  ShiftSwap: undefined;
+  TeamSchedule: undefined;
+  ShiftSwap: { targetShiftId?: string; myShiftId?: string } | undefined;
 };
 
 export type MessagesStackParamList = {
@@ -104,7 +106,8 @@ function ShiftsStackNavigator({
             onOpenShift={(shift) =>
               navigation.navigate("ShiftDetail", { shift })
             }
-            onOpenShiftSwap={() => navigation.navigate("ShiftSwap")}
+            onOpenShiftSwap={() => navigation.navigate("ShiftSwap", undefined)}
+            onOpenTeamSchedule={() => navigation.navigate("TeamSchedule")}
             onOpenRoster={() => navigation.navigate("MyRoster")}
           />
         )}
@@ -131,11 +134,25 @@ function ShiftsStackNavigator({
           />
         )}
       </ShiftsStack.Screen>
-      <ShiftsStack.Screen name="ShiftSwap" options={{ headerShown: false }}>
+      <ShiftsStack.Screen name="TeamSchedule" options={{ headerShown: false }}>
         {({ navigation }) => (
+          <EmployeeTeamScheduleScreen
+            token={token}
+            tenantId={tenantId}
+            onBack={() => navigation.goBack()}
+            onRequestSwap={(targetShiftId) =>
+              navigation.navigate("ShiftSwap", { targetShiftId })
+            }
+          />
+        )}
+      </ShiftsStack.Screen>
+      <ShiftsStack.Screen name="ShiftSwap" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
           <ShiftSwapScreen
             token={token}
             tenantId={tenantId}
+            initialTargetShiftId={route.params?.targetShiftId}
+            initialMyShiftId={route.params?.myShiftId}
             onBack={() => navigation.goBack()}
           />
         )}

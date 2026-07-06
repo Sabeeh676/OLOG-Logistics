@@ -24,7 +24,8 @@ type LoginSuccess = {
 
 type LoginPasswordResult =
   | { mfaRequired: true; challengeToken: string; message?: string }
-  | (LoginSuccess & { mfaRequired?: false });
+  | { mustChangePassword: true; changeToken: string; message?: string }
+  | (LoginSuccess & { mfaRequired?: false; mustChangePassword?: false });
 
 function unwrapApiPayload<T>(body: { data?: T } & T): T {
   return (body.data ?? body) as T;
@@ -40,10 +41,13 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
 
-  const [step, setStep] = useState<"password" | "mfa">("password");
+  const [step, setStep] = useState<"password" | "mfa" | "newPassword">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
+  const [changeToken, setChangeToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -109,9 +113,15 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
         return;
       }
 
-      if (data.mfaRequired && data.challengeToken) {
+      if ("mfaRequired" in data && data.mfaRequired && data.challengeToken) {
         setChallengeToken(data.challengeToken);
         setStep("mfa");
+        return;
+      }
+
+      if ("mustChangePassword" in data && data.mustChangePassword && data.changeToken) {
+        setChangeToken(data.changeToken);
+        setStep("newPassword");
         return;
       }
 
@@ -121,6 +131,41 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
       }
 
       setError("Login succeeded but the server returned an unexpected response.");
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleNewPasswordSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/v1/auth/change-password-required", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ changeToken, password: newPassword }),
+      });
+
+      const body = await res.json();
+      const data = unwrapApiPayload<LoginSuccess>(body);
+
+      if (!res.ok) {
+        setError(body.error ?? "Could not update password.");
+        return;
+      }
+
+      await completeLogin(data);
     } catch {
       setError("Unable to connect. Please try again.");
     } finally {
@@ -216,12 +261,18 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
           </div>
 
           <h2 className="text-2xl font-bold text-navy">
-            {step === "mfa" ? "Verify your identity" : "Sign in"}
+            {step === "mfa"
+              ? "Verify your identity"
+              : step === "newPassword"
+                ? "Set your password"
+                : "Sign in"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {step === "mfa"
               ? "Enter the 6-digit code from your authenticator app or a backup code."
-              : "Access your tenant dashboard"}
+              : step === "newPassword"
+                ? "Replace your temporary password before continuing."
+                : "Access your tenant dashboard"}
           </p>
 
           {step === "password" ? (
@@ -243,9 +294,17 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-navy">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="password" className="block text-sm font-medium text-navy">
+                    Password
+                  </label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-orange hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <input
                   id="password"
                   type="password"
@@ -295,6 +354,51 @@ export default function LoginPage({ showDemoAccounts = false }: LoginPageProps) 
                   </p>
                 </div>
               ) : null}
+            </form>
+          ) : step === "newPassword" ? (
+            <form onSubmit={handleNewPasswordSubmit} className="mt-8 space-y-4">
+              <div>
+                <label htmlFor="newPassword" className="block text-sm font-medium text-navy">
+                  New password
+                </label>
+                <input
+                  id="newPassword"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  className="mt-1 w-full rounded-lg border border-input bg-white px-3 py-2.5 text-sm outline-none transition-shadow focus:border-orange focus:ring-2 focus:ring-orange/20"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-navy">
+                  Confirm password
+                </label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  className="mt-1 w-full rounded-lg border border-input bg-white px-3 py-2.5 text-sm outline-none transition-shadow focus:border-orange focus:ring-2 focus:ring-orange/20"
+                />
+              </div>
+
+              {error ? (
+                <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-orange py-2.5 text-sm font-semibold text-orange-foreground transition-colors hover:bg-orange-hover disabled:opacity-60"
+              >
+                {loading ? "Saving…" : "Save & Continue"}
+              </button>
             </form>
           ) : (
             <form onSubmit={handleMfaSubmit} className="mt-8 space-y-4">

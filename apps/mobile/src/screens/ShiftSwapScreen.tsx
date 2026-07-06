@@ -23,6 +23,8 @@ import { formatDate, formatShiftRange } from "@/utils/dates";
 type ShiftSwapScreenProps = {
   token: string;
   tenantId: string;
+  initialTargetShiftId?: string;
+  initialMyShiftId?: string;
   onBack?: () => void;
 };
 
@@ -73,7 +75,13 @@ function SwapHistoryCard({ swap }: { swap: ShiftSwapRecord }) {
   );
 }
 
-export function ShiftSwapScreen({ token, tenantId, onBack }: ShiftSwapScreenProps) {
+export function ShiftSwapScreen({
+  token,
+  tenantId,
+  initialTargetShiftId,
+  initialMyShiftId,
+  onBack,
+}: ShiftSwapScreenProps) {
   const [options, setOptions] = useState<ShiftSwapOptionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -109,6 +117,18 @@ export function ShiftSwapScreen({ token, tenantId, onBack }: ShiftSwapScreenProp
       setLoading(false);
     })();
   }, [load]);
+
+  useEffect(() => {
+    if (initialMyShiftId) {
+      setSelectedMyShiftId(initialMyShiftId);
+    }
+  }, [initialMyShiftId]);
+
+  useEffect(() => {
+    if (initialTargetShiftId && options?.teamShifts.some((s) => s.id === initialTargetShiftId)) {
+      setSelectedTargetShiftId(initialTargetShiftId);
+    }
+  }, [initialTargetShiftId, options]);
 
   const selectedMyShift = useMemo(
     () => options?.myShifts.find((shift) => shift.id === selectedMyShiftId),

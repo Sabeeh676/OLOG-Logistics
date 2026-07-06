@@ -67,10 +67,16 @@ export type LoginResponse =
       tenantId: string | null;
       message: string;
       mfaRequired?: false;
+      mustChangePassword?: false;
     }
   | {
       mfaRequired: true;
       challengeToken: string;
+      message: string;
+    }
+  | {
+      mustChangePassword: true;
+      changeToken: string;
       message: string;
     };
 

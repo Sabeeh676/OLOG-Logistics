@@ -12,6 +12,7 @@ type AuthUserRow = {
   tenantId: string | null;
   email: string;
   passwordHash: string | null;
+  mustChangePassword: boolean;
   role: SessionUser["role"];
   isActive: boolean;
   mfaEnabled: boolean;
@@ -29,6 +30,7 @@ type AuthUserRow = {
 export type AuthResult = {
   sessionUser: SessionUser;
   mfaRequired: boolean;
+  mustChangePassword: boolean;
 };
 
 /** Authenticates against provisioned User records (DB-first). */
@@ -40,6 +42,7 @@ export async function authenticateUser(
   return {
     sessionUser: dbUserToSessionUser(user),
     mfaRequired: userRequiresMfa(user),
+    mustChangePassword: user.mustChangePassword,
   };
 }
 
@@ -77,6 +80,7 @@ async function validateUserCredentials(
       tenantId: true,
       email: true,
       passwordHash: true,
+      mustChangePassword: true,
       role: true,
       isActive: true,
       mfaEnabled: true,
@@ -112,6 +116,7 @@ async function validateUserCredentials(
           tenantId: true,
           email: true,
           passwordHash: true,
+          mustChangePassword: true,
           role: true,
           isActive: true,
           mfaEnabled: true,

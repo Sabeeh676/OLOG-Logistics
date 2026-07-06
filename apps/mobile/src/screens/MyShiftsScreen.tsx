@@ -22,6 +22,7 @@ type MyShiftsScreenProps = {
   user: SessionUser;
   onOpenShift: (shift: DriverShift) => void;
   onOpenShiftSwap: () => void;
+  onOpenTeamSchedule: () => void;
   onOpenRoster: () => void;
 };
 
@@ -31,6 +32,7 @@ export function MyShiftsScreen({
   user,
   onOpenShift,
   onOpenShiftSwap,
+  onOpenTeamSchedule,
   onOpenRoster,
 }: MyShiftsScreenProps) {
   const [shifts, setShifts] = useState<DriverShift[]>([]);
@@ -87,6 +89,11 @@ export function MyShiftsScreen({
           label="My roster"
           variant="outline"
           onPress={onOpenRoster}
+        />
+        <Button
+          label="Team schedule"
+          variant="outline"
+          onPress={onOpenTeamSchedule}
         />
         <Button
           label="Request shift swap"

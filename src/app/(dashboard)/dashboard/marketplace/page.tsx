@@ -7,6 +7,7 @@ import { resolveEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { serializeOpenShift } from "@/lib/shifts/marketplace-types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
+import { employeeVisibleShiftFilter } from "@/lib/shifts/publish";
 import { serializeShift, toAssignableShiftEmployee } from "@/lib/shifts/types";
 
 const MANAGER_MARKETPLACE_ROLES: UserRole[] = ["COMPANY_ADMIN"];
@@ -78,6 +79,18 @@ export default async function MarketplacePage() {
               tenantId,
               status: "ASSIGNED",
               employeeId: { not: employee.id },
+              startTime: { gte: new Date() },
+              ...employeeVisibleShiftFilter,
+            },
+            include: {
+              employee: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  employeeCode: true,
+                },
+              },
             },
             orderBy: { startTime: "asc" },
             take: 50,

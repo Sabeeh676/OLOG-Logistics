@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 export type PortalUserSnapshot = {
   id: string;
   passwordHash: string | null;
+  mustChangePassword?: boolean;
   lastLoginAt?: Date | null;
 };
 
@@ -48,6 +49,7 @@ export async function loadTenantPortalUserMaps(tenantId: string): Promise<{
       id: true,
       email: true,
       passwordHash: true,
+      mustChangePassword: true,
       lastLoginAt: true,
     },
   });
@@ -59,6 +61,7 @@ export async function loadTenantPortalUserMaps(tenantId: string): Promise<{
     const snapshot: PortalUserSnapshot = {
       id: user.id,
       passwordHash: user.passwordHash,
+      mustChangePassword: user.mustChangePassword,
       lastLoginAt: user.lastLoginAt,
     };
     usersById.set(user.id, snapshot);
@@ -102,7 +105,5 @@ export function resolveEmployeeAccountStatus(
   portalUser: PortalUserSnapshot | null
 ): AccountStatus {
   if (!portalUser) return "NONE";
-  if (portalUser.passwordHash) return "ACTIVE";
-  if (portalUser.lastLoginAt) return "ACTIVE";
   return resolveAccountStatus(portalUser);
 }

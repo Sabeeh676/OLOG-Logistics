@@ -7,6 +7,7 @@ import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
 import { authenticateUser } from "@/lib/auth/authenticate-user";
 import { createMfaChallengeToken } from "@/lib/auth/mfa-challenge";
+import { createPasswordChangeChallengeToken } from "@/lib/auth/password-change-challenge";
 import {
   assertMobileAppLoginAllowed,
   assertMobileFieldAppAccess,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/auth/mobile-access";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { createSessionToken } from "@/lib/auth/session";
+import { ensureAuthSchema } from "@/lib/db/ensure-auth-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
 
@@ -28,6 +30,7 @@ export async function OPTIONS(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    await ensureAuthSchema();
     const body = loginSchema.parse(await request.json());
     const auditMeta = getRequestAuditMeta(request);
     const auth = await authenticateUser(body.email, body.password);
@@ -40,6 +43,15 @@ export async function POST(request: Request) {
 
     if (isMobileClientRequest(request.headers)) {
       assertMobileFieldAppAccess(sessionUser);
+    }
+
+    if (auth.mustChangePassword) {
+      const changeToken = await createPasswordChangeChallengeToken(auth.sessionUser.id);
+      return jsonCreated({
+        mustChangePassword: true,
+        changeToken,
+        message: "Set a new password to continue.",
+      });
     }
 
     if (auth.mfaRequired) {

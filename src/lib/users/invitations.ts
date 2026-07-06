@@ -32,7 +32,7 @@ export async function createUserInvitation(
     throw new ApiError(404, "User account not found for this employee.");
   }
 
-  if (user.passwordHash) {
+  if (user.passwordHash && !user.mustChangePassword) {
     throw new ApiError(400, "This employee has already activated their account.");
   }
 
@@ -87,7 +87,7 @@ export async function validateInvitationToken(token: string) {
     throw new ApiError(400, "This activation link is invalid or has expired.");
   }
 
-  if (invitation.user.passwordHash) {
+  if (invitation.user.passwordHash && !invitation.user.mustChangePassword) {
     throw new ApiError(400, "This account has already been activated.");
   }
 
@@ -131,7 +131,7 @@ export async function activateUserWithToken(
     throw new ApiError(400, "This activation link is invalid or has expired.");
   }
 
-  if (invitation.user.passwordHash) {
+  if (invitation.user.passwordHash && !invitation.user.mustChangePassword) {
     throw new ApiError(400, "This account has already been activated.");
   }
 
@@ -140,6 +140,8 @@ export async function activateUserWithToken(
       where: { id: invitation.userId },
       data: {
         passwordHash,
+        mustChangePassword: false,
+        tempPasswordIssuedAt: null,
         lastLoginAt: new Date(),
       },
     }),

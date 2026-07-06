@@ -32,6 +32,7 @@ export async function listTenantEmployeesForDisplay(tenantId: string) {
         ? {
             id: portalUser.id,
             passwordHash: portalUser.passwordHash,
+            mustChangePassword: portalUser.mustChangePassword,
             isActive: true,
           }
         : null,

@@ -260,14 +260,24 @@ export function EmployeesModule({
         activationUrl: string;
         expiresAt: string;
         message: string;
+        smsSent?: boolean;
+        tempPasswordIssued?: boolean;
       }>(`/api/v1/employees/${employee.id}/invite`, { method: "POST" });
 
       const shareUrl = activationUrlForBrowser(data.activationUrl);
 
-      if (navigator.clipboard?.writeText) {
+      if (data.smsSent) {
+        setImportNotice(
+          `SMS temp password sent to ${employee.phone ?? "employee phone"}. Email activation link also generated. Expires ${new Date(data.expiresAt).toLocaleString()}.`
+        );
+      } else if (data.tempPasswordIssued) {
+        setImportNotice(
+          `Temp password issued (check server logs in dev). Activation link also generated for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
+        );
+      } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         setImportNotice(
-          `Activation link copied for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
+          `${data.message} Link copied for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
         );
       } else {
         setImportNotice(`${data.message} ${shareUrl}`);

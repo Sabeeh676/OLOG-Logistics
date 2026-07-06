@@ -386,6 +386,8 @@ model User {
   tenantId     String    @map("tenant_id") @db.Uuid
   email        String
   passwordHash String?   @map("password_hash")
+  mustChangePassword Boolean @default(false) @map("must_change_password")
+  tempPasswordIssuedAt DateTime? @map("temp_password_issued_at")
   role         UserRole  @default(EMPLOYEE)
   isActive     Boolean   @default(true) @map("is_active")
   mfaEnabled   Boolean   @default(false) @map("mfa_enabled")

@@ -37,12 +37,21 @@ type LoginScreenProps = {
   }) => void;
 };
 
+type DeliveryOption = "auto" | "sms" | "email";
+
 export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
-  const [step, setStep] = useState<"password" | "mfa">("password");
+  const [step, setStep] = useState<
+    "password" | "mfa" | "newPassword" | "forgotPassword"
+  >("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
+  const [changeToken, setChangeToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [forgotDelivery, setForgotDelivery] = useState<DeliveryOption>("auto");
+  const [forgotSuccess, setForgotSuccess] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [oauthProviders, setOauthProviders] = useState<OAuthProviderInfo[]>([]);
@@ -116,6 +125,12 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         return;
       }
 
+      if ("mustChangePassword" in data && data.mustChangePassword) {
+        setChangeToken(data.changeToken);
+        setStep("newPassword");
+        return;
+      }
+
       await finishLogin(data as Extract<LoginResponse, { token: string }>);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Login failed.";
@@ -135,6 +150,51 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
       } else {
         setError(message);
       }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError("");
+    setForgotSuccess("");
+    setLoading(true);
+
+    try {
+      const data = await apiRequest<{ message: string }>("/api/v1/auth/forgot-password", {
+        method: "POST",
+        body: { email: email.trim(), delivery: forgotDelivery },
+      });
+      setForgotSuccess(data.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send temporary password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleNewPasswordLogin() {
+    setError("");
+
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const data = await apiRequest<Extract<LoginResponse, { token: string }>>(
+        "/api/v1/auth/change-password-required",
+        {
+          method: "POST",
+          body: { changeToken, password: newPassword },
+        }
+      );
+
+      await finishLogin(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update password.");
     } finally {
       setLoading(false);
     }
@@ -211,7 +271,13 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         <Text style={styles.subtitle}>
           {step === "mfa"
             ? "Enter your authenticator or backup code"
-            : "Sign in to view shifts and clock in with GPS"}
+            : step === "newPassword"
+              ? "Set a new password to replace your temporary one"
+              : step === "forgotPassword"
+                ? forgotSuccess
+                  ? "Check your phone or email for a temporary password"
+                  : "We'll text or email you a temporary password"
+                : "Sign in to view shifts and clock in with GPS"}
         </Text>
 
         {step === "password" ? (
@@ -236,6 +302,77 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
               placeholder="••••••••••••"
               style={styles.input}
             />
+            <Pressable
+              onPress={() => {
+                setStep("forgotPassword");
+                setError("");
+                setForgotSuccess("");
+              }}
+            >
+              <Text style={styles.forgotLink}>Forgot password?</Text>
+            </Pressable>
+          </>
+        ) : step === "forgotPassword" ? (
+          forgotSuccess ? (
+            <Text style={styles.successText}>{forgotSuccess}</Text>
+          ) : (
+            <>
+              <Text style={styles.label}>Work email</Text>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoComplete="email"
+                placeholder="driver@company.com"
+                style={styles.input}
+              />
+              <Text style={styles.label}>Send temporary password by</Text>
+              <View style={styles.deliveryGroup}>
+                {(
+                  [
+                    ["auto", "Text if available, else email"],
+                    ["sms", "Text message (SMS)"],
+                    ["email", "Email"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Pressable
+                    key={value}
+                    onPress={() => setForgotDelivery(value)}
+                    style={styles.deliveryOption}
+                  >
+                    <View
+                      style={[
+                        styles.deliveryRadio,
+                        forgotDelivery === value && styles.deliveryRadioSelected,
+                      ]}
+                    />
+                    <Text style={styles.deliveryLabel}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )
+        ) : step === "newPassword" ? (
+          <>
+            <Text style={styles.label}>New password</Text>
+            <TextInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              secureTextEntry
+              autoComplete="new-password"
+              placeholder="••••••••••••"
+              style={styles.input}
+            />
+            <Text style={styles.label}>Confirm password</Text>
+            <TextInput
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry
+              autoComplete="new-password"
+              placeholder="••••••••••••"
+              style={styles.input}
+            />
           </>
         ) : (
           <>
@@ -254,9 +391,30 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         <Button
-          label={step === "mfa" ? "Verify & Sign In" : "Sign In"}
+          label={
+            step === "mfa"
+              ? "Verify & Sign In"
+              : step === "newPassword"
+                ? "Save & Continue"
+                : step === "forgotPassword"
+                  ? forgotSuccess
+                    ? "Back to sign in"
+                    : "Send temporary password"
+                  : "Sign In"
+          }
           onPress={() =>
-            void (step === "password" ? handlePasswordLogin() : handleMfaLogin())
+            void (step === "password"
+              ? handlePasswordLogin()
+              : step === "newPassword"
+                ? handleNewPasswordLogin()
+                : step === "forgotPassword"
+                  ? forgotSuccess
+                    ? (() => {
+                        setStep("password");
+                        setForgotSuccess("");
+                      })()
+                    : handleForgotPassword()
+                  : handleMfaLogin())
           }
           disabled={Boolean(oauthLoading)}
           loading={loading}
@@ -290,12 +448,13 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
           </View>
         ) : null}
 
-        {step === "mfa" ? (
+        {step === "mfa" || step === "forgotPassword" ? (
           <Pressable
             onPress={() => {
               setStep("password");
               setMfaCode("");
               setChallengeToken("");
+              setForgotSuccess("");
               setError("");
             }}
           >
@@ -435,6 +594,45 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: colors.muted,
     fontSize: 14,
+  },
+  forgotLink: {
+    marginTop: -8,
+    marginBottom: spacing.lg,
+    textAlign: "right",
+    color: colors.orange,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  successText: {
+    color: colors.navy,
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: spacing.md,
+  },
+  deliveryGroup: {
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  deliveryOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  deliveryRadio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  deliveryRadioSelected: {
+    borderColor: colors.orange,
+    backgroundColor: colors.orange,
+  },
+  deliveryLabel: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.navy,
   },
   error: {
     color: colors.danger,

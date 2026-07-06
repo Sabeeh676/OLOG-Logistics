@@ -265,6 +265,7 @@ export function serializeEmployee(employee: {
   user?: {
     id: string;
     passwordHash: string | null;
+    mustChangePassword?: boolean;
     isActive: boolean;
   } | null;
   routes?: Array<{

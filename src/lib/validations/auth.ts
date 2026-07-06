@@ -27,3 +27,8 @@ export const mfaDisableSchema = z.object({
   password: z.string().min(1),
   code: z.string().min(6).max(16).optional(),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+  delivery: z.enum(["sms", "email", "auto"]).default("auto"),
+});

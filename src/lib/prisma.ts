@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 36;
+const PRISMA_CLIENT_SCHEMA_REVISION = 37;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 

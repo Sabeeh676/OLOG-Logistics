@@ -400,6 +400,9 @@ export function MarketplaceModule({
               <option value="">Target shift to swap with…</option>
               {teamShifts.map((shift) => (
                 <option key={shift.id} value={shift.id}>
+                  {shift.employee
+                    ? `${formatFullName(shift.employee.firstName, shift.employee.lastName)} · `
+                    : ""}
                   {formatAppShiftTimeRange(shift.startTime, shift.endTime)}
                   {shift.location ? ` · ${shift.location}` : ""}
                 </option>

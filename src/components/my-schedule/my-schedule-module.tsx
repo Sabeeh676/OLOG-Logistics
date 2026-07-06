@@ -20,6 +20,7 @@ import {
 } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
 import { MyRosterPanel } from "@/components/my-schedule/my-roster-panel";
+import { TeamSchedulePanel } from "@/components/my-schedule/team-schedule-panel";
 
 type MyScheduleModuleProps = {
   initialShifts: ShiftRecord[];
@@ -103,6 +104,8 @@ export function MyScheduleModule({
       {showRoster ? (
         <MyRosterPanel initialWeekAnchor={initialWeekAnchor} />
       ) : null}
+
+      <TeamSchedulePanel initialWeekAnchor={initialWeekAnchor} />
 
       <div className="rounded-xl border border-border bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">

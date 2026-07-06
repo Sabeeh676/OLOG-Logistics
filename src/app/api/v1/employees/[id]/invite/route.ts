@@ -2,11 +2,14 @@ import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonCreated } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
+import { ensureAuthSchema } from "@/lib/db/ensure-auth-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolvePublicAppUrl } from "@/lib/http/public-origin";
+import { isSmsDeliveryEnabled } from "@/lib/notifications/sms";
 import { createUserInvitation } from "@/lib/users/invitations";
 import { sendEmployeeInviteEmail } from "@/lib/users/invite-email";
 import { provisionUserForEmployee } from "@/lib/users/provision-user";
+import { issueEmployeeSmsTempPassword, shouldSendSmsTempPassword } from "@/lib/users/sms-invite";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { requirePermission } from "@/lib/security/require-permission";
@@ -15,6 +18,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    await ensureAuthSchema();
     const session = await requireApiSession();
     const user = await enrichSessionUser(session.user);
     await requirePermission("employees.manage", user);
@@ -38,30 +42,62 @@ export async function POST(request: Request, context: RouteContext) {
       lastName: employee.lastName,
     });
 
-    const invite = await createUserInvitation(tenantId, provisioned.userId, {
-      appBaseUrl: resolvePublicAppUrl(request),
-    });
-
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true },
     });
 
+    const tenantName = tenant?.name ?? "Your company";
+    const employeeName = `${employee.firstName} ${employee.lastName}`.trim();
+    const appBaseUrl = resolvePublicAppUrl(request);
+
+    let smsResult: Awaited<ReturnType<typeof issueEmployeeSmsTempPassword>> | null =
+      null;
+
+    if (shouldSendSmsTempPassword(employee.phone)) {
+      smsResult = await issueEmployeeSmsTempPassword({
+        tenantId,
+        userId: provisioned.userId,
+        phone: employee.phone!,
+        email: employee.email,
+        employeeName,
+        tenantName,
+        appBaseUrl,
+      });
+    }
+
+    const invite = await createUserInvitation(tenantId, provisioned.userId, {
+      appBaseUrl,
+    });
+
     sendEmployeeInviteEmail({
       to: employee.email,
-      employeeName: `${employee.firstName} ${employee.lastName}`.trim(),
-      tenantName: tenant?.name ?? "Your company",
+      employeeName,
+      tenantName,
       activationUrl: invite.activationUrl,
       expiresAt: invite.expiresAt,
     });
+
+    const smsConfigured = isSmsDeliveryEnabled();
+    const message = smsResult?.smsSent
+      ? isSmsDeliveryEnabled()
+        ? "Temporary password sent by SMS. Activation link emailed when SMTP is enabled."
+        : "Temporary password logged in server console (SMS stub). Activation link also generated."
+      : employee.phone?.trim()
+        ? smsConfigured
+          ? "Activation link generated. SMS delivery failed — check the phone number and Twilio settings."
+          : "Activation link generated. SMS is not enabled — configure Twilio or share the activation link manually."
+        : "Activation link generated and emailed to the employee when SMTP is enabled. Add a phone number to send SMS temp passwords.";
 
     return jsonCreated({
       employeeId: employee.id,
       userId: provisioned.userId,
       activationUrl: invite.activationUrl,
       expiresAt: invite.expiresAt.toISOString(),
-      message:
-        "Activation link generated and emailed to the employee when SMTP is enabled.",
+      smsSent: Boolean(smsResult?.smsSent),
+      tempPasswordIssued: Boolean(smsResult),
+      smsPhone: smsResult?.normalizedPhone ?? null,
+      message,
     });
   } catch (error) {
     return handleApiError(error);

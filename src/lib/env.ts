@@ -73,6 +73,13 @@ export const env = {
     smtpPass: optional("SMTP_PASS"),
   },
 
+  sms: {
+    enabled: optional("SMS_ENABLED", "false") === "true",
+    twilioAccountSid: optional("TWILIO_ACCOUNT_SID"),
+    twilioAuthToken: optional("TWILIO_AUTH_TOKEN"),
+    twilioFromNumber: optional("TWILIO_FROM_NUMBER"),
+  },
+
   cron: {
     secret: optional("CRON_SECRET"),
   },

@@ -3,8 +3,10 @@ export type AccountStatus = "ACTIVE" | "PENDING" | "NONE";
 export function resolveAccountStatus(user: {
   id: string;
   passwordHash: string | null;
+  mustChangePassword?: boolean;
 } | null): AccountStatus {
   if (!user) return "NONE";
+  if (user.passwordHash && user.mustChangePassword) return "PENDING";
   return user.passwordHash ? "ACTIVE" : "PENDING";
 }
 

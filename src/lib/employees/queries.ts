@@ -7,6 +7,7 @@ export const employeeUserInclude = {
     select: {
       id: true,
       passwordHash: true,
+      mustChangePassword: true,
       isActive: true,
     },
   },
