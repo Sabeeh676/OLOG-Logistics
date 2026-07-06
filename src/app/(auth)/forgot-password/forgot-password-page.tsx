@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { getMutationHeaders } from "@/lib/api/client";
 
 type DeliveryOption = "auto" | "sms" | "email";
 
@@ -26,7 +27,8 @@ export default function ForgotPasswordPage() {
     try {
       const res = await fetch("/api/v1/auth/forgot-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getMutationHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
         body: JSON.stringify({ email: email.trim(), delivery }),
       });
 

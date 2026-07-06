@@ -27,6 +27,8 @@ export function isCsrfExemptApi(pathname: string): boolean {
     "/api/v1/auth/logout",
     "/api/v1/auth/activate",
     "/api/v1/auth/mfa/verify",
+    "/api/v1/auth/forgot-password",
+    "/api/v1/auth/change-password-required",
     "/api/v1/health",
     "/api/v1/cron",
   ];

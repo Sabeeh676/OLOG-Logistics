@@ -11,6 +11,15 @@ export function normalizePhoneForSms(phone: string): string | null {
   }
 
   const digits = trimmed.replace(/\D/g, "");
+
+  // Pakistan mobile: 03XXXXXXXXX → +923XXXXXXXXX
+  if (digits.length === 11 && digits.startsWith("03")) {
+    return `+92${digits.slice(1)}`;
+  }
+  if (digits.length === 12 && digits.startsWith("92")) {
+    return `+${digits}`;
+  }
+
   if (digits.length === 10) {
     return `+1${digits}`;
   }
