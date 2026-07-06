@@ -16,6 +16,10 @@ export function normalizePhoneForSms(phone: string): string | null {
   if (digits.length === 11 && digits.startsWith("03")) {
     return `+92${digits.slice(1)}`;
   }
+  // Pakistan mobile without leading 0: 3XXXXXXXXX (10 digits starting with 3)
+  if (digits.length === 10 && digits.startsWith("3")) {
+    return `+92${digits}`;
+  }
   if (digits.length === 12 && digits.startsWith("92")) {
     return `+${digits}`;
   }
