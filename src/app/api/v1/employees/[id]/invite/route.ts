@@ -53,17 +53,24 @@ export async function POST(request: Request, context: RouteContext) {
 
     let smsResult: Awaited<ReturnType<typeof issueEmployeeSmsTempPassword>> | null =
       null;
+    let smsError: string | null = null;
 
     if (shouldSendSmsTempPassword(employee.phone)) {
-      smsResult = await issueEmployeeSmsTempPassword({
-        tenantId,
-        userId: provisioned.userId,
-        phone: employee.phone!,
-        email: employee.email,
-        employeeName,
-        tenantName,
-        appBaseUrl,
-      });
+      try {
+        smsResult = await issueEmployeeSmsTempPassword({
+          tenantId,
+          userId: provisioned.userId,
+          phone: employee.phone!,
+          email: employee.email,
+          employeeName,
+          tenantName,
+          appBaseUrl,
+        });
+      } catch (error) {
+        smsError =
+          error instanceof Error ? error.message : "SMS delivery failed.";
+        console.error("[invite:sms]", smsError);
+      }
     }
 
     const invite = await createUserInvitation(tenantId, provisioned.userId, {
@@ -79,7 +86,7 @@ export async function POST(request: Request, context: RouteContext) {
     });
 
     const smsConfigured = isSmsDeliveryEnabled();
-    const message = smsResult?.smsSent
+    let message = smsResult?.smsSent
       ? isSmsDeliveryEnabled()
         ? "Temporary password sent by SMS. Activation link emailed when SMTP is enabled."
         : "Temporary password logged in server console (SMS stub). Activation link also generated."
@@ -89,12 +96,20 @@ export async function POST(request: Request, context: RouteContext) {
           : "Activation link generated. SMS is not enabled — configure Twilio or share the activation link manually."
         : "Activation link generated and emailed to the employee when SMTP is enabled. Add a phone number to send SMS temp passwords.";
 
+    if (smsError) {
+      const smsHint = smsError.includes("daily messages limit")
+        ? "Twilio daily SMS limit reached — use the activation link instead."
+        : "SMS could not be sent — use the activation link instead.";
+      message = `Activation link generated. ${smsHint}`;
+    }
+
     return jsonCreated({
       employeeId: employee.id,
       userId: provisioned.userId,
       activationUrl: invite.activationUrl,
       expiresAt: invite.expiresAt.toISOString(),
       smsSent: Boolean(smsResult?.smsSent),
+      smsError,
       tempPasswordIssued: Boolean(smsResult),
       smsPhone: smsResult?.normalizedPhone ?? null,
       message,

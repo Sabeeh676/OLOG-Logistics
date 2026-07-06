@@ -261,6 +261,7 @@ export function EmployeesModule({
         expiresAt: string;
         message: string;
         smsSent?: boolean;
+        smsError?: string | null;
         tempPasswordIssued?: boolean;
       }>(`/api/v1/employees/${employee.id}/invite`, { method: "POST" });
 
@@ -285,6 +286,8 @@ export function EmployeesModule({
         setImportNotice(
           `SMS temp password sent to ${employee.phone ?? "employee phone"}. ${linkNote} Expires ${expiry}.`
         );
+      } else if (data.smsError) {
+        setImportNotice(`${data.message} ${linkNote} Expires ${expiry}.`);
       } else if (data.tempPasswordIssued) {
         setImportNotice(
           `Temp password issued (check server logs in dev). ${linkNote} Expires ${expiry}.`
