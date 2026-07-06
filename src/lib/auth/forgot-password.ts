@@ -36,7 +36,6 @@ async function findResetCandidate(email: string): Promise<ResetCandidate | null>
     where: {
       email: { equals: normalizedEmail, mode: "insensitive" },
       isActive: true,
-      tenantId: { not: null },
     },
     select: {
       id: true,
