@@ -265,20 +265,32 @@ export function EmployeesModule({
       }>(`/api/v1/employees/${employee.id}/invite`, { method: "POST" });
 
       const shareUrl = activationUrlForBrowser(data.activationUrl);
+      const expiry = new Date(data.expiresAt).toLocaleString();
+
+      let copied = false;
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+
+      const linkNote = copied
+        ? `Activation link copied — paste in a new tab or share with ${employee.email}.`
+        : `Activation link: ${shareUrl}`;
 
       if (data.smsSent) {
         setImportNotice(
-          `SMS temp password sent to ${employee.phone ?? "employee phone"}. Email activation link also generated. Expires ${new Date(data.expiresAt).toLocaleString()}.`
+          `SMS temp password sent to ${employee.phone ?? "employee phone"}. ${linkNote} Expires ${expiry}.`
         );
       } else if (data.tempPasswordIssued) {
         setImportNotice(
-          `Temp password issued (check server logs in dev). Activation link also generated for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
+          `Temp password issued (check server logs in dev). ${linkNote} Expires ${expiry}.`
         );
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        setImportNotice(
-          `${data.message} Link copied for ${employee.email}. Expires ${new Date(data.expiresAt).toLocaleString()}.`
-        );
+      } else if (copied) {
+        setImportNotice(`${data.message} Link copied for ${employee.email}. Expires ${expiry}.`);
       } else {
         setImportNotice(`${data.message} ${shareUrl}`);
       }
