@@ -2,6 +2,7 @@ import * as WebBrowser from "expo-web-browser";
 import { API_URL } from "@/config";
 import { apiRequest } from "@/api/client";
 import { assertMobileFieldEmployee } from "@/auth/mobile-access";
+import { hasMobileAppAccess } from "@/auth/permissions";
 import type { SessionUser } from "@/types/api";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -84,6 +85,12 @@ export async function signInWithOAuth(
   }>("/api/v1/auth/me", { token, tenantId });
 
   assertMobileFieldEmployee(me.user);
+
+  if (me.user.permissions && !hasMobileAppAccess(me.user.permissions)) {
+    throw new Error(
+      "Your account does not have mobile field access. Ask your administrator to assign Driver or Dispatcher workforce roles."
+    );
+  }
 
   return {
     kind: "session",

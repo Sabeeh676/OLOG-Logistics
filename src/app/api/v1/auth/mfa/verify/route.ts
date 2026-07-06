@@ -8,8 +8,10 @@ import { verifyMfaForLogin } from "@/lib/auth/mfa";
 import { verifyMfaChallengeToken } from "@/lib/auth/mfa-challenge";
 import {
   assertMobileAppLoginAllowed,
+  assertMobileFieldAppAccess,
   isMobileClientRequest,
 } from "@/lib/auth/mobile-access";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { setSessionCookies } from "@/lib/auth/session";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
@@ -39,32 +41,38 @@ export async function POST(request: Request) {
       assertMobileAppLoginAllowed(sessionUser);
     }
 
-    if (sessionUser.tenantId) {
-      await ensureTenantExists(sessionUser.tenantId);
+    const enrichedUser = await enrichSessionUser(sessionUser);
+
+    if (isMobileClientRequest(request.headers)) {
+      assertMobileFieldAppAccess(enrichedUser);
     }
 
-    const token = await setSessionCookies(sessionUser);
+    if (enrichedUser.tenantId) {
+      await ensureTenantExists(enrichedUser.tenantId);
+    }
 
-    if (sessionUser.tenantId) {
+    const token = await setSessionCookies(enrichedUser);
+
+    if (enrichedUser.tenantId) {
       recordAuditLog({
-        tenantId: sessionUser.tenantId,
-        userId: sessionUser.id,
+        tenantId: enrichedUser.tenantId,
+        userId: enrichedUser.id,
         action: AUDIT_ACTIONS.AUTH_LOGIN,
         entityType: AUDIT_ENTITY_TYPES.USER,
-        entityId: sessionUser.id,
+        entityId: enrichedUser.id,
         ipAndDevice: auditMeta.ipAndDevice,
         afterData: {
-          email: sessionUser.email,
-          role: sessionUser.role,
+          email: enrichedUser.email,
+          role: enrichedUser.role,
           mfa: true,
         },
       });
     }
 
     return jsonCreated({
-      user: sessionUser,
+      user: enrichedUser,
       token,
-      tenantId: sessionUser.tenantId,
+      tenantId: enrichedUser.tenantId,
       message: "Authentication successful",
     });
   } catch (error) {

@@ -1,6 +1,6 @@
 import type { UserRole } from "@/lib/auth/types";
 import { ROLE_LABELS } from "@/lib/auth/types";
-import { generateEmployeeCode } from "@/lib/employees/codes";
+import { allocateNextEmployeeCode } from "@/lib/employees/codes";
 import { queueWebhookEvent } from "@/lib/webhooks/dispatch";
 import { provisionUserForEmployee } from "@/lib/users/provision-user";
 import type {
@@ -241,7 +241,7 @@ export async function bulkInsertEmployees(
       await prisma.$transaction(async (tx) => {
         const employee = await tx.employee.create({
           data: withTenant(tenantId, {
-            employeeCode: generateEmployeeCode(),
+            employeeCode: await allocateNextEmployeeCode(tenantId, tx),
             firstName: row.firstName,
             lastName: row.lastName,
             email: row.email,

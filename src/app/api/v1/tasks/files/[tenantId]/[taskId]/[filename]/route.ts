@@ -1,7 +1,8 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
+import { requireTasksReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
-import { TASK_MANAGE_ROLES, TASK_READ_ROLES } from "@/lib/tasks/auth";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { getTask } from "@/lib/tasks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -13,7 +14,7 @@ type RouteContext = {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TASK_READ_ROLES);
+    await requireTasksReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -24,7 +25,7 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const task = await getTask(tenantId, taskId);
-    const isManager = TASK_MANAGE_ROLES.includes(session.user.role);
+    const isManager = await sessionHasPermission(session.user, "tasks.manage");
 
     if (!isManager) {
       const employee = await requireEmployeeForSession(tenantId, session.user);

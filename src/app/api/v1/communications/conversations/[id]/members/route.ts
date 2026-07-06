@@ -1,7 +1,7 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireCommunicationsReadAccess } from "@/lib/security/communications-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { COMMUNICATIONS_READ_ROLES } from "@/lib/auth/communications-auth";
 import { assertConversationMember } from "@/lib/communications/direct-chat";
 import {
   addConversationMembers,
@@ -18,7 +18,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
+    await requireCommunicationsReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -45,7 +45,7 @@ export async function POST(request: Request, context: RouteContext) {
 
 export async function DELETE(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
+    await requireCommunicationsReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

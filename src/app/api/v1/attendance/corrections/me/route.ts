@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireAttendancePunchAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { ATTENDANCE_PUNCH_ROLES } from "@/lib/auth/attendance-auth";
 import {
   createTimecardCorrection,
   listTimecardCorrections,
@@ -13,7 +13,7 @@ import { createTimecardCorrectionSchema } from "@/lib/validations/attendance-cor
 
 export async function GET() {
   try {
-    await requireApiRoles(ATTENDANCE_PUNCH_ROLES);
+    await requireAttendancePunchAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -31,7 +31,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(ATTENDANCE_PUNCH_ROLES);
+    await requireAttendancePunchAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

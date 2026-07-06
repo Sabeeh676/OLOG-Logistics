@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireHrWriteAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { HR_WRITE_ROLES } from "@/lib/hr/auth";
 import { deleteEmployeeDocument } from "@/lib/hr/documents";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -12,7 +11,7 @@ type RouteContext = {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(HR_WRITE_ROLES);
+    await requireHrWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { documentId } = await context.params;

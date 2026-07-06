@@ -2,6 +2,9 @@ import type { SessionUser, UserRole } from "@/lib/auth/types";
 import { isCoordinatorPortalRole, isDispatcherJobRole } from "@/lib/auth/dispatcher-utils";
 import type { SecurityPermission } from "@/lib/security/permissions";
 import { hasPermission } from "@/lib/security/permissions";
+import {
+  isModuleEnabledForRoute,
+} from "@/lib/modules/registry";
 
 export type NavItem = {
   label: string;
@@ -423,7 +426,15 @@ function routeAllowedByPermissions(user: SessionUser, pathname: string): boolean
   return options.some((permission) => hasPermission(user.permissions!, permission));
 }
 
+function navItemModuleAllowed(user: SessionUser, item: NavItem): boolean {
+  return isModuleEnabledForRoute(item.href, user.enabledModules);
+}
+
 function navItemAllowed(user: SessionUser, item: NavItem): boolean {
+  if (!navItemModuleAllowed(user, item)) {
+    return false;
+  }
+
   const permissionCheck = routeAllowedByPermissions(user, item.href);
   if (permissionCheck !== null) {
     return permissionCheck;
@@ -448,12 +459,20 @@ export function getNavForUser(user: SessionUser): NavItem[] {
   }
 
   const existing = new Set(base.map((item) => item.href));
-  const extras = DISPATCHER_EXTRA_NAV.filter((item) => !existing.has(item.href));
+  const extras = DISPATCHER_EXTRA_NAV.filter(
+    (item) => !existing.has(item.href) && navItemAllowed(user, item)
+  );
 
   return [...base, ...extras];
 }
 
 export function canUserAccessRoute(user: SessionUser, pathname: string): boolean {
+  const resolvedPath = LEGACY_ROUTE_ALIASES[pathname] ?? pathname;
+
+  if (!isModuleEnabledForRoute(resolvedPath, user.enabledModules)) {
+    return false;
+  }
+
   const permissionCheck = routeAllowedByPermissions(user, pathname);
   if (permissionCheck !== null) {
     return permissionCheck;
@@ -470,7 +489,6 @@ export function canUserAccessRoute(user: SessionUser, pathname: string): boolean
     "/employees",
     "/dashboard/vehicles",
   ];
-  const resolvedPath = LEGACY_ROUTE_ALIASES[pathname] ?? pathname;
   const isCoordinatorPath = coordinatorPaths.some(
     (href) => resolvedPath === href || resolvedPath.startsWith(`${href}/`)
   );

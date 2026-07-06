@@ -5,7 +5,7 @@ import { slugifyTenantName } from "@/lib/tenant/slug";
 import { withTenant } from "@/lib/tenant/context";
 import { createUserInvitation } from "@/lib/users/invitations";
 import { sendTenantAdminOnboardingEmail } from "@/lib/users/onboarding-email";
-import { generateEmployeeCode } from "@/lib/employees/codes";
+import { allocateNextEmployeeCode } from "@/lib/employees/codes";
 
 export type AdminTenantRecord = {
   id: string;
@@ -154,7 +154,7 @@ export async function provisionTenant(
 
       const employee = await tx.employee.create({
         data: withTenant(createdTenant.id, {
-          employeeCode: generateEmployeeCode(),
+          employeeCode: await allocateNextEmployeeCode(createdTenant.id, tx),
           firstName: adminFirstName,
           lastName: adminLastName,
           email: adminEmail,

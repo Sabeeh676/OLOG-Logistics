@@ -7,7 +7,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { resolvePgConnectionString } from "../src/lib/database/connection-url";
 import { MOCK_TENANTS, MOCK_USERS } from "../src/lib/auth/constants";
 import { hashPassword } from "../src/lib/auth/password";
-import { generateEmployeeCode } from "../src/lib/employees/codes";
+import { allocateNextEmployeeCode } from "../src/lib/employees/codes";
 import { provisionUserForEmployee } from "../src/lib/users/provision-user";
 
 const pool = new Pool({ connectionString: resolvePgConnectionString() });
@@ -89,7 +89,7 @@ async function main() {
         create: {
           tenantId: mock.tenantId,
           userId: user.id,
-          employeeCode: generateEmployeeCode(),
+          employeeCode: await allocateNextEmployeeCode(mock.tenantId),
           firstName,
           lastName,
           email,

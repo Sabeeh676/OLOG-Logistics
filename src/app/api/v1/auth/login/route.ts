@@ -9,8 +9,10 @@ import { authenticateUser } from "@/lib/auth/authenticate-user";
 import { createMfaChallengeToken } from "@/lib/auth/mfa-challenge";
 import {
   assertMobileAppLoginAllowed,
+  assertMobileFieldAppAccess,
   isMobileClientRequest,
 } from "@/lib/auth/mobile-access";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { createSessionToken } from "@/lib/auth/session";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
@@ -34,6 +36,12 @@ export async function POST(request: Request) {
       assertMobileAppLoginAllowed(auth.sessionUser);
     }
 
+    const sessionUser = await enrichSessionUser(auth.sessionUser);
+
+    if (isMobileClientRequest(request.headers)) {
+      assertMobileFieldAppAccess(sessionUser);
+    }
+
     if (auth.mfaRequired) {
       const challengeToken = await createMfaChallengeToken(auth.sessionUser.id);
       return jsonCreated({
@@ -43,23 +51,23 @@ export async function POST(request: Request) {
       });
     }
 
-    if (auth.sessionUser.tenantId) {
-      await ensureTenantExists(auth.sessionUser.tenantId);
+    if (sessionUser.tenantId) {
+      await ensureTenantExists(sessionUser.tenantId);
     }
 
-    const token = await createSessionToken(auth.sessionUser);
+    const token = await createSessionToken(sessionUser);
 
-    if (auth.sessionUser.tenantId) {
+    if (sessionUser.tenantId) {
       recordAuditLog({
-        tenantId: auth.sessionUser.tenantId,
-        userId: auth.sessionUser.id,
+        tenantId: sessionUser.tenantId,
+        userId: sessionUser.id,
         action: AUDIT_ACTIONS.AUTH_LOGIN,
         entityType: AUDIT_ENTITY_TYPES.USER,
-        entityId: auth.sessionUser.id,
+        entityId: sessionUser.id,
         ipAndDevice: auditMeta.ipAndDevice,
         afterData: {
-          email: auth.sessionUser.email,
-          role: auth.sessionUser.role,
+          email: sessionUser.email,
+          role: sessionUser.role,
           mfa: false,
         },
       });
@@ -67,12 +75,12 @@ export async function POST(request: Request) {
 
     return createAuthenticatedJsonResponse(
       {
-        user: auth.sessionUser,
+        user: sessionUser,
         token,
-        tenantId: auth.sessionUser.tenantId,
+        tenantId: sessionUser.tenantId,
         message: "Authentication successful",
       },
-      auth.sessionUser,
+      sessionUser,
       201
     );
   } catch (error) {

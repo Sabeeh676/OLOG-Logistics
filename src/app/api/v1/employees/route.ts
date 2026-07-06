@@ -5,7 +5,7 @@ import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { employeeListInclude } from "@/lib/employees/queries";
 import { listTenantEmployeesForDisplay } from "@/lib/employees/list-employees";
 import { serializeEmployee } from "@/lib/employees/types";
-import { generateEmployeeCode } from "@/lib/employees/codes";
+import { allocateNextEmployeeCode } from "@/lib/employees/codes";
 import {
   provisionUserForEmployee,
   syncUserFromEmployee,
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const employee = await prisma.$transaction(async (tx) => {
       const created = await tx.employee.create({
         data: withTenant(tenantId, {
-          employeeCode: body.employeeCode ?? generateEmployeeCode(),
+          employeeCode: body.employeeCode ?? (await allocateNextEmployeeCode(tenantId, tx)),
           firstName: body.firstName,
           lastName: body.lastName,
           email: body.email.trim().toLowerCase(),

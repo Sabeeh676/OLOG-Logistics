@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 type EmployeeHrPanelProps = {
   employee: {
     id: string;
+    employeeCode: string;
     firstName: string;
     lastName: string;
     onboardingStatus: string;
@@ -79,6 +80,7 @@ export function EmployeeHrPanel({ employee, onClose }: EmployeeHrPanelProps) {
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <h3 className="text-lg font-semibold text-navy">{name}</h3>
+            <p className="font-mono text-xs font-medium text-navy">{employee.employeeCode}</p>
             <p className="text-xs text-muted-foreground">HR & onboarding</p>
           </div>
           <button

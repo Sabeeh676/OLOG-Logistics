@@ -1,15 +1,12 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireTasksManageAccess, requireTasksReadAccess, requireTasksUpdateOwnAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
-import {
-  TASK_MANAGE_ROLES,
-  TASK_READ_ROLES,
-  TASK_UPDATE_OWN_ROLES,
-} from "@/lib/tasks/auth";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { notifyTaskCompleted } from "@/lib/tasks/notify";
 import {
   getTask,
@@ -27,14 +24,14 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TASK_READ_ROLES);
+    await requireTasksReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id } = await context.params;
 
     const task = await getTask(tenantId, id);
-    const isManager = TASK_MANAGE_ROLES.includes(session.user.role);
+    const isManager = await sessionHasPermission(session.user, "tasks.manage");
 
     if (!isManager) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
@@ -57,10 +54,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const body = await request.json();
 
-    const isManager = TASK_MANAGE_ROLES.includes(session.user.role);
+    const isManager = await sessionHasPermission(session.user, "tasks.manage");
 
     if (isManager) {
-      await requireApiRoles(TASK_MANAGE_ROLES);
+      await requireTasksManageAccess();
       const auditMeta = getRequestAuditMeta(request);
       const input = updateTaskSchema.parse(body);
       const task = await updateTask(tenantId, id, input);
@@ -92,7 +89,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       return jsonOk({ task, message: "Task updated." });
     }
 
-    await requireApiRoles(TASK_UPDATE_OWN_ROLES);
+    await requireTasksUpdateOwnAccess();
     const employee = await requireEmployeeForSession(tenantId, session.user);
     const input = updateOwnTaskStatusSchema.parse(body);
     const task = await updateOwnTaskStatus(tenantId, id, employee.id, input);

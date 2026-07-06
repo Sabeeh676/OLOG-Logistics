@@ -6,14 +6,14 @@ import { generateUnitNumber } from "@/lib/vehicles/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
-import { requirePermission } from "@/lib/security/require-permission";
+import { requireAnyPermission, requirePermission } from "@/lib/security/require-permission";
 import { createVehicleSchema } from "@/lib/validations/vehicles";
 
 export async function GET() {
   try {
     const session = await requireApiSession();
     const user = await enrichSessionUser(session.user);
-    await requirePermission("vehicles.view", user);
+    await requireAnyPermission(["field.inspections", "vehicles.view"], user);
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

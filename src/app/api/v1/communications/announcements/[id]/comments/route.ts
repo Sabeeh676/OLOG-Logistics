@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireCommunicationsReadAccess, requireCommunicationsWriteAccess } from "@/lib/security/communications-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { COMMUNICATIONS_READ_ROLES, COMMUNICATIONS_WRITE_ROLES } from "@/lib/auth/communications-auth";
 import {
   createAnnouncementComment,
   listAnnouncementComments,
@@ -14,7 +14,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
+    await requireCommunicationsReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -34,7 +34,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_WRITE_ROLES);
+    await requireCommunicationsWriteAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

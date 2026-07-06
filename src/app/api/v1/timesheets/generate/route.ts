@@ -1,12 +1,9 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireTimesheetGenerateAccess, requireTimesheetReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  TIMESHEET_APPROVE_ROLES,
-  TIMESHEET_GENERATE_ROLES,
-  TIMESHEET_READ_ROLES,
-} from "@/lib/auth/timesheet-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { generateTimesheetForEmployee } from "@/lib/timesheets/generate";
 import { parsePeriodStartParam } from "@/lib/timesheets/pay-period";
 import {
@@ -23,7 +20,7 @@ import {
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(TIMESHEET_READ_ROLES);
+    await requireTimesheetReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -33,7 +30,10 @@ export async function GET(request: Request) {
       status: searchParams.get("status") ?? undefined,
     });
 
-    const isReviewer = TIMESHEET_APPROVE_ROLES.includes(session.user.role);
+    const isReviewer = await sessionHasPermission(
+      session.user,
+      "timesheets.approve"
+    );
 
     if (isReviewer) {
       const timesheets = await listTeamTimesheets(tenantId, {
@@ -59,13 +59,16 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(TIMESHEET_GENERATE_ROLES);
+    await requireTimesheetGenerateAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
     const body = generateTimesheetSchema.parse(await request.json());
-    const isReviewer = TIMESHEET_APPROVE_ROLES.includes(session.user.role);
+    const isReviewer = await sessionHasPermission(
+      session.user,
+      "timesheets.approve"
+    );
 
     let employeeId = body.employeeId;
     if (!employeeId) {

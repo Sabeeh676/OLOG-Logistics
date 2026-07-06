@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { apiRequest } from "@/api/client";
+import { CHAT_ACCENT_COLORS, chatAccentHex } from "@/constants/chat-colors";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { usePolling } from "@/hooks/usePolling";
 import { colors } from "@/theme";
@@ -120,6 +121,31 @@ export function MessagesHubScreen({
 
   usePolling(load, 12000, hubTab === "news");
   usePolling(load, 10000, hubTab === "chat");
+
+  async function setConversationAccentColor(
+    conversationId: string,
+    accentColor: string | null
+  ) {
+    setError("");
+    try {
+      await apiRequest<Conversation>(
+        `/api/v1/communications/conversations/${conversationId}`,
+        {
+          method: "PATCH",
+          token,
+          tenantId,
+          body: { accentColor },
+        }
+      );
+      setConversations((prev) =>
+        prev.map((row) =>
+          row.id === conversationId ? { ...row, accentColor } : row
+        )
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update chat color.");
+    }
+  }
 
   async function openContact(contact: ChatContact) {
     if (contact.conversationId) {
@@ -296,9 +322,27 @@ export function MessagesHubScreen({
               ListEmptyComponent={
                 <Text style={styles.empty}>No conversations yet.</Text>
               }
-              renderItem={({ item }) => (
-                <Pressable style={styles.card} onPress={() => openConversation(item)}>
-                  <Text style={styles.cardTitle}>{item.displayName}</Text>
+              renderItem={({ item }) => {
+                const accentHex = chatAccentHex(item.accentColor);
+                return (
+                <Pressable
+                  style={[
+                    styles.card,
+                    accentHex
+                      ? { borderLeftWidth: 4, borderLeftColor: accentHex }
+                      : null,
+                  ]}
+                  onPress={() => openConversation(item)}
+                >
+                  <View style={styles.cardHeader}>
+                    <View
+                      style={[
+                        styles.colorDot,
+                        { backgroundColor: accentHex ?? colors.border },
+                      ]}
+                    />
+                    <Text style={styles.cardTitle}>{item.displayName}</Text>
+                  </View>
                   <Text style={styles.cardMeta}>{conversationSubtitle(item)}</Text>
                   {item.lastMessage ? (
                     <Text style={styles.preview} numberOfLines={2}>
@@ -308,8 +352,28 @@ export function MessagesHubScreen({
                   {item.lastMessageAt ? (
                     <Text style={styles.timeMeta}>{formatTime(item.lastMessageAt)}</Text>
                   ) : null}
+                  <View style={styles.colorPickerRow}>
+                    <Pressable
+                      style={[styles.colorSwatch, styles.colorSwatchDefault]}
+                      onPress={() => void setConversationAccentColor(item.id, null)}
+                    />
+                    {CHAT_ACCENT_COLORS.map((color) => (
+                      <Pressable
+                        key={color.slug}
+                        style={[
+                          styles.colorSwatch,
+                          { backgroundColor: color.hex },
+                          item.accentColor === color.slug && styles.colorSwatchActive,
+                        ]}
+                        onPress={() =>
+                          void setConversationAccentColor(item.id, color.slug)
+                        }
+                      />
+                    ))}
+                  </View>
                 </Pressable>
-              )}
+              );
+              }}
             />
           ) : null}
 
@@ -485,9 +549,33 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+    alignItems: "center",
     gap: 8,
+  },
+  colorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  colorPickerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+  },
+  colorSwatch: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  colorSwatchDefault: {
+    backgroundColor: colors.white,
+  },
+  colorSwatchActive: {
+    borderWidth: 2,
+    borderColor: colors.navy,
   },
   cardTitle: {
     flex: 1,

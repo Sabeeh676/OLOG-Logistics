@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireHrReadAccess, requireHrWriteAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { HR_READ_ROLES, HR_WRITE_ROLES } from "@/lib/hr/auth";
 import {
   createOnboardingRequirement,
   ensureDefaultOnboardingRequirements,
@@ -13,7 +12,7 @@ import { createOnboardingRequirementSchema } from "@/lib/validations/hr";
 
 export async function GET() {
   try {
-    await requireApiRoles(HR_READ_ROLES);
+    await requireHrReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -26,7 +25,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(HR_WRITE_ROLES);
+    await requireHrWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -41,7 +40,7 @@ export async function POST(request: Request) {
 
 export async function PUT() {
   try {
-    await requireApiRoles(HR_WRITE_ROLES);
+    await requireHrWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

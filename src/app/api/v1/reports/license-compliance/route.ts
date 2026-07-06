@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireReportsReadAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { REPORT_READ_ROLES } from "@/lib/reports/auth";
 import {
   getLicenseComplianceReport,
   licenseComplianceReportToCsv,
@@ -12,7 +11,7 @@ import { reportFormatSchema } from "@/lib/validations/reports";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(REPORT_READ_ROLES);
+    await requireReportsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

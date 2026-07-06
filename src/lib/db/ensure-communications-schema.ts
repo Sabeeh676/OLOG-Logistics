@@ -1,36 +1,37 @@
 import { prisma } from "@/lib/prisma";
 
 let communicationsSchemaReady = false;
+let communicationsSchemaPromise: Promise<void> | null = null;
 
-async function columnExists(table: string, column: string): Promise<boolean> {
-  const rows = await prisma.$queryRaw<Array<{ exists: boolean }>>`
-    SELECT EXISTS (
-      SELECT 1
-      FROM information_schema.columns
-      WHERE table_schema = 'public'
-        AND table_name = ${table}
-        AND column_name = ${column}
-    ) AS "exists"
+async function loadCommunicationsColumnFlags(): Promise<{
+  hasSystemKey: boolean;
+  hasMembersLocked: boolean;
+  hasAdminOnlyPost: boolean;
+  hasAccentColor: boolean;
+}> {
+  const rows = await prisma.$queryRaw<Array<{ table_name: string; column_name: string }>>`
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND (
+        (table_name = 'conversations' AND column_name IN ('system_key', 'members_locked', 'admin_only_post'))
+        OR (table_name = 'conversation_members' AND column_name = 'accent_color')
+      )
   `;
-  return Boolean(rows[0]?.exists);
+
+  const present = new Set(rows.map((row) => `${row.table_name}.${row.column_name}`));
+
+  return {
+    hasSystemKey: present.has("conversations.system_key"),
+    hasMembersLocked: present.has("conversations.members_locked"),
+    hasAdminOnlyPost: present.has("conversations.admin_only_post"),
+    hasAccentColor: present.has("conversation_members.accent_color"),
+  };
 }
 
-/** Idempotent DDL for group chat policy columns (Netlify-safe). */
-export async function ensureCommunicationsSchema(): Promise<void> {
-  if (communicationsSchemaReady) {
-    return;
-  }
-
-  const [hasSystemKey, hasMembersLocked, hasAdminOnlyPost] = await Promise.all([
-    columnExists("conversations", "system_key"),
-    columnExists("conversations", "members_locked"),
-    columnExists("conversations", "admin_only_post"),
-  ]);
-
-  if (hasSystemKey && hasMembersLocked && hasAdminOnlyPost) {
-    communicationsSchemaReady = true;
-    return;
-  }
+async function runCommunicationsSchemaMigration(): Promise<void> {
+  const { hasSystemKey, hasMembersLocked, hasAdminOnlyPost, hasAccentColor } =
+    await loadCommunicationsColumnFlags();
 
   if (!hasSystemKey) {
     await prisma.$executeRawUnsafe(`
@@ -58,5 +59,27 @@ export async function ensureCommunicationsSchema(): Promise<void> {
     `);
   }
 
+  if (!hasAccentColor) {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE conversation_members
+      ADD COLUMN IF NOT EXISTS accent_color TEXT;
+    `);
+  }
+
   communicationsSchemaReady = true;
+}
+
+/** Idempotent DDL for communications policy and chat preference columns (Netlify-safe). */
+export async function ensureCommunicationsSchema(): Promise<void> {
+  if (communicationsSchemaReady) {
+    return;
+  }
+
+  if (!communicationsSchemaPromise) {
+    communicationsSchemaPromise = runCommunicationsSchemaMigration().finally(() => {
+      communicationsSchemaPromise = null;
+    });
+  }
+
+  await communicationsSchemaPromise;
 }

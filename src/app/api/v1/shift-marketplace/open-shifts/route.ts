@@ -1,10 +1,7 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  MARKETPLACE_CLAIM_ROLES,
-  MARKETPLACE_READ_ROLES,
-} from "@/lib/auth/marketplace-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireAnyPermission, requirePermission } from "@/lib/security/require-permission";
 import { isDriverCompliant } from "@/lib/dispatch/compliance-utils";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { employeeVisibleShiftFilter } from "@/lib/shifts/publish";
@@ -17,7 +14,7 @@ import { notifyOpenShiftClaimSubmitted } from "@/lib/push/marketplace";
 
 export async function GET() {
   try {
-    await requireApiRoles(MARKETPLACE_READ_ROLES);
+    await requireAnyPermission(["field.marketplace", "marketplace.manage"]);
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -56,7 +53,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(MARKETPLACE_CLAIM_ROLES);
+    await requirePermission("field.marketplace");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

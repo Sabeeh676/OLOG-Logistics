@@ -1,10 +1,10 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireTasksManageAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { TASK_MANAGE_ROLES } from "@/lib/tasks/auth";
 import { notifyTaskAssigned } from "@/lib/tasks/notify";
 import { createTask, listTasks } from "@/lib/tasks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -13,7 +13,7 @@ import { createTaskSchema, listTasksQuerySchema } from "@/lib/validations/tasks"
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(TASK_MANAGE_ROLES);
+    await requireTasksManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(TASK_MANAGE_ROLES);
+    await requireTasksManageAccess();
     const session = await requireApiSession();
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();

@@ -1,13 +1,11 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireLeaveApproveAccess, requireLeaveReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  LEAVE_APPROVE_ROLES,
-  LEAVE_READ_ROLES,
-} from "@/lib/leave/auth";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { getLeaveRequest, reviewLeaveRequest } from "@/lib/leave/service";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -19,14 +17,17 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(LEAVE_READ_ROLES);
+    await requireLeaveReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id } = await context.params;
 
     const request = await getLeaveRequest(tenantId, id);
-    const isReviewer = LEAVE_APPROVE_ROLES.includes(session.user.role);
+    const isReviewer = await sessionHasPermission(
+      session.user,
+      "leave.approve"
+    );
 
     if (!isReviewer) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
@@ -43,7 +44,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(LEAVE_APPROVE_ROLES);
+    await requireLeaveApproveAccess();
     const session = await requireApiSession();
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();

@@ -1,14 +1,13 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireWebhooksManageAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { WEBHOOK_MANAGE_ROLES } from "@/lib/webhooks/auth";
 import { listWebhookDeliveries } from "@/lib/webhooks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(WEBHOOK_MANAGE_ROLES);
+    await requireWebhooksManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

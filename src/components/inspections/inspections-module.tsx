@@ -13,7 +13,9 @@ import {
   type InspectionRecord,
   type InspectionType,
 } from "@/lib/inspections/types";
+import { GAS_LEVEL_OPTIONS, formatGasLevel } from "@/lib/inspections/fuel-level";
 import { MAX_INSPECTION_PHOTOS } from "@/lib/validations/inspections";
+import { VehicleLookupField } from "@/components/inspections/vehicle-lookup-field";
 import { formatAppDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +124,7 @@ export function InspectionsModule({
 
     try {
       if (!form.vehicleId) {
-        setNotice("Select a van / vehicle.");
+        setNotice("Select a vehicle.");
         return;
       }
 
@@ -136,6 +138,7 @@ export function InspectionsModule({
         body: JSON.stringify({
           vehicleId: form.vehicleId,
           inspectionType: form.inspectionType,
+          fuelLevel: form.fuelLevel,
           ...form.checklist,
           mileage: form.mileage ? Number(form.mileage) : undefined,
           defectNotes: form.defectNotes || undefined,
@@ -169,7 +172,7 @@ export function InspectionsModule({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-navy">Vehicle Inspections</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Complete the van inspection checklist before and after each trip.
+          Complete the vehicle inspection checklist before and after each trip.
         </p>
       </div>
 
@@ -192,7 +195,7 @@ export function InspectionsModule({
       >
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-5 w-5 text-orange" />
-          <h3 className="text-lg font-semibold text-navy">Van Inspection</h3>
+          <h3 className="text-lg font-semibold text-navy">Vehicle Inspection</h3>
         </div>
 
         <div className="grid gap-3 rounded-lg border border-border bg-canvas/40 p-3 sm:grid-cols-3">
@@ -210,7 +213,7 @@ export function InspectionsModule({
           </div>
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Van #
+              Vehicle ID
             </p>
             <p className="text-sm font-medium text-navy">
               {selectedVehicle?.unitNumber ?? "Select vehicle below"}
@@ -236,9 +239,13 @@ export function InspectionsModule({
           ))}
         </div>
 
+        <VehicleLookupField
+          onVehicleSelected={(vehicleId) => setForm({ ...form, vehicleId })}
+        />
+
         <div>
           <label htmlFor="vehicleId" className="mb-1.5 block text-sm font-medium text-navy">
-            Van / Vehicle
+            Vehicle ID
           </label>
           <select
             id="vehicleId"
@@ -247,13 +254,34 @@ export function InspectionsModule({
             onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}
             className="w-full rounded-lg border border-input px-3 py-3 text-sm"
           >
-            <option value="">Select van…</option>
+            <option value="">Select vehicle…</option>
             {vehicles.map((vehicle) => (
               <option key={vehicle.id} value={vehicle.id}>
                 {vehicle.label}
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <p className="text-sm font-medium text-navy">Gas Level</p>
+          <div className="flex flex-wrap gap-2">
+            {GAS_LEVEL_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setForm({ ...form, fuelLevel: option.value })}
+                className={cn(
+                  "rounded-lg border px-4 py-2 text-sm font-medium transition-colors",
+                  form.fuelLevel === option.value
+                    ? "border-navy bg-navy text-white"
+                    : "border-border text-navy hover:bg-muted"
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -457,7 +485,7 @@ export function InspectionsModule({
                   <div>
                     <p className="font-medium text-navy">
                       {INSPECTION_TYPE_LABELS[inspection.inspectionType]}
-                      {inspection.vehicle ? ` · Van ${inspection.vehicle.unitNumber}` : ""}
+                      {inspection.vehicle ? ` · Vehicle ${inspection.vehicle.unitNumber}` : ""}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {inspection.inspectorName ? `${inspection.inspectorName} · ` : ""}
@@ -466,6 +494,11 @@ export function InspectionsModule({
                         ? ` · ${inspection.mileage.toLocaleString()} mi`
                         : ""}
                     </p>
+                    {inspection.fuelLevel ? (
+                      <p className="text-sm text-muted-foreground">
+                        Gas level: {formatGasLevel(inspection.fuelLevel)}
+                      </p>
+                    ) : null}
                     {inspection.dashLightsOn ? (
                       <p className="mt-1 text-sm text-amber-800">
                         Dash lights: {inspection.dashLightsNotes || "On"}

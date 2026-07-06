@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Platform, StyleSheet } from "react-native";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { MyShiftsScreen } from "@/screens/MyShiftsScreen";
+import { MyRosterScreen } from "@/screens/MyRosterScreen";
 import { ShiftDetailScreen } from "@/screens/ShiftDetailScreen";
 import { OpenShiftsScreen } from "@/screens/OpenShiftsScreen";
 import { ShiftSwapScreen } from "@/screens/ShiftSwapScreen";
@@ -21,11 +22,13 @@ import { OnboardingScreen } from "@/screens/OnboardingScreen";
 import { DispatchBoardScreen } from "@/screens/DispatchBoardScreen";
 import { TeamScheduleScreen } from "@/screens/TeamScheduleScreen";
 import { usePunchQueueSync } from "@/hooks/usePunchQueueSync";
+import { canUseMobileTab } from "@/auth/permissions";
 import { colors, spacing } from "@/theme";
 import type { DriverShift, SessionUser } from "@/types/api";
 
 export type ShiftsStackParamList = {
   MyShifts: undefined;
+  MyRoster: undefined;
   ShiftDetail: { shift: DriverShift };
   ShiftSwap: undefined;
 };
@@ -102,6 +105,16 @@ function ShiftsStackNavigator({
               navigation.navigate("ShiftDetail", { shift })
             }
             onOpenShiftSwap={() => navigation.navigate("ShiftSwap")}
+            onOpenRoster={() => navigation.navigate("MyRoster")}
+          />
+        )}
+      </ShiftsStack.Screen>
+      <ShiftsStack.Screen name="MyRoster" options={{ headerShown: false }}>
+        {({ navigation }) => (
+          <MyRosterScreen
+            token={token}
+            tenantId={tenantId}
+            user={user}
           />
         )}
       </ShiftsStack.Screen>
@@ -295,6 +308,11 @@ export function AppNavigator(props: AppNavigatorProps) {
   const { token, tenantId, user } = props;
   usePunchQueueSync(token, tenantId);
 
+  const showShifts = canUseMobileTab(user, "shifts");
+  const showOpen = canUseMobileTab(user, "open");
+  const showMessages = canUseMobileTab(user, "messages");
+  const showMore = canUseMobileTab(user, "more");
+
   return (
     <Tab.Navigator
       initialRouteName="HomeTab"
@@ -319,18 +337,26 @@ export function AppNavigator(props: AppNavigatorProps) {
       <Tab.Screen name="HomeTab" options={{ title: "Home" }}>
         {() => <HomeScreen token={token} tenantId={tenantId} user={user} />}
       </Tab.Screen>
-      <Tab.Screen name="ShiftsTab" options={{ title: "Shifts" }}>
-        {() => <ShiftsStackNavigator {...props} />}
-      </Tab.Screen>
-      <Tab.Screen name="OpenTab" options={{ title: "Open" }}>
-        {() => <OpenShiftsScreen token={token} tenantId={tenantId} />}
-      </Tab.Screen>
-      <Tab.Screen name="MessagesTab" options={{ title: "Messages" }}>
-        {() => <MessagesStackNavigator token={token} tenantId={tenantId} user={user} />}
-      </Tab.Screen>
-      <Tab.Screen name="MoreTab" options={{ title: "More" }}>
-        {() => <MoreStackNavigator {...props} />}
-      </Tab.Screen>
+      {showShifts ? (
+        <Tab.Screen name="ShiftsTab" options={{ title: "Shifts" }}>
+          {() => <ShiftsStackNavigator {...props} />}
+        </Tab.Screen>
+      ) : null}
+      {showOpen ? (
+        <Tab.Screen name="OpenTab" options={{ title: "Open" }}>
+          {() => <OpenShiftsScreen token={token} tenantId={tenantId} />}
+        </Tab.Screen>
+      ) : null}
+      {showMessages ? (
+        <Tab.Screen name="MessagesTab" options={{ title: "Messages" }}>
+          {() => <MessagesStackNavigator token={token} tenantId={tenantId} user={user} />}
+        </Tab.Screen>
+      ) : null}
+      {showMore ? (
+        <Tab.Screen name="MoreTab" options={{ title: "More" }}>
+          {() => <MoreStackNavigator {...props} />}
+        </Tab.Screen>
+      ) : null}
     </Tab.Navigator>
   );
 }

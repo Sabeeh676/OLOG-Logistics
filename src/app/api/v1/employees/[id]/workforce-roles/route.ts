@@ -1,8 +1,7 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireEmployeesViewAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
 import {
-  EMPLOYEE_READ_ROLES,
-  requireApiRoles,
   requireApiSession,
 } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
@@ -25,7 +24,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: RouteContext) {
   try {
     await ensureSecurityProfilesSchema();
-    await requireApiRoles(EMPLOYEE_READ_ROLES);
+    await requireEmployeesViewAccess();
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
 

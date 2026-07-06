@@ -32,6 +32,9 @@ export function navigateFromPushNotification(
     case "ShiftsTab":
       navigationRef.navigate("ShiftsTab");
       break;
+    case "MyRoster":
+      navigationRef.navigate("ShiftsTab", { screen: "MyRoster" });
+      break;
     case "OpenTab":
       navigationRef.navigate("OpenTab");
       break;

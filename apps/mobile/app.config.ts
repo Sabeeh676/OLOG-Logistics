@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProduction = process.env.EXPO_PUBLIC_IS_PRODUCTION === "true";
   const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
   const allowCleartextHttp = apiUrl.startsWith("http://");
-  const version = "1.0.9";
+  const version = "1.0.10";
 
   const splashImage = existsSync(SPLASH_PATH)
     ? "./assets/production/splash/splash.png"
@@ -53,6 +53,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   }
 
   plugins.push(
+    [
+      "expo-camera",
+      {
+        cameraPermission:
+          "Allow camera access to scan vehicle QR codes and VIN barcodes during inspections.",
+      },
+    ],
     [
       "expo-notifications",
       {
@@ -92,12 +99,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       infoPlist: {
         NSLocationWhenInUseUsageDescription: LOCATION_WHEN_IN_USE,
         NSLocationAlwaysAndWhenInUseUsageDescription: LOCATION_ALWAYS,
+        NSCameraUsageDescription:
+          "Camera access is used to scan vehicle QR codes and VIN barcodes during inspections.",
         UIBackgroundModes: ["location"],
       },
     },
     android: {
       package: process.env.ANDROID_PACKAGE ?? "com.olog.field",
-      versionCode: Number(process.env.ANDROID_VERSION_CODE ?? "10"),
+      versionCode: Number(process.env.ANDROID_VERSION_CODE ?? "11"),
       // Pilot APK uses http://LAN_IP:3000 — Android blocks cleartext HTTP by default.
       ...(allowCleartextHttp ? { usesCleartextTraffic: true } : {}),
       permissions: [
@@ -106,6 +115,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
       ],
       adaptiveIcon: {
         foregroundImage: adaptiveForeground,

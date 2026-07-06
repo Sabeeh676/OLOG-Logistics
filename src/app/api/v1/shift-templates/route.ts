@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireSchedulingManageAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { SHIFT_WRITE_ROLES } from "@/lib/auth/shift-auth";
 import {
   createShiftTemplate,
   listShiftTemplates,
@@ -12,7 +11,7 @@ import { createShiftTemplateSchema } from "@/lib/validations/shift-templates";
 
 export async function GET() {
   try {
-    await requireApiRoles(SHIFT_WRITE_ROLES);
+    await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -25,7 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(SHIFT_WRITE_ROLES);
+    await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const body = createShiftTemplateSchema.parse(await request.json());

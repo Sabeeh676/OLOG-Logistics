@@ -10,8 +10,10 @@ import {
 import { csrfCookieOptions, generateCsrfToken } from "@/lib/auth/csrf";
 import {
   assertMobileAppLoginAllowed,
+  assertMobileFieldAppAccess,
   MOBILE_APP_ACCESS_DENIED_MESSAGE,
 } from "@/lib/auth/mobile-access";
+import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import type { OAuthProviderId } from "@/lib/auth/oauth/config";
 import { getMobileOAuthCallbackUrl } from "@/lib/auth/oauth/config";
 import {
@@ -130,7 +132,9 @@ export async function handleOAuthCallback(
       }
 
       try {
-        assertMobileAppLoginAllowed(result.sessionUser);
+        const enrichedUser = await enrichSessionUser(result.sessionUser);
+        assertMobileAppLoginAllowed(enrichedUser);
+        assertMobileFieldAppAccess(enrichedUser);
       } catch (error) {
         const message =
           error instanceof Error

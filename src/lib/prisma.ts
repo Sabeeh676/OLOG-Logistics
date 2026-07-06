@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 31;
+const PRISMA_CLIENT_SCHEMA_REVISION = 36;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 
@@ -150,6 +150,19 @@ function securityProfileModelsReady(client: PrismaClient): boolean {
   return "securityProfile" in client && "userWorkforceRole" in client;
 }
 
+function tenantSettingSupportsEnabledModules(client: PrismaClient): boolean {
+  const runtime = (
+    client as unknown as {
+      _runtimeDataModel?: {
+        models?: Record<string, { fields?: { name: string }[] }>;
+      };
+    }
+  )._runtimeDataModel;
+
+  const fields = runtime?.models?.TenantSetting?.fields ?? [];
+  return fields.some((field) => field.name === "enabledModules");
+}
+
 function isStalePrismaClient(client: PrismaClient): boolean {
   return (
     !("userInvitation" in client) ||
@@ -181,6 +194,7 @@ function isStalePrismaClient(client: PrismaClient): boolean {
     !timesheetModelSupportsPayrollFields(client) ||
     !tenantSettingSupportsOnboardingGate(client) ||
     !tenantSettingSupportsSchedulePublish(client) ||
+    !tenantSettingSupportsEnabledModules(client) ||
     !shiftSupportsPublishFields(client)
   );
 }
@@ -209,6 +223,12 @@ function recreatePrismaClient(): PrismaClient {
 
   void import("@/lib/db/ensure-security-profiles-schema").then((mod) => {
     mod.resetSecurityProfilesSchemaCache();
+  });
+  void import("@/lib/db/ensure-tenant-modules-schema").then((mod) => {
+    mod.resetTenantModulesSchemaCache();
+  });
+  void import("@/lib/db/ensure-roster-schema").then((mod) => {
+    mod.resetRosterSchemaCache();
   });
 
   return client;

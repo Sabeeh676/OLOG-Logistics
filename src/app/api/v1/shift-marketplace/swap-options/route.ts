@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireMarketplaceClaimAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { MARKETPLACE_CLAIM_ROLES } from "@/lib/auth/marketplace-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { getEmployeeSwapOptions } from "@/lib/shifts/swap-options";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -15,7 +15,7 @@ export async function OPTIONS(request: Request) {
 /** Mobile — shifts available to swap and the employee's swap history. */
 export async function GET() {
   try {
-    await requireApiRoles(MARKETPLACE_CLAIM_ROLES);
+    await requireMarketplaceClaimAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

@@ -19,11 +19,13 @@ import {
   type ShiftRecord,
 } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
+import { MyRosterPanel } from "@/components/my-schedule/my-roster-panel";
 
 type MyScheduleModuleProps = {
   initialShifts: ShiftRecord[];
   initialWeekAnchor: string;
   employeeName: string;
+  showRoster?: boolean;
 };
 
 function normalizeShift(raw: Record<string, unknown>): ShiftRecord {
@@ -59,6 +61,7 @@ export function MyScheduleModule({
   initialShifts,
   initialWeekAnchor,
   employeeName,
+  showRoster = true,
 }: MyScheduleModuleProps) {
   const hydrated = useHydrated();
   const [shifts, setShifts] = useState(initialShifts);
@@ -93,9 +96,13 @@ export function MyScheduleModule({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-navy">My Schedule</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Upcoming shifts assigned to {employeeName}.
+          Upcoming shifts and weekly roster assignments for {employeeName}.
         </p>
       </div>
+
+      {showRoster ? (
+        <MyRosterPanel initialWeekAnchor={initialWeekAnchor} />
+      ) : null}
 
       <div className="rounded-xl border border-border bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">

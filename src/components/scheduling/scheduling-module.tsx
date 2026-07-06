@@ -32,6 +32,7 @@ import { ShiftTemplatesPanel } from "@/components/scheduling/shift-templates-pan
 import { ScheduleTimelineGrid } from "@/components/scheduling/schedule-timeline-grid";
 import { ScheduleGanttGrid } from "@/components/scheduling/schedule-gantt-grid";
 import { SchedulePublishDialog } from "@/components/scheduling/schedule-publish-dialog";
+import { RosterBoard } from "@/components/scheduling/roster-board";
 import {
   ShiftConflictBadges,
   ShiftConflictStripe,
@@ -155,6 +156,7 @@ export function SchedulingModule({
   const [publishingWeek, setPublishingWeek] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [scheduleView, setScheduleView] = useState<"gantt" | "timeline" | "cards">("gantt");
+  const [boardMode, setBoardMode] = useState<"shifts" | "roster">("shifts");
   const [ganttScope, setGanttScope] = useState<"day" | "week">("week");
   const [dayAnchor, setDayAnchor] = useState(() => new Date(initialWeekAnchor));
   const [draggingShiftId, setDraggingShiftId] = useState<string | null>(null);
@@ -534,7 +536,8 @@ export function SchedulingModule({
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground transition-colors hover:bg-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2"
+            disabled={boardMode === "roster"}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground transition-colors hover:bg-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2 disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />
             Create Shift
@@ -542,6 +545,41 @@ export function SchedulingModule({
         )}
       </div>
 
+      <div className="inline-flex rounded-lg border border-border p-0.5">
+        <button
+          type="button"
+          onClick={() => setBoardMode("shifts")}
+          className={cn(
+            "rounded-md px-4 py-2 text-sm font-medium",
+            boardMode === "shifts"
+              ? "bg-navy text-white"
+              : "text-muted-foreground hover:bg-muted"
+          )}
+        >
+          Shift schedule
+        </button>
+        <button
+          type="button"
+          onClick={() => setBoardMode("roster")}
+          className={cn(
+            "rounded-md px-4 py-2 text-sm font-medium",
+            boardMode === "roster"
+              ? "bg-navy text-white"
+              : "text-muted-foreground hover:bg-muted"
+          )}
+        >
+          Roster board
+        </button>
+      </div>
+
+      {boardMode === "roster" ? (
+        <RosterBoard
+          employees={employees}
+          canManage={canManage}
+          initialWeekAnchor={weekAnchor.toISOString()}
+        />
+      ) : (
+        <>
       {canManage && (
         <WorkSchedulesPanel
           initialSchedules={initialWorkSchedules}
@@ -1269,6 +1307,8 @@ export function SchedulingModule({
         onClose={() => setPublishDialogOpen(false)}
         onPublish={(employeeIds) => void publishScheduleUpdates(employeeIds)}
       />
+        </>
+      )}
     </div>
   );
 }

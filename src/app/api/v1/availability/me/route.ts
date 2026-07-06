@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { LEAVE_SUBMIT_ROLES } from "@/lib/leave/auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import {
   createAvailability,
   deleteAvailability,
@@ -14,7 +14,7 @@ import { createAvailabilitySchema } from "@/lib/validations/availability";
 
 export async function GET() {
   try {
-    await requireApiRoles(LEAVE_SUBMIT_ROLES);
+    await requirePermission("field.schedule");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -30,7 +30,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(LEAVE_SUBMIT_ROLES);
+    await requirePermission("field.schedule");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireApiRoles(LEAVE_SUBMIT_ROLES);
+    await requirePermission("field.schedule");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

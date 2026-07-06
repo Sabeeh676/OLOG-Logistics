@@ -1,16 +1,15 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireLiveGpsReadAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
 import { getEmployeeLocationHistory } from "@/lib/gps/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { locationHistoryQuerySchema } from "@/lib/validations/gps";
 
-const LIVE_GPS_READ_ROLES = ["COMPANY_ADMIN", "SUPERVISOR"] as const;
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles([...LIVE_GPS_READ_ROLES]);
+    await requireLiveGpsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

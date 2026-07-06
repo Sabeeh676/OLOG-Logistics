@@ -1,4 +1,13 @@
 import { z } from "zod";
+import { TENANT_MODULE_SLUGS } from "@/lib/modules/registry";
+
+const enabledModulesSchema = z
+  .object(
+    Object.fromEntries(
+      TENANT_MODULE_SLUGS.map((slug) => [slug, z.boolean()])
+    ) as Record<(typeof TENANT_MODULE_SLUGS)[number], z.ZodBoolean>
+  )
+  .partial();
 
 export const updateTenantSettingsSchema = z.object({
   clockInRadius: z.number().int().min(25).max(5000).optional(),
@@ -14,4 +23,5 @@ export const updateTenantSettingsSchema = z.object({
   ssoMicrosoftEnabled: z.boolean().optional(),
   requireOnboardingComplete: z.boolean().optional(),
   requireSchedulePublish: z.boolean().optional(),
+  enabledModules: enabledModulesSchema.optional(),
 });

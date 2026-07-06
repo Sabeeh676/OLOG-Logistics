@@ -15,6 +15,7 @@ type ConversationRow = {
   updatedAt: Date;
   members: Array<{
     userId: string;
+    accentColor?: string | null;
     user: {
       email: string;
       role: UserRole;
@@ -62,6 +63,9 @@ export function serializeConversationSummary(
 
   const last = conversation.messages[0];
   const displayName = resolveDisplayName(conversation, currentUserId);
+  const currentMember = conversation.members.find(
+    (member) => member.userId === currentUserId
+  );
 
   return {
     id: conversation.id,
@@ -80,6 +84,7 @@ export function serializeConversationSummary(
     lastMessage: last?.content ?? null,
     lastMessageAt: last?.createdAt.toISOString() ?? null,
     updatedAt: conversation.updatedAt.toISOString(),
+    accentColor: currentMember?.accentColor ?? null,
   };
 }
 

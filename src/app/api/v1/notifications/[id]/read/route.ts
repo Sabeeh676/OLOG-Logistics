@@ -1,6 +1,6 @@
 import { ApiError, handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireNotificationsAccess } from "@/lib/security/api-access";
 import { markCompositeNotificationRead } from "@/lib/notifications/feed";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -9,7 +9,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, context: RouteContext) {
   try {
-    const session = await requireApiSession();
+    const user = await requireNotificationsAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -17,8 +17,8 @@ export async function POST(_request: Request, context: RouteContext) {
 
     await markCompositeNotificationRead({
       tenantId,
-      userId: session.user.id,
-      role: session.user.role,
+      userId: user.id,
+      role: user.role,
       notificationId: id,
     });
 

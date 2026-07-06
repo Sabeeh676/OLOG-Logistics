@@ -1,10 +1,6 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireSettingsReadAccess, requireSettingsWriteAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import {
-  TENANT_SETTINGS_READ_ROLES,
-  TENANT_SETTINGS_WRITE_ROLES,
-} from "@/lib/auth/settings-auth";
 import {
   createCompanyHoliday,
   listCompanyHolidays,
@@ -15,7 +11,7 @@ import { createCompanyHolidaySchema } from "@/lib/validations/company-holidays";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(TENANT_SETTINGS_READ_ROLES);
+    await requireSettingsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -36,7 +32,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(TENANT_SETTINGS_WRITE_ROLES);
+    await requireSettingsWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

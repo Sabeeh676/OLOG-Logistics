@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireHrReadAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { HR_READ_ROLES } from "@/lib/hr/auth";
 import { listEmployeeOnboardingItems } from "@/lib/hr/onboarding";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -13,7 +12,7 @@ type RouteContext = {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(HR_READ_ROLES);
+    await requireHrReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { employeeId } = await context.params;

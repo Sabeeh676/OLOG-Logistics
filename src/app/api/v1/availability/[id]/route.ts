@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireSchedulingManageAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { SHIFT_WRITE_ROLES } from "@/lib/auth/shift-auth";
 import { deleteAvailability } from "@/lib/availability/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -10,7 +9,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(SHIFT_WRITE_ROLES);
+    await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id } = await context.params;

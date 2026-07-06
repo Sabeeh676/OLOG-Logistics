@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireTimesheetApproveAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { TIMESHEET_APPROVE_ROLES } from "@/lib/auth/timesheet-auth";
 import { listTimecardCorrections } from "@/lib/attendance/corrections";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -9,7 +8,7 @@ import { listTimecardCorrectionsQuerySchema } from "@/lib/validations/attendance
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(TIMESHEET_APPROVE_ROLES);
+    await requireTimesheetApproveAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

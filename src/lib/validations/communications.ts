@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isChatAccentColorSlug } from "@/lib/communications/chat-colors";
 
 export const createMessageSchema = z.object({
   conversationId: z.string().uuid(),
@@ -19,6 +20,13 @@ export const createGroupConversationSchema = z.object({
 
 export const updateConversationSchema = z.object({
   membersLocked: z.boolean().optional(),
+  accentColor: z
+    .union([z.string(), z.null()])
+    .optional()
+    .refine(
+      (value) => value === undefined || value === null || isChatAccentColorSlug(value),
+      "Invalid accent color"
+    ),
 });
 
 export const conversationMembersSchema = z.object({

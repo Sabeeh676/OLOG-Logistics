@@ -1,6 +1,6 @@
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
-import { isDispatcherJobRole } from "@/lib/auth/dispatcher-utils";
 import type { AuthSession } from "@/lib/auth/types";
+import { resolveMobileAccessFlags } from "@/lib/security/mobile-field";
 import { getAttendanceSnapshot } from "@/lib/attendance/service";
 import type { AttendanceSnapshot } from "@/lib/attendance/types";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
@@ -23,7 +23,10 @@ export type MobileHomeSummary = {
   onboardingIncomplete: boolean;
   onboardingCompletedCount: number;
   onboardingRequiredCount: number;
+  /** @deprecated Use canDispatch / canTeamSchedule from security profiles. */
   isDispatcher: boolean;
+  canDispatch: boolean;
+  canTeamSchedule: boolean;
 };
 
 function isSameLocalDay(a: Date, b: Date): boolean {
@@ -138,6 +141,8 @@ export async function getMobileHomeSummary(
       ["COMPLETED", "WAIVED"].includes(item.status)
     ).length ?? 0;
 
+  const mobileAccess = resolveMobileAccessFlags(user);
+
   return {
     greetingName: session.user.name,
     nextShift: pickNextShift(shifts),
@@ -150,6 +155,8 @@ export async function getMobileHomeSummary(
     onboardingIncomplete: isOnboardingIncomplete(onboardingStatus),
     onboardingCompletedCount,
     onboardingRequiredCount,
-    isDispatcher: isDispatcherJobRole(user.jobRole),
+    isDispatcher: mobileAccess.isCoordinator,
+    canDispatch: mobileAccess.canDispatch,
+    canTeamSchedule: mobileAccess.canTeamSchedule,
   };
 }

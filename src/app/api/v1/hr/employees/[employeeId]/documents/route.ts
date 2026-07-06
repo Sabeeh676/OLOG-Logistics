@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireHrOrOnboardingSelfAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { HR_READ_ROLES, HR_WRITE_ROLES, ONBOARDING_SELF_ROLES } from "@/lib/hr/auth";
 import {
   createEmployeeDocument,
   listEmployeeDocuments,
@@ -11,6 +11,7 @@ import { saveEmployeeDocumentFile } from "@/lib/storage/index";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { createEmployeeDocumentSchema } from "@/lib/validations/hr";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 
 type RouteContext = {
   params: Promise<{ employeeId: string }>;
@@ -18,13 +19,13 @@ type RouteContext = {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles([...HR_READ_ROLES, ...ONBOARDING_SELF_ROLES]);
+    await requireHrOrOnboardingSelfAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { employeeId } = await context.params;
 
-    const isManager = HR_READ_ROLES.includes(session.user.role);
+    const isManager = await sessionHasPermission(session.user, "hr.manage");
     if (!isManager) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
       if (employee.id !== employeeId) {
@@ -41,13 +42,13 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles([...HR_WRITE_ROLES, ...ONBOARDING_SELF_ROLES]);
+    await requireHrOrOnboardingSelfAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { employeeId } = await context.params;
 
-    const isManager = HR_WRITE_ROLES.includes(session.user.role);
+    const isManager = await sessionHasPermission(session.user, "hr.manage");
     if (!isManager) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
       if (employee.id !== employeeId) {

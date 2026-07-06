@@ -1,7 +1,6 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireMarketplaceApproveAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { MARKETPLACE_APPROVE_ROLES } from "@/lib/auth/marketplace-auth";
 import { isDriverCompliant } from "@/lib/dispatch/compliance-utils";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -12,7 +11,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(MARKETPLACE_APPROVE_ROLES);
+    await requireMarketplaceApproveAccess();
     const tenantId = await resolveTenantId();
     const { id } = await context.params;
     const body = updateShiftClaimSchema.parse(await request.json());

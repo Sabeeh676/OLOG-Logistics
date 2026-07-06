@@ -7,6 +7,7 @@ import {
 import type { AuthSession } from "@/lib/auth/types";
 import type { SessionUser } from "@/lib/auth/types";
 import { ensureSecurityProfilesSchema } from "@/lib/db/ensure-security-profiles-schema";
+import { getTenantEnabledModules } from "@/lib/modules/service";
 import { prisma } from "@/lib/prisma";
 import {
   resolveUserPermissions,
@@ -51,11 +52,14 @@ export async function enrichSessionUser(user: SessionUser): Promise<SessionUser>
     return enriched;
   }
 
+  const enabledModules = await getTenantEnabledModules(user.tenantId);
+
   if (enriched.role === "SYSTEM_ADMIN" || enriched.role === "COMPANY_ADMIN") {
     return {
       ...enriched,
       workforceRoles: ["ADMIN"],
       permissions: defaultPermissionsForRole("ADMIN"),
+      enabledModules,
     };
   }
 
@@ -80,9 +84,10 @@ export async function enrichSessionUser(user: SessionUser): Promise<SessionUser>
       ...enriched,
       workforceRoles,
       permissions,
+      enabledModules,
     };
   } catch {
-    return enriched;
+    return { ...enriched, enabledModules };
   }
 }
 

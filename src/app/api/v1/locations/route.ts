@@ -1,10 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireLocationsReadAccess, requireLocationsWriteAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import {
-  LOCATION_READ_ROLES,
-  LOCATION_WRITE_ROLES,
-} from "@/lib/auth/settings-auth";
 import { serializeLocation } from "@/lib/locations/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
@@ -13,7 +9,7 @@ import { createLocationSchema } from "@/lib/validations/locations";
 
 export async function GET() {
   try {
-    await requireApiRoles(LOCATION_READ_ROLES);
+    await requireLocationsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -32,7 +28,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(LOCATION_WRITE_ROLES);
+    await requireLocationsWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const body = createLocationSchema.parse(await request.json());

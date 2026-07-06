@@ -4,8 +4,8 @@ import {
   createTimePunch,
   getAttendanceSnapshot,
 } from "@/lib/attendance/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { ATTENDANCE_PUNCH_ROLES } from "@/lib/auth/attendance-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -13,7 +13,7 @@ import { handleOptionsRequest } from "@/lib/api/handle-options";
 import { mobilePunchSchema } from "@/lib/validations/attendance-mobile";
 
 async function recordBreak(request: Request, type: "BREAK_START" | "BREAK_END") {
-  await requireApiRoles(ATTENDANCE_PUNCH_ROLES);
+  await requirePermission("field.timecard");
   const session = await requireApiSession();
   const tenantId = await resolveTenantId();
   await ensureTenantExists(tenantId);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SessionUser } from "@/lib/auth/types";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { DashboardSidebar } from "@/components/layout/dashboard-sidebar";
+import { ModuleRouteGuard } from "@/components/layout/module-route-guard";
 import { cn } from "@/lib/utils";
 
 type DashboardShellProps = {
@@ -16,6 +17,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
 
   return (
     <div className="flex min-h-screen bg-canvas">
+      <ModuleRouteGuard user={user} />
       {/* Desktop sidebar */}
       <div className="hidden lg:block">
         <div className="fixed inset-y-0 left-0 z-20 w-64">

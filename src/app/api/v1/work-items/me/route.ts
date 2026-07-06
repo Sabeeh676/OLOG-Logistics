@@ -1,8 +1,8 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireTasksReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
-import { TASK_READ_ROLES } from "@/lib/tasks/auth";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
 import {
@@ -20,7 +20,7 @@ const updateWorkItemSchema = z.object({
 
 export async function GET() {
   try {
-    await requireApiRoles(TASK_READ_ROLES);
+    await requireTasksReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -36,7 +36,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    await requireApiRoles(TASK_READ_ROLES);
+    await requireTasksReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

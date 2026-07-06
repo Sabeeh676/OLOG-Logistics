@@ -4,6 +4,7 @@ import { enforceRouteAccess } from "@/lib/auth/guards";
 import { resolveEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { formatFullName } from "@/lib/employees/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { ensureRosterSchema } from "@/lib/db/ensure-roster-schema";
 import { prisma } from "@/lib/prisma";
 import { employeeVisibleShiftFilter, publishAssignedDraftShiftsForEmployee } from "@/lib/shifts/publish";
 import { serializeShift } from "@/lib/shifts/types";
@@ -24,6 +25,7 @@ export default async function MySchedulePage() {
   }
 
   await ensureTenantExists(tenantId);
+  await ensureRosterSchema();
 
   const employee = await resolveEmployeeForSession(tenantId, session.user);
 

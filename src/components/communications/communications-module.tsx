@@ -25,6 +25,11 @@ import type {
   MessageRecord,
 } from "@/lib/communications/types";
 import { formatAppDate, formatAppTime } from "@/lib/format/date";
+import {
+  CHAT_ACCENT_COLORS,
+  chatAccentDotStyle,
+  chatAccentStyles,
+} from "@/lib/communications/chat-colors";
 import { usePolling } from "@/hooks/use-polling";
 import { cn } from "@/lib/utils";
 
@@ -259,6 +264,32 @@ export function CommunicationsModule({
       setNotice(`Group "${conversation.displayName}" created.`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Failed to create group chat");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function setConversationAccentColor(
+    conversationId: string,
+    accentColor: string | null
+  ) {
+    setSending(true);
+    setNotice("");
+    try {
+      const updated = await apiClient<ConversationRecord>(
+        `/api/v1/communications/conversations/${conversationId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ accentColor }),
+        }
+      );
+      setConversations((prev) =>
+        prev.map((row) =>
+          row.id === conversationId ? { ...row, accentColor: updated.accentColor } : row
+        )
+      );
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to update chat color");
     } finally {
       setSending(false);
     }
@@ -752,18 +783,35 @@ export function CommunicationsModule({
                   {conversations.length === 0 ? (
                     <p className="p-4 text-sm text-muted-foreground">No conversations yet.</p>
                   ) : (
-                    conversations.map((conversation) => (
+                    conversations.map((conversation) => {
+                      const accent = chatAccentStyles(conversation.accentColor);
+                      return (
                       <button
                         key={conversation.id}
                         type="button"
                         onClick={() => void openConversation(conversation.id)}
                         className={cn(
-                          "flex w-full flex-col items-start gap-0.5 border-b border-border px-4 py-3 text-left transition-colors",
+                          "flex w-full items-start gap-2 border-b border-border px-4 py-3 text-left transition-colors",
+                          accent.bgClass,
+                          accent.borderClass !== "border-border" && "border-l-4",
                           activeConversationId === conversation.id
                             ? "bg-orange/5"
                             : "hover:bg-slate-50"
                         )}
+                        style={
+                          conversation.accentColor
+                            ? { borderLeftColor: chatAccentDotStyle(conversation.accentColor) }
+                            : undefined
+                        }
                       >
+                        <span
+                          className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              chatAccentDotStyle(conversation.accentColor) ?? "#cbd5e1",
+                          }}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="text-sm font-medium text-navy">
                           {conversation.displayName}
                         </span>
@@ -783,8 +831,10 @@ export function CommunicationsModule({
                             ? ` · ${conversation.lastMessage.slice(0, 40)}`
                             : ""}
                         </span>
+                        </span>
                       </button>
-                    ))
+                    );
+                    })
                   )}
                 </div>
               </>
@@ -861,17 +911,52 @@ export function CommunicationsModule({
                   <h3 className="font-semibold text-navy">{chatTitle}</h3>
                   <p className="text-xs text-muted-foreground">{chatSubtitle}</p>
                 </div>
-                {activeConversation &&
-                  activeConversation.type !== "DIRECT" && (
-                    <button
-                      type="button"
-                      onClick={() => void openMembersModal()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-navy hover:bg-slate-50"
-                    >
-                      <UserCog className="h-3.5 w-3.5" />
-                      Members
-                    </button>
-                  )}
+                {activeConversation && (
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Color
+                      </span>
+                      <button
+                        type="button"
+                        title="Default color"
+                        onClick={() =>
+                          void setConversationAccentColor(activeConversation.id, null)
+                        }
+                        className={cn(
+                          "h-5 w-5 rounded-full border-2 border-slate-300 bg-white",
+                          !activeConversation.accentColor && "ring-2 ring-navy ring-offset-1"
+                        )}
+                      />
+                      {CHAT_ACCENT_COLORS.map((color) => (
+                        <button
+                          key={color.slug}
+                          type="button"
+                          title={color.label}
+                          onClick={() =>
+                            void setConversationAccentColor(activeConversation.id, color.slug)
+                          }
+                          className={cn(
+                            "h-5 w-5 rounded-full border border-white shadow-sm",
+                            activeConversation.accentColor === color.slug &&
+                              "ring-2 ring-navy ring-offset-1"
+                          )}
+                          style={{ backgroundColor: color.hex }}
+                        />
+                      ))}
+                    </div>
+                    {activeConversation.type !== "DIRECT" && (
+                      <button
+                        type="button"
+                        onClick={() => void openMembersModal()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-navy hover:bg-slate-50"
+                      >
+                        <UserCog className="h-3.5 w-3.5" />
+                        Members
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

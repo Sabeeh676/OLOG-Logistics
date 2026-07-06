@@ -16,6 +16,7 @@ import { loadSchedulingCalendarContext } from "@/lib/scheduling/calendar-context
 import { publishDraftShiftsWithClockIns } from "@/lib/scheduling/work-overrides";
 import { listSchedulingEmployees } from "@/lib/scheduling/scheduling-employees";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
+import { ensureRosterSchema } from "@/lib/db/ensure-roster-schema";
 import { withPrismaRetry } from "@/lib/prisma";
 
 const shiftInclude = {
@@ -49,6 +50,7 @@ export default async function SchedulingPage() {
 
   await ensureTenantExists(tenantId);
   await ensureWorkforceSchedulingSchema();
+  await ensureRosterSchema();
   await ensureShiftPublishBackfill(tenantId);
   await reconcileAllTenantWorkSchedules(tenantId);
   await publishDraftShiftsWithClockIns(tenantId);

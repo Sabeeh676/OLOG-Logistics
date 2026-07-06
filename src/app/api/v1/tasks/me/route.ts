@@ -1,8 +1,8 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireAnyPermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
-import { TASK_READ_ROLES } from "@/lib/tasks/auth";
 import { listTasks } from "@/lib/tasks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -10,7 +10,7 @@ import { listTasksQuerySchema } from "@/lib/validations/tasks";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(TASK_READ_ROLES);
+    await requireAnyPermission(["field.schedule", "tasks.manage"]);
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

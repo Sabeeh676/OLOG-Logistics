@@ -12,6 +12,7 @@ export type SchedulableJobRole =
 
 import type { SecurityPermissionMap } from "@/lib/security/permissions";
 import type { WorkforceRoleSlug } from "@/lib/security/permissions";
+import type { TenantModuleMap } from "@/lib/modules/registry";
 
 export type SessionUser = {
   id: string;
@@ -28,6 +29,8 @@ export type SessionUser = {
   workforceRoles?: WorkforceRoleSlug[];
   /** Effective merged permissions (server-enriched). */
   permissions?: SecurityPermissionMap;
+  /** Company module toggles (server-enriched). */
+  enabledModules?: TenantModuleMap;
 };
 
 export type AuthSession = {

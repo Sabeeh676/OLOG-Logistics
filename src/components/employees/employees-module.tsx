@@ -152,6 +152,11 @@ export function EmployeesModule({
     });
   }, [employees, search, showInactive]);
 
+  const editingEmployee = useMemo(
+    () => (editingId ? employees.find((row) => row.id === editingId) ?? null : null),
+    [editingId, employees]
+  );
+
   const refreshEmployees = useCallback(async () => {
     const data = await apiClient<Record<string, unknown>[]>("/api/v1/employees");
     setEmployees(data.map(normalizeEmployee));
@@ -431,11 +436,13 @@ export function EmployeesModule({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1020px] text-left text-sm">
+          <table className="w-full min-w-[1200px] text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-canvas/80 text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3 font-semibold">Employee</th>
+                <th className="px-4 py-3 font-semibold">Employee ID</th>
                 <th className="px-4 py-3 font-semibold">Email</th>
+                <th className="px-4 py-3 font-semibold">Phone</th>
                 <th className="px-4 py-3 font-semibold">Access</th>
                 <th className="px-4 py-3 font-semibold">Job role</th>
                 <th className="px-4 py-3 font-semibold">Assignment</th>
@@ -451,7 +458,7 @@ export function EmployeesModule({
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={13}
                     className="px-4 py-12 text-center text-muted-foreground"
                   >
                     {employees.length === 0
@@ -475,11 +482,16 @@ export function EmployeesModule({
                       <div className="font-medium text-navy">
                         {formatFullName(employee.firstName, employee.lastName)}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-mono text-sm font-medium text-navy">
                         {employee.employeeCode}
-                      </div>
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{employee.email}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {employee.phone || "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex rounded-full bg-navy/5 px-2.5 py-0.5 text-xs font-medium text-navy">
                         {formatRoleLabel(employee.role)}
@@ -640,6 +652,21 @@ export function EmployeesModule({
 
             <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto">
               <div className="space-y-4 p-5">
+                <div>
+                  <label className="block text-sm font-medium text-navy">Employee ID</label>
+                  {editingEmployee ? (
+                    <input
+                      readOnly
+                      value={editingEmployee.employeeCode}
+                      className="mt-1 w-full rounded-lg border border-input bg-canvas/60 px-3 py-2.5 font-mono text-sm text-navy"
+                    />
+                  ) : (
+                    <p className="mt-1 rounded-lg border border-dashed border-border bg-canvas/40 px-3 py-2.5 text-sm text-muted-foreground">
+                      Assigned automatically on save (e.g. EMP-U17001).
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <label htmlFor="fullName" className="block text-sm font-medium text-navy">
                     Full Name <span className="text-destructive">*</span>

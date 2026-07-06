@@ -21,6 +21,7 @@ import {
   assertMobileFieldEmployee,
   MOBILE_FIELD_EMPLOYEE_MESSAGE,
 } from "@/auth/mobile-access";
+import { hasMobileAppAccess } from "@/auth/permissions";
 import { Button } from "@/components/ui/Button";
 import { APP_NAME, COMPANY_NAME } from "@/constants/branding";
 import { API_URL } from "@/config";
@@ -82,6 +83,12 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
     }
 
     assertMobileFieldEmployee(data.user);
+
+    if (data.user.permissions && !hasMobileAppAccess(data.user.permissions)) {
+      throw new Error(
+        "Your account does not have mobile field access. Ask your administrator to assign Driver or Dispatcher workforce roles."
+      );
+    }
 
     const session = {
       token: data.token,
@@ -174,6 +181,11 @@ export function LoginScreen({ onLoggedIn }: LoginScreenProps) {
         user: result.user,
       };
       assertMobileFieldEmployee(session.user);
+      if (session.user.permissions && !hasMobileAppAccess(session.user.permissions)) {
+        throw new Error(
+          "Your account does not have mobile field access. Ask your administrator to assign Driver or Dispatcher workforce roles."
+        );
+      }
       await saveSession(session);
       onLoggedIn(session);
     } catch (err) {

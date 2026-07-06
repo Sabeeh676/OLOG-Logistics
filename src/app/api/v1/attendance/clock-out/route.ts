@@ -1,11 +1,11 @@
 import { ApiError, handleApiError } from "@/lib/api/errors";
+import { requireAttendancePunchAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonCreated } from "@/lib/api/response";
 import {
   createTimePunch,
   getAttendanceSnapshot,
 } from "@/lib/attendance/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { ATTENDANCE_PUNCH_ROLES } from "@/lib/auth/attendance-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -19,7 +19,7 @@ export async function OPTIONS(request: Request) {
 /** Mobile alias for GPS clock-out (§16). */
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(ATTENDANCE_PUNCH_ROLES);
+    await requireAttendancePunchAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

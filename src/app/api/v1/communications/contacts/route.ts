@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { COMMUNICATIONS_READ_ROLES } from "@/lib/auth/communications-auth";
+import { requireCommunicationsReadAccess } from "@/lib/security/communications-access";
 import { resolveUserDisplayName, type ChatContactRecord } from "@/lib/communications/types";
 import { findDirectConversation } from "@/lib/communications/direct-chat";
 import { formatFullName } from "@/lib/employees/types";
@@ -12,8 +11,7 @@ import { resolveTenantId } from "@/lib/tenant/context";
 /** Lists employees/supervisors available for direct messaging. */
 export async function GET() {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
-    const session = await requireApiSession();
+    const session = await requireCommunicationsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

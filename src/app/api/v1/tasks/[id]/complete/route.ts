@@ -1,11 +1,11 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireTasksUpdateOwnAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
-import { TASK_UPDATE_OWN_ROLES } from "@/lib/tasks/auth";
 import { notifyTaskCompleted } from "@/lib/tasks/notify";
 import { completeTask } from "@/lib/tasks/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -16,7 +16,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TASK_UPDATE_OWN_ROLES);
+    await requireTasksUpdateOwnAccess();
     const session = await requireApiSession();
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();

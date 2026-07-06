@@ -22,6 +22,7 @@ type MyShiftsScreenProps = {
   user: SessionUser;
   onOpenShift: (shift: DriverShift) => void;
   onOpenShiftSwap: () => void;
+  onOpenRoster: () => void;
 };
 
 export function MyShiftsScreen({
@@ -30,6 +31,7 @@ export function MyShiftsScreen({
   user,
   onOpenShift,
   onOpenShiftSwap,
+  onOpenRoster,
 }: MyShiftsScreenProps) {
   const [shifts, setShifts] = useState<DriverShift[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,6 +83,11 @@ export function MyShiftsScreen({
       />
 
       <View style={styles.swapAction}>
+        <Button
+          label="My roster"
+          variant="outline"
+          onPress={onOpenRoster}
+        />
         <Button
           label="Request shift swap"
           variant="outline"
@@ -144,6 +151,7 @@ const styles = StyleSheet.create({
   swapAction: {
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
+    gap: spacing.sm,
   },
   list: {
     paddingHorizontal: spacing.xl,

@@ -30,6 +30,7 @@ export type ConversationRecord = {
   lastMessage: string | null;
   lastMessageAt: string | null;
   updatedAt: string;
+  accentColor: string | null;
 };
 
 export type ConversationMemberRecord = {

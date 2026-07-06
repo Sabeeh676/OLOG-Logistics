@@ -36,6 +36,7 @@ export const HOME_ACTION_ICONS = {
   timecard: Clock,
   tasks: ListChecks,
   inspections: ClipboardCheck,
+  leave: Palmtree,
 } as const satisfies Record<string, LucideIcon>;
 
 export const MORE_MENU_ICONS = {

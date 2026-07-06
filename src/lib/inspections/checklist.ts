@@ -1,6 +1,5 @@
 /** Client DVIR checklist — shared by web and mobile. */
 export const INSPECTION_CHECKLIST_ITEMS = [
-  { key: "gasFullOk", label: "Gas full?" },
   { key: "tiresOk", label: "Tires" },
   { key: "lightsOk", label: "Headlights and taillights working" },
   { key: "signalsOk", label: "Signals working" },
@@ -18,7 +17,6 @@ export type InspectionChecklistKey = (typeof INSPECTION_CHECKLIST_ITEMS)[number]
 export type InspectionChecklistValues = Record<InspectionChecklistKey, boolean>;
 
 export const DEFAULT_INSPECTION_CHECKLIST: InspectionChecklistValues = {
-  gasFullOk: true,
   tiresOk: true,
   lightsOk: true,
   signalsOk: true,

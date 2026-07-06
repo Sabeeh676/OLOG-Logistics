@@ -1,10 +1,7 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  INSPECTION_READ_ROLES,
-  INSPECTION_WRITE_ROLES,
-} from "@/lib/auth/inspection-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireAnyPermission, requirePermission, sessionHasPermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import {
   hasCriticalInspectionFailure,
@@ -28,7 +25,7 @@ const inspectionInclude = {
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(INSPECTION_READ_ROLES);
+    await requireAnyPermission(["field.inspections", "vehicles.view"]);
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -37,7 +34,8 @@ export async function GET(request: Request) {
     const mine = searchParams.get("mine") === "true";
 
     let employeeId: string | undefined;
-    if (mine || session.user.role === "EMPLOYEE") {
+    const canViewTeam = await sessionHasPermission(session.user, "vehicles.view");
+    if (mine || !canViewTeam) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
       employeeId = employee.id;
     }
@@ -60,7 +58,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(INSPECTION_WRITE_ROLES);
+    await requirePermission("field.inspections");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -77,7 +75,6 @@ export async function POST(request: Request) {
     }
 
     const criticalFailed = hasCriticalInspectionFailure({
-      gasFullOk: body.gasFullOk,
       tiresOk: body.tiresOk,
       lightsOk: body.lightsOk,
       signalsOk: body.signalsOk,
@@ -114,7 +111,6 @@ export async function POST(request: Request) {
           wipersOk: body.wipersOk,
           rearCameraOk: body.rearCameraOk,
           doorsOk: body.doorsOk,
-          gasFullOk: body.gasFullOk,
           fuelLevel: body.fuelLevel,
           mileage: body.mileage,
           dashLightsOn: body.dashLightsOn,
@@ -129,7 +125,6 @@ export async function POST(request: Request) {
 
       if (criticalFailed) {
         const safetyCritical = isSafetyCriticalInspectionFailure({
-          gasFullOk: body.gasFullOk,
           tiresOk: body.tiresOk,
           lightsOk: body.lightsOk,
           signalsOk: body.signalsOk,

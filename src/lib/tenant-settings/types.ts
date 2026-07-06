@@ -1,3 +1,9 @@
+import type { TenantModuleMap } from "@/lib/modules/registry";
+import {
+  defaultEnabledModules,
+  parseEnabledModules,
+} from "@/lib/modules/registry";
+
 export type TenantSettingsRecord = {
   id: string;
   tenantId: string;
@@ -12,6 +18,7 @@ export type TenantSettingsRecord = {
   ssoMicrosoftEnabled: boolean;
   requireOnboardingComplete: boolean;
   requireSchedulePublish: boolean;
+  enabledModules: TenantModuleMap;
   createdAt: string;
   updatedAt: string;
 };
@@ -32,10 +39,17 @@ export function serializeTenantSettings(row: {
   ssoMicrosoftEnabled: boolean;
   requireOnboardingComplete?: boolean;
   requireSchedulePublish?: boolean;
+  enabledModules?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }): TenantSettingsRecord {
   const holidayPayMultiplier = Number(row.holidayPayMultiplier);
+  const enabledModules = parseEnabledModules(row.enabledModules);
+
+  if (row.enabledModules == null && !row.liveGpsEnabled) {
+    enabledModules.gps = false;
+  }
+
   return {
     id: row.id,
     tenantId: row.tenantId,
@@ -53,6 +67,7 @@ export function serializeTenantSettings(row: {
     ssoMicrosoftEnabled: row.ssoMicrosoftEnabled,
     requireOnboardingComplete: row.requireOnboardingComplete ?? false,
     requireSchedulePublish: row.requireSchedulePublish ?? true,
+    enabledModules,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

@@ -1,7 +1,6 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { COMMUNICATIONS_READ_ROLES } from "@/lib/auth/communications-auth";
+import { requireCommunicationsReadAccess } from "@/lib/security/communications-access";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -9,8 +8,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
-    const session = await requireApiSession();
+    const session = await requireCommunicationsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id: announcementId } = await context.params;
@@ -50,7 +48,7 @@ export async function POST(_request: Request, context: RouteContext) {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
+    await requireCommunicationsReadAccess();
     const tenantId = await resolveTenantId();
     const { id: announcementId } = await context.params;
 

@@ -1,4 +1,6 @@
 import { prisma, withPrismaRetry } from "@/lib/prisma";
+import { updateTenantEnabledModules } from "@/lib/modules/service";
+import type { TenantModuleMap } from "@/lib/modules/registry";
 import {
   serializeTenantSettings,
   type TenantSettingsRecord,
@@ -58,44 +60,53 @@ export async function updateTenantSettings(
     ssoMicrosoftEnabled?: boolean;
     requireOnboardingComplete?: boolean;
     requireSchedulePublish?: boolean;
+    enabledModules?: Partial<TenantModuleMap>;
   }
 ): Promise<TenantSettingsRecord> {
   await ensureTenantSettings(tenantId);
 
-  const updated = await prisma.tenantSetting.update({
-    where: { tenantId },
-    data: {
-      ...(data.clockInRadius !== undefined && { clockInRadius: data.clockInRadius }),
-      ...(data.allowMobileClockIn !== undefined && {
-        allowMobileClockIn: data.allowMobileClockIn,
-      }),
-      ...(data.blockOutOfBounds !== undefined && {
-        blockOutOfBounds: data.blockOutOfBounds,
-      }),
-      ...(data.liveGpsEnabled !== undefined && { liveGpsEnabled: data.liveGpsEnabled }),
-      ...(data.holidayPayMultiplier !== undefined && {
-        holidayPayMultiplier: data.holidayPayMultiplier,
-      }),
-      ...(data.timesheetAutoApprove !== undefined && {
-        timesheetAutoApprove: data.timesheetAutoApprove,
-      }),
-      ...(data.defaultPayrollFormat !== undefined && {
-        defaultPayrollFormat: data.defaultPayrollFormat,
-      }),
-      ...(data.ssoGoogleEnabled !== undefined && {
-        ssoGoogleEnabled: data.ssoGoogleEnabled,
-      }),
-      ...(data.ssoMicrosoftEnabled !== undefined && {
-        ssoMicrosoftEnabled: data.ssoMicrosoftEnabled,
-      }),
-      ...(data.requireOnboardingComplete !== undefined && {
-        requireOnboardingComplete: data.requireOnboardingComplete,
-      }),
-      ...(data.requireSchedulePublish !== undefined && {
-        requireSchedulePublish: data.requireSchedulePublish,
-      }),
-    },
-  });
+  if (data.enabledModules) {
+    await updateTenantEnabledModules(tenantId, data.enabledModules);
+  }
 
-  return serializeTenantSettings(updated);
+  const policyPatch = {
+    ...(data.clockInRadius !== undefined && { clockInRadius: data.clockInRadius }),
+    ...(data.allowMobileClockIn !== undefined && {
+      allowMobileClockIn: data.allowMobileClockIn,
+    }),
+    ...(data.blockOutOfBounds !== undefined && {
+      blockOutOfBounds: data.blockOutOfBounds,
+    }),
+    ...(data.liveGpsEnabled !== undefined && { liveGpsEnabled: data.liveGpsEnabled }),
+    ...(data.holidayPayMultiplier !== undefined && {
+      holidayPayMultiplier: data.holidayPayMultiplier,
+    }),
+    ...(data.timesheetAutoApprove !== undefined && {
+      timesheetAutoApprove: data.timesheetAutoApprove,
+    }),
+    ...(data.defaultPayrollFormat !== undefined && {
+      defaultPayrollFormat: data.defaultPayrollFormat,
+    }),
+    ...(data.ssoGoogleEnabled !== undefined && {
+      ssoGoogleEnabled: data.ssoGoogleEnabled,
+    }),
+    ...(data.ssoMicrosoftEnabled !== undefined && {
+      ssoMicrosoftEnabled: data.ssoMicrosoftEnabled,
+    }),
+    ...(data.requireOnboardingComplete !== undefined && {
+      requireOnboardingComplete: data.requireOnboardingComplete,
+    }),
+    ...(data.requireSchedulePublish !== undefined && {
+      requireSchedulePublish: data.requireSchedulePublish,
+    }),
+  };
+
+  if (Object.keys(policyPatch).length > 0) {
+    await prisma.tenantSetting.update({
+      where: { tenantId },
+      data: policyPatch,
+    });
+  }
+
+  return ensureTenantSettings(tenantId);
 }

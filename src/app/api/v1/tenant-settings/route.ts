@@ -1,10 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireSettingsReadAccess, requireSettingsWriteAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import {
-  TENANT_SETTINGS_READ_ROLES,
-  TENANT_SETTINGS_WRITE_ROLES,
-} from "@/lib/auth/settings-auth";
 import {
   getTenantSettings,
   updateTenantSettings,
@@ -15,7 +11,7 @@ import { updateTenantSettingsSchema } from "@/lib/validations/tenant-settings";
 
 export async function GET() {
   try {
-    await requireApiRoles(TENANT_SETTINGS_READ_ROLES);
+    await requireSettingsReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -28,7 +24,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    await requireApiRoles(TENANT_SETTINGS_WRITE_ROLES);
+    await requireSettingsWriteAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

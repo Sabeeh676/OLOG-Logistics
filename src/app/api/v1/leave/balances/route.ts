@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { LEAVE_SUBMIT_ROLES } from "@/lib/leave/auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import { ensureLeaveBalances } from "@/lib/leave/balances";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -15,7 +15,7 @@ export async function OPTIONS(request: Request) {
 /** Mobile §16 alias for employee leave balances. */
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(LEAVE_SUBMIT_ROLES);
+    await requirePermission("field.leave");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

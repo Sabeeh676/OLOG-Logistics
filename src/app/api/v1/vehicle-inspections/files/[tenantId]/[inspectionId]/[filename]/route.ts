@@ -1,9 +1,8 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  INSPECTION_READ_ROLES,
-} from "@/lib/auth/inspection-auth";
+import { requireInspectionReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -15,7 +14,7 @@ type RouteContext = {
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(INSPECTION_READ_ROLES);
+    await requireInspectionReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -34,8 +33,7 @@ export async function GET(_request: Request, context: RouteContext) {
       throw new ApiError(404, "Vehicle inspection not found.");
     }
 
-    const isManager =
-      session.user.role === "COMPANY_ADMIN" || session.user.role === "SUPERVISOR";
+    const isManager = await sessionHasPermission(session.user, "vehicles.view");
 
     if (!isManager) {
       const employee = await requireEmployeeForSession(tenantId, session.user);

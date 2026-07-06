@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { apiRequest } from "@/api/client";
+import { CHAT_ACCENT_COLORS, chatAccentHex } from "@/constants/chat-colors";
 import { usePolling } from "@/hooks/usePolling";
 import { colors } from "@/theme";
 import type { ChatMessage, Conversation } from "@/types/api";
@@ -58,6 +59,7 @@ export function ChatThreadScreen({
 }: ChatThreadScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [accentColor, setAccentColor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -81,16 +83,40 @@ export function ChatThreadScreen({
   const load = useCallback(async () => {
     setError("");
     try {
-      const data = await apiRequest<ChatMessage[]>(
-        `/api/v1/communications/messages?conversationId=${encodeURIComponent(conversationId)}`,
-        { token, tenantId }
-      );
+      const [data, conversation] = await Promise.all([
+        apiRequest<ChatMessage[]>(
+          `/api/v1/communications/messages?conversationId=${encodeURIComponent(conversationId)}`,
+          { token, tenantId }
+        ),
+        apiRequest<Conversation>(
+          `/api/v1/communications/conversations/${conversationId}`,
+          { token, tenantId }
+        ),
+      ]);
       setMessages(data);
+      setAccentColor(conversation.accentColor);
       void markUnreadMessagesRead(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load messages.");
     }
   }, [conversationId, markUnreadMessagesRead, token, tenantId]);
+
+  async function updateAccentColor(next: string | null) {
+    try {
+      const updated = await apiRequest<Conversation>(
+        `/api/v1/communications/conversations/${conversationId}`,
+        {
+          method: "PATCH",
+          token,
+          tenantId,
+          body: { accentColor: next },
+        }
+      );
+      setAccentColor(updated.accentColor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update chat color.");
+    }
+  }
 
   useEffect(() => {
     void (async () => {
@@ -147,7 +173,14 @@ export function ChatThreadScreen({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
     >
-      <View style={styles.topBar}>
+      <View
+        style={[
+          styles.topBar,
+          chatAccentHex(accentColor)
+            ? { borderBottomColor: chatAccentHex(accentColor), borderBottomWidth: 3 }
+            : null,
+        ]}
+      >
         <Pressable onPress={onBack} hitSlop={8}>
           <Text style={styles.back}>← Back</Text>
         </Pressable>
@@ -159,6 +192,24 @@ export function ChatThreadScreen({
             {threadSubtitle(conversationType, memberCount, adminOnlyPost)}
           </Text>
         </View>
+      </View>
+
+      <View style={styles.colorPickerRow}>
+        <Pressable
+          style={[styles.colorSwatch, styles.colorSwatchDefault]}
+          onPress={() => void updateAccentColor(null)}
+        />
+        {CHAT_ACCENT_COLORS.map((color) => (
+          <Pressable
+            key={color.slug}
+            style={[
+              styles.colorSwatch,
+              { backgroundColor: color.hex },
+              accentColor === color.slug && styles.colorSwatchActive,
+            ]}
+            onPress={() => void updateAccentColor(color.slug)}
+          />
+        ))}
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -271,6 +322,30 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 11,
     color: colors.muted,
+  },
+  colorPickerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  colorSwatch: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  colorSwatchDefault: {
+    backgroundColor: colors.white,
+  },
+  colorSwatchActive: {
+    borderWidth: 2,
+    borderColor: colors.navy,
   },
   error: {
     margin: 12,

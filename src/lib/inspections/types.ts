@@ -6,6 +6,7 @@ import {
   hasSafetyCriticalFailure,
   type InspectionChecklistValues,
 } from "@/lib/inspections/checklist";
+import type { GasLevel } from "@/lib/inspections/fuel-level";
 
 export type InspectionType = "PRE_TRIP" | "POST_TRIP";
 
@@ -13,6 +14,7 @@ export type InspectionFormValues = {
   inspectionType: InspectionType;
   vehicleId: string;
   checklist: InspectionChecklistValues;
+  fuelLevel: GasLevel;
   mileage: string;
   defectNotes: string;
   defectPhotos: string[];
@@ -60,6 +62,7 @@ export function createEmptyInspectionForm(): InspectionFormValues {
     inspectionType: "PRE_TRIP",
     vehicleId: "",
     checklist: { ...DEFAULT_INSPECTION_CHECKLIST },
+    fuelLevel: "FULL",
     mileage: "",
     defectNotes: "",
     defectPhotos: [],
@@ -83,7 +86,6 @@ export function serializeInspection(inspection: {
   wipersOk?: boolean | null;
   rearCameraOk?: boolean | null;
   doorsOk?: boolean | null;
-  gasFullOk?: boolean | null;
   fuelLevel: string | null;
   mileage: number | null;
   hasDefects: boolean;
@@ -104,7 +106,6 @@ export function serializeInspection(inspection: {
   } | null;
 }): InspectionRecord {
   const checklist = pickChecklistValues({
-    gasFullOk: inspection.gasFullOk ?? undefined,
     tiresOk: inspection.tiresOk,
     lightsOk: inspection.lightsOk ?? undefined,
     signalsOk: inspection.signalsOk ?? undefined,

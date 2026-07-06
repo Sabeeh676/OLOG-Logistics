@@ -1,5 +1,4 @@
 export const INSPECTION_CHECKLIST_ITEMS = [
-  { key: "gasFullOk", label: "Gas full?" },
   { key: "tiresOk", label: "Tires" },
   { key: "lightsOk", label: "Headlights and taillights working" },
   { key: "signalsOk", label: "Signals working" },
@@ -17,7 +16,6 @@ export type InspectionChecklistKey = (typeof INSPECTION_CHECKLIST_ITEMS)[number]
 export type InspectionChecklistValues = Record<InspectionChecklistKey, boolean>;
 
 export const DEFAULT_INSPECTION_CHECKLIST: InspectionChecklistValues = {
-  gasFullOk: true,
   tiresOk: true,
   lightsOk: true,
   signalsOk: true,
@@ -29,3 +27,13 @@ export const DEFAULT_INSPECTION_CHECKLIST: InspectionChecklistValues = {
   rearCameraOk: true,
   doorsOk: true,
 };
+
+export const GAS_LEVEL_OPTIONS = [
+  { value: "EMPTY", label: "Empty" },
+  { value: "QUARTER", label: "1/4" },
+  { value: "HALF", label: "Half" },
+  { value: "THREE_QUARTER", label: "3/4" },
+  { value: "FULL", label: "Full" },
+] as const;
+
+export type GasLevel = (typeof GAS_LEVEL_OPTIONS)[number]["value"];

@@ -12,9 +12,12 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { apiRequest } from "@/api/client";
+import { VehicleScanModal } from "@/components/VehicleScanModal";
 import {
   DEFAULT_INSPECTION_CHECKLIST,
+  GAS_LEVEL_OPTIONS,
   INSPECTION_CHECKLIST_ITEMS,
+  type GasLevel,
   type InspectionChecklistKey,
   type InspectionChecklistValues,
 } from "@/constants/inspection-checklist";
@@ -23,8 +26,10 @@ import type {
   InspectionType,
   SubmitInspectionPayload,
   VehicleInspection,
+  VehicleLookupResult,
   VehicleOption,
 } from "@/types/api";
+import { matchVehicleIdFromScan } from "@/utils/vehicle-scan";
 import { INSPECTION_TYPE_LABELS } from "@/types/api";
 
 type NewInspectionScreenProps = {
@@ -52,12 +57,15 @@ export function NewInspectionScreen({
   const [checklist, setChecklist] = useState<InspectionChecklistValues>({
     ...DEFAULT_INSPECTION_CHECKLIST,
   });
+  const [fuelLevel, setFuelLevel] = useState<GasLevel>("FULL");
   const [mileage, setMileage] = useState("");
   const [defectNotes, setDefectNotes] = useState("");
   const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
   const [dashLightsOn, setDashLightsOn] = useState(false);
   const [dashLightsNotes, setDashLightsNotes] = useState("");
   const [error, setError] = useState("");
+  const [lookupNotice, setLookupNotice] = useState("");
+  const [scanMode, setScanMode] = useState<"qr" | "vin" | null>(null);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.id === vehicleId) ?? null,
@@ -101,6 +109,42 @@ export function NewInspectionScreen({
     setChecklist((current) => ({ ...current, [key]: passed }));
   }
 
+  const applyVehicleMatch = useCallback((match: VehicleLookupResult) => {
+    setVehicleId(match.id);
+    setLookupNotice(`Vehicle selected: Unit ${match.unitNumber}`);
+    setError("");
+  }, []);
+
+  const resolveVehicleFromScan = useCallback(
+    async (raw: string) => {
+      setError("");
+      setLookupNotice("");
+
+      const localId = matchVehicleIdFromScan(vehicles, raw);
+      if (localId) {
+        const local = vehicles.find((vehicle) => vehicle.id === localId);
+        if (local) {
+          applyVehicleMatch(local);
+          return;
+        }
+      }
+
+      try {
+        const match = await apiRequest<VehicleLookupResult>(
+          `/api/v1/vehicles/lookup?q=${encodeURIComponent(raw)}`,
+          { token, tenantId }
+        );
+        applyVehicleMatch(match);
+        if (!vehicles.some((vehicle) => vehicle.id === match.id)) {
+          setVehicles((current) => [...current, { ...match, isActive: true }]);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Vehicle not found.");
+      }
+    },
+    [applyVehicleMatch, tenantId, token, vehicles]
+  );
+
   const pickPhotos = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -131,7 +175,7 @@ export function NewInspectionScreen({
 
   async function handleSubmit() {
     if (!vehicleId) {
-      Alert.alert("Select van", "Choose a van before submitting.");
+      Alert.alert("Select vehicle", "Choose a vehicle before submitting.");
       return;
     }
 
@@ -143,6 +187,7 @@ export function NewInspectionScreen({
     const payload: SubmitInspectionPayload = {
       vehicleId,
       inspectionType,
+      fuelLevel,
       ...checklist,
       mileage: mileage.trim() ? Number.parseInt(mileage, 10) : undefined,
       defectNotes: defectNotes.trim() || undefined,
@@ -159,7 +204,7 @@ export function NewInspectionScreen({
         tenantId,
         body: payload,
       });
-      Alert.alert("Submitted", "Van inspection recorded.");
+      Alert.alert("Submitted", "Vehicle inspection recorded.");
       onSubmitted();
     } catch (err) {
       Alert.alert(
@@ -180,12 +225,13 @@ export function NewInspectionScreen({
   }
 
   return (
+    <>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.topBar}>
         <Pressable onPress={onBack} hitSlop={8}>
           <Text style={styles.back}>← Back</Text>
         </Pressable>
-        <Text style={styles.title}>Van inspection</Text>
+        <Text style={styles.title}>Vehicle inspection</Text>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -200,7 +246,7 @@ export function NewInspectionScreen({
           <Text style={styles.identityValue}>{inspectionDateLabel}</Text>
         </View>
         <View style={styles.identityCell}>
-          <Text style={styles.identityLabel}>Van #</Text>
+          <Text style={styles.identityLabel}>Vehicle ID</Text>
           <Text style={styles.identityValue}>
             {selectedVehicle?.unitNumber ?? "Select below"}
           </Text>
@@ -227,7 +273,16 @@ export function NewInspectionScreen({
         ))}
       </View>
 
-      <Text style={styles.label}>Van / Vehicle</Text>
+      <Text style={styles.label}>Vehicle ID</Text>
+      <View style={styles.scanRow}>
+        <Pressable style={styles.scanBtn} onPress={() => setScanMode("qr")}>
+          <Text style={styles.scanBtnText}>Scan QR code</Text>
+        </Pressable>
+        <Pressable style={styles.scanBtn} onPress={() => setScanMode("vin")}>
+          <Text style={styles.scanBtnText}>Scan VIN</Text>
+        </Pressable>
+      </View>
+      {lookupNotice ? <Text style={styles.lookupNotice}>{lookupNotice}</Text> : null}
       <View style={styles.vehicleList}>
         {vehicles.map((v) => (
           <Pressable
@@ -240,6 +295,29 @@ export function NewInspectionScreen({
             >
               Unit {v.unitNumber}
               {v.licensePlate ? ` · ${v.licensePlate}` : ""}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={styles.sectionTitle}>Gas Level</Text>
+      <View style={styles.gasLevelRow}>
+        {GAS_LEVEL_OPTIONS.map((option) => (
+          <Pressable
+            key={option.value}
+            style={[
+              styles.gasLevelChip,
+              fuelLevel === option.value && styles.chipActive,
+            ]}
+            onPress={() => setFuelLevel(option.value)}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                fuelLevel === option.value && styles.chipTextActive,
+              ]}
+            >
+              {option.label}
             </Text>
           </Pressable>
         ))}
@@ -299,7 +377,7 @@ export function NewInspectionScreen({
         </>
       ) : null}
 
-      <Text style={styles.label}>Any notes about the van</Text>
+      <Text style={styles.label}>Any notes about the vehicle</Text>
       <TextInput
         style={[styles.input, styles.textArea]}
         value={defectNotes}
@@ -345,6 +423,14 @@ export function NewInspectionScreen({
         </Text>
       </Pressable>
     </ScrollView>
+
+    <VehicleScanModal
+      visible={scanMode !== null}
+      mode={scanMode ?? "qr"}
+      onClose={() => setScanMode(null)}
+      onScan={(value) => void resolveVehicleFromScan(value)}
+    />
+    </>
   );
 }
 
@@ -489,8 +575,48 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: colors.white,
   },
+  scanRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 10,
+  },
+  scanBtn: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.orange,
+    backgroundColor: "#fff8f3",
+    paddingVertical: 11,
+    alignItems: "center",
+  },
+  scanBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.navy,
+  },
+  lookupNotice: {
+    marginBottom: 10,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.navy,
+  },
   vehicleList: {
     gap: 8,
+  },
+  gasLevelRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  gasLevelChip: {
+    minWidth: "18%",
+    flexGrow: 1,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    paddingVertical: 10,
+    alignItems: "center",
   },
   vehicleChip: {
     borderRadius: 8,

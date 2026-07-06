@@ -6,7 +6,8 @@ import {
 } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
-import { clearSession, loadSession, type StoredSession } from "@/auth/session";
+import { clearSession, loadSession, saveSession, type StoredSession } from "@/auth/session";
+import { apiRequest } from "@/api/client";
 import {
   AppNavigator,
   type MainTabParamList,
@@ -27,7 +28,25 @@ export default function App() {
     void (async () => {
       try {
         const stored = await loadSession();
-        setSession(stored);
+        if (!stored) {
+          setSession(null);
+          return;
+        }
+
+        try {
+          const me = await apiRequest<{ user: StoredSession["user"] }>(
+            "/api/v1/auth/me",
+            { token: stored.token, tenantId: stored.tenantId }
+          );
+          const refreshed = {
+            ...stored,
+            user: me.user,
+          };
+          await saveSession(refreshed);
+          setSession(refreshed);
+        } catch {
+          setSession(stored);
+        }
       } catch {
         setSession(null);
       } finally {

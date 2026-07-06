@@ -1,6 +1,6 @@
 {
   "name": "@olog/mobile",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "private": true,
   "main": "index.js",
   "scripts": {
@@ -28,6 +28,7 @@
     "expo": "~52.0.46",
     "expo-asset": "~11.0.5",
     "expo-build-properties": "~0.13.3",
+    "expo-camera": "~16.0.18",
     "expo-constants": "~17.0.8",
     "expo-device": "~7.0.3",
     "expo-font": "~13.0.4",

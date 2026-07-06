@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { SHIFT_SELF_READ_ROLES } from "@/lib/auth/shift-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { listDriverAssignedShifts } from "@/lib/shifts/driver-shifts";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -15,7 +15,7 @@ export async function OPTIONS(request: Request) {
 
 export async function GET() {
   try {
-    await requireApiRoles(SHIFT_SELF_READ_ROLES);
+    await requirePermission("field.schedule");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

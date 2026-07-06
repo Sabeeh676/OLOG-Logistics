@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireTimesheetApproveAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { TIMESHEET_APPROVE_ROLES } from "@/lib/auth/timesheet-auth";
 import { reviewTimecardCorrection } from "@/lib/attendance/corrections";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -11,7 +11,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TIMESHEET_APPROVE_ROLES);
+    await requireTimesheetApproveAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GAS_LEVEL_VALUES } from "@/lib/inspections/fuel-level";
 import {
   INSPECTION_CHECKLIST_ITEMS,
   type InspectionChecklistKey,
@@ -22,7 +23,7 @@ export const submitInspectionSchema = z
     vehicleId: z.string().uuid(),
     inspectionType: z.enum(["PRE_TRIP", "POST_TRIP"]),
     brakesOk: z.boolean().optional().default(true),
-    fuelLevel: z.string().optional(),
+    fuelLevel: z.enum(GAS_LEVEL_VALUES),
     mileage: z.number().int().min(0).optional(),
     defectNotes: z.string().max(5000).optional(),
     defectPhotos: z.array(imageDataUrl).max(MAX_INSPECTION_PHOTOS).optional(),

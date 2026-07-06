@@ -1,7 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireWebhooksManageAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { WEBHOOK_MANAGE_ROLES } from "@/lib/webhooks/auth";
 import {
   createWebhookEndpoint,
   listWebhookEndpoints,
@@ -12,7 +11,7 @@ import { createWebhookEndpointSchema } from "@/lib/validations/webhooks";
 
 export async function GET() {
   try {
-    await requireApiRoles(WEBHOOK_MANAGE_ROLES);
+    await requireWebhooksManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -25,7 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(WEBHOOK_MANAGE_ROLES);
+    await requireWebhooksManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 

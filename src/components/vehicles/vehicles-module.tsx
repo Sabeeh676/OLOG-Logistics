@@ -1,6 +1,6 @@
 "use client";
 
-import { Car, Pencil, Plus, Search, Upload, X } from "lucide-react";
+import { Car, Download, Pencil, Plus, Printer, Search, Upload, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import {
@@ -16,6 +16,7 @@ import {
   type VehicleStatus,
 } from "@/lib/vehicles/types";
 import { cn } from "@/lib/utils";
+import { isValidVin, normalizeVin } from "@/lib/vehicles/scan";
 
 type VehiclesModuleProps = {
   initialVehicles: VehicleRecord[];
@@ -71,6 +72,12 @@ export function VehiclesModule({
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const [vehicleQr, setVehicleQr] = useState<{
+    dataUrl: string;
+    payload: string;
+    unitNumber: string;
+  } | null>(null);
+  const [saveNotice, setSaveNotice] = useState("");
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -101,6 +108,7 @@ export function VehiclesModule({
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setVehicleQr(null);
     setError("");
     setPanelOpen(true);
   }
@@ -108,20 +116,88 @@ export function VehiclesModule({
   function openEdit(vehicle: VehicleRecord) {
     setEditingId(vehicle.id);
     setForm(vehicleToFormValues(vehicle));
+    setVehicleQr(null);
     setError("");
     setPanelOpen(true);
+    void apiClient<{ dataUrl: string; payload: string; unitNumber: string }>(
+      `/api/v1/vehicles/${vehicle.id}/qr`
+    )
+      .then((data) => setVehicleQr(data))
+      .catch(() => setVehicleQr(null));
   }
 
   function closePanel() {
     setPanelOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setVehicleQr(null);
+    setSaveNotice("");
     setError("");
+  }
+
+  async function loadVehicleQr(vehicleId: string) {
+    const data = await apiClient<{ dataUrl: string; payload: string; unitNumber: string }>(
+      `/api/v1/vehicles/${vehicleId}/qr`
+    );
+    setVehicleQr(data);
+    return data;
+  }
+
+  function printVehicleQrSticker() {
+    if (!vehicleQr) return;
+
+    const popup = window.open("", "_blank", "noopener,noreferrer,width=420,height=560");
+    if (!popup) {
+      setError("Allow pop-ups to print the QR sticker.");
+      return;
+    }
+
+    popup.document.write(`<!DOCTYPE html>
+<html>
+  <head>
+    <title>Unit ${vehicleQr.unitNumber} — Inspection QR</title>
+    <style>
+      body { font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 24px; }
+      h1 { font-size: 22px; margin: 0 0 8px; }
+      p { margin: 0 0 16px; color: #444; }
+      img { width: 280px; height: 280px; }
+      .hint { font-size: 11px; color: #666; margin-top: 12px; }
+      button { margin-top: 16px; padding: 10px 18px; font-size: 14px; cursor: pointer; }
+      @media print { button { display: none; } }
+    </style>
+  </head>
+  <body>
+    <h1>Unit ${vehicleQr.unitNumber}</h1>
+    <p>Scan for vehicle inspection</p>
+    <img src="${vehicleQr.dataUrl}" alt="Vehicle inspection QR code" />
+    <p class="hint">Place this sticker inside the cab or on the key ring.</p>
+    <button type="button" onclick="window.print()">Print sticker</button>
+  </body>
+</html>`);
+    popup.document.close();
+    popup.focus();
+  }
+
+  function downloadVehicleQrSticker() {
+    if (!vehicleQr) return;
+
+    const link = document.createElement("a");
+    link.href = vehicleQr.dataUrl;
+    link.download = `vehicle-${vehicleQr.unitNumber}-inspection-qr.png`;
+    link.click();
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setSaveNotice("");
+
+    const normalizedVin = normalizeVin(form.vin);
+    if (!isValidVin(normalizedVin)) {
+      setError("Enter a valid 17-character VIN so drivers can scan it during inspections.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -132,7 +208,7 @@ export function VehiclesModule({
         licensePlate: form.licensePlate,
         status: form.status,
         insuranceExpiration: form.insuranceExpiration || undefined,
-        vin: form.vin || undefined,
+        vin: normalizedVin,
       };
 
       if (editingId) {
@@ -140,15 +216,21 @@ export function VehiclesModule({
           method: "PATCH",
           body: JSON.stringify(payload),
         });
+        await refreshVehicles();
+        await loadVehicleQr(editingId);
+        setSaveNotice("Vehicle saved. Print the QR sticker below for driver scans.");
       } else {
-        await apiClient("/api/v1/vehicles", {
+        const created = await apiClient<Record<string, unknown>>("/api/v1/vehicles", {
           method: "POST",
           body: JSON.stringify(payload),
         });
+        const record = normalizeVehicle(created);
+        await refreshVehicles();
+        setEditingId(record.id);
+        setForm(vehicleToFormValues(record));
+        await loadVehicleQr(record.id);
+        setSaveNotice("Vehicle created. Print the QR sticker below and place it on the vehicle.");
       }
-
-      await refreshVehicles();
-      closePanel();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save vehicle");
     } finally {
@@ -316,6 +398,8 @@ export function VehiclesModule({
                 <th className="px-4 py-3 font-semibold">Make / Model</th>
                 <th className="px-4 py-3 font-semibold">Year</th>
                 <th className="px-4 py-3 font-semibold">License Plate</th>
+                <th className="px-4 py-3 font-semibold">VIN</th>
+                <th className="px-4 py-3 font-semibold">Inspection</th>
                 <th className="px-4 py-3 font-semibold">Insurance Exp.</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 {canManage && (
@@ -327,7 +411,7 @@ export function VehiclesModule({
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 7 : 6}
+                    colSpan={canManage ? 9 : 8}
                     className="px-4 py-12 text-center text-muted-foreground"
                   >
                     {vehicles.length === 0 ? (
@@ -362,6 +446,21 @@ export function VehiclesModule({
                       </td>
                       <td className="px-4 py-3 font-medium text-navy">
                         {vehicle.licensePlate || "—"}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                        {vehicle.vin || "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
+                            vehicle.vin && isValidVin(vehicle.vin)
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-800"
+                          )}
+                        >
+                          {vehicle.vin && isValidVin(vehicle.vin) ? "QR + VIN ready" : "Add VIN"}
+                        </span>
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -528,16 +627,64 @@ export function VehiclesModule({
 
                 <div>
                   <label htmlFor="vin" className="block text-sm font-medium text-navy">
-                    VIN
+                    VIN <span className="text-destructive">*</span>
                   </label>
                   <input
                     id="vin"
+                    required
+                    minLength={17}
+                    maxLength={17}
                     value={form.vin}
-                    onChange={(e) => setForm({ ...form, vin: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
-                    placeholder="Optional"
+                    onChange={(e) => setForm({ ...form, vin: e.target.value.toUpperCase() })}
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 font-mono text-sm uppercase outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    placeholder="17-character VIN"
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Required for VIN barcode scans during driver inspections.
+                  </p>
                 </div>
+
+                {saveNotice ? (
+                  <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                    {saveNotice}
+                  </p>
+                ) : null}
+
+                {editingId && vehicleQr ? (
+                  <div className="rounded-lg border border-border bg-white p-4 text-center">
+                    <p className="text-sm font-medium text-navy">Inspection QR sticker</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Print and place on Unit {vehicleQr.unitNumber} for driver QR scans.
+                    </p>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={vehicleQr.dataUrl}
+                      alt={`QR code for vehicle ${vehicleQr.unitNumber}`}
+                      className="mx-auto mt-3 h-44 w-44"
+                    />
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={printVehicleQrSticker}
+                        className="inline-flex items-center gap-2 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white hover:bg-navy/90"
+                      >
+                        <Printer className="h-4 w-4" />
+                        Print sticker
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadVehicleQrSticker}
+                        className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-navy hover:bg-muted"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download PNG
+                      </button>
+                    </div>
+                    <p className="mt-2 break-all font-mono text-[10px] text-muted-foreground">
+                      {vehicleQr.payload}
+                    </p>
+                  </div>
+                ) : null}
 
                 <div className="rounded-lg border border-border bg-canvas/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

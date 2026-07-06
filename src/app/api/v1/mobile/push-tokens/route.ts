@@ -1,5 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
+import { requireMobileAppAccess } from "@/lib/security/api-access";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
@@ -11,6 +12,7 @@ import {
 
 export async function POST(request: Request) {
   try {
+    await requireMobileAppAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    await requireMobileAppAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

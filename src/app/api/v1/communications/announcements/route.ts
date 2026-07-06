@@ -1,10 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  ANNOUNCEMENT_POST_ROLES,
-  COMMUNICATIONS_READ_ROLES,
-} from "@/lib/auth/communications-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireAnyPermission, requirePermission } from "@/lib/security/require-permission";
 import { serializeAnnouncement } from "@/lib/communications/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
@@ -25,7 +22,10 @@ const authorInclude = {
 
 export async function GET() {
   try {
-    await requireApiRoles(COMMUNICATIONS_READ_ROLES);
+    await requireAnyPermission([
+      "communications.participate",
+      "communications.post",
+    ]);
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -55,7 +55,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(ANNOUNCEMENT_POST_ROLES);
+    await requirePermission("communications.post");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

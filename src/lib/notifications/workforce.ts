@@ -197,6 +197,68 @@ export async function notifyScheduleWeekPublished(input: {
   }
 }
 
+export async function notifyRosterWeekPublished(input: {
+  tenantId: string;
+  employeeId: string;
+  weekStart: Date;
+  assignmentCount: number;
+}): Promise<void> {
+  const employee = await prisma.employee.findFirst({
+    where: { id: input.employeeId, tenantId: input.tenantId, isActive: true },
+    select: { email: true, firstName: true, lastName: true, userId: true },
+  });
+
+  if (!employee) return;
+
+  const name = formatFullName(employee.firstName, employee.lastName);
+  const weekEnd = new Date(input.weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekLabel = formatAppDateRange(input.weekStart, weekEnd);
+  const count = input.assignmentCount;
+  const rosterUrl = `${env.app.url}/dashboard/my-schedule`;
+
+  if (employee.email) {
+    queueEmail({
+      to: employee.email,
+      subject: "Your weekly roster is published — OLOG Logistics",
+      text: [
+        `Hi ${name},`,
+        "",
+        `Your roster for ${weekLabel} has been published (${count} day${count === 1 ? "" : "s"} assigned).`,
+        "",
+        `View your roster: ${rosterUrl}`,
+        "",
+        "— OLOG Logistics",
+      ].join("\n"),
+      html: `
+        <p>Hi ${name},</p>
+        <p>Your roster for <strong>${weekLabel}</strong> has been published (${count} day${count === 1 ? "" : "s"} assigned).</p>
+        <p><a href="${rosterUrl}">View your roster</a></p>
+        <p>— OLOG Logistics</p>
+      `,
+    });
+  }
+
+  if (employee.userId) {
+    queueNotification({
+      tenantId: input.tenantId,
+      audience: "USER",
+      userId: employee.userId,
+      title: "Roster published",
+      message: `Your roster for ${weekLabel} is ready.`,
+      href: "/dashboard/my-schedule",
+    });
+
+    queueUserPush({
+      tenantId: input.tenantId,
+      userId: employee.userId,
+      title: "Roster published",
+      body: `${weekLabel}: ${count} day${count === 1 ? "" : "s"} assigned`,
+      data: { screen: "MyRoster" },
+    });
+  }
+}
+
 export async function notifyLeaveStatusUpdated(
   tenantId: string,
   request: LeaveRequestRecord

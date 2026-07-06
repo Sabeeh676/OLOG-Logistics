@@ -1,5 +1,6 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
+import { requireFieldLocationAccess } from "@/lib/security/api-access";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { recordEmployeeLocationPing } from "@/lib/gps/service";
@@ -9,6 +10,7 @@ import { recordLocationPingSchema } from "@/lib/validations/gps";
 
 export async function POST(request: Request) {
   try {
+    await requireFieldLocationAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

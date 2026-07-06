@@ -4,11 +4,8 @@ import {
   createTimePunch,
   getAttendanceSnapshot,
 } from "@/lib/attendance/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  ATTENDANCE_PUNCH_ROLES,
-  ATTENDANCE_READ_ROLES,
-} from "@/lib/auth/attendance-auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requireAnyPermission, requirePermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -20,7 +17,7 @@ import {
 /** GET — current punch status + today's punches. POST — record a new punch. */
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(ATTENDANCE_READ_ROLES);
+    await requireAnyPermission(["field.timecard", "timesheets.approve"]);
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
@@ -45,7 +42,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(ATTENDANCE_PUNCH_ROLES);
+    await requirePermission("field.timecard");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

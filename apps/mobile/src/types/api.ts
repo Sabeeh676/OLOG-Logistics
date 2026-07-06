@@ -4,6 +4,46 @@ export type UserRole =
   | "SUPERVISOR"
   | "EMPLOYEE";
 
+export type WorkforceRoleSlug =
+  | "ADMIN"
+  | "SUPERVISOR"
+  | "DISPATCHER"
+  | "DRIVER";
+
+export type SecurityPermission =
+  | "field.schedule"
+  | "field.timecard"
+  | "field.inspections"
+  | "field.marketplace"
+  | "field.leave"
+  | "field.onboarding"
+  | "communications.participate"
+  | "dispatch.manage"
+  | "scheduling.manage"
+  | "tasks.manage";
+
+export type SecurityPermissionMap = Partial<Record<SecurityPermission, boolean>>;
+
+export type TenantModuleSlug =
+  | "employees"
+  | "vehicles"
+  | "scheduling"
+  | "dispatch"
+  | "gps"
+  | "timecard"
+  | "leave"
+  | "timesheets"
+  | "payroll"
+  | "marketplace"
+  | "communications"
+  | "hr"
+  | "inspections"
+  | "tasks"
+  | "reports"
+  | "audit";
+
+export type TenantModuleMap = Record<TenantModuleSlug, boolean>;
+
 export type SessionUser = {
   id: string;
   email: string;
@@ -13,6 +53,9 @@ export type SessionUser = {
   tenantName: string | null;
   employeeId?: string | null;
   jobRole?: SchedulableJobRole | null;
+  workforceRoles?: WorkforceRoleSlug[];
+  permissions?: SecurityPermissionMap;
+  enabledModules?: TenantModuleMap;
 };
 
 export type SchedulableJobRole = "DRIVER" | "LEAD_DRIVER" | "DISPATCHER";
@@ -47,6 +90,18 @@ export type DriverShift = {
 
 export type MyShiftsResponse = {
   shifts: DriverShift[];
+};
+
+export type MyRosterAssignment = {
+  dayOfWeek: number;
+  blockType: string;
+  note: string | null;
+};
+
+export type MyRosterResponse = {
+  weekStart: string;
+  publishedAt: string;
+  assignments: MyRosterAssignment[];
 };
 
 export type ClockPayload = {
@@ -196,6 +251,8 @@ export type MobileHomeSummary = {
   onboardingCompletedCount: number;
   onboardingRequiredCount: number;
   isDispatcher: boolean;
+  canDispatch: boolean;
+  canTeamSchedule: boolean;
 };
 
 export type RouteStatus = "PENDING" | "EN_ROUTE" | "DELIVERED" | "CANCELLED";
@@ -387,6 +444,7 @@ export type Conversation = {
   lastMessage: string | null;
   lastMessageAt: string | null;
   updatedAt: string;
+  accentColor: string | null;
 };
 
 export type ChatMessage = {
@@ -499,6 +557,17 @@ export type VehicleOption = {
   licensePlate: string | null;
   make: string | null;
   model: string | null;
+  vin: string | null;
+  isActive: boolean;
+};
+
+export type VehicleLookupResult = {
+  id: string;
+  unitNumber: string;
+  licensePlate: string | null;
+  make: string | null;
+  model: string | null;
+  vin: string | null;
   isActive: boolean;
 };
 
@@ -527,7 +596,7 @@ export type VehicleInspection = {
 export type SubmitInspectionPayload = {
   vehicleId: string;
   inspectionType: InspectionType;
-  gasFullOk: boolean;
+  fuelLevel: "EMPTY" | "QUARTER" | "HALF" | "THREE_QUARTER" | "FULL";
   tiresOk: boolean;
   lightsOk: boolean;
   signalsOk: boolean;

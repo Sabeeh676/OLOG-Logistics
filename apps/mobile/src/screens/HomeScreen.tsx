@@ -20,6 +20,15 @@ import { StatCard } from "@/components/ui/StatCard";
 import type { MainTabParamList } from "@/navigation/AppNavigator";
 import { colors, layout, spacing } from "@/theme";
 import type { MobileHomeSummary, SessionUser } from "@/types/api";
+import {
+  canUseInspections,
+  canUseLeave,
+  canUseMobileTab,
+  canUseOnboarding,
+  canUseTasks,
+  canUseTimecard,
+  resolveCoordinatorAccess,
+} from "@/auth/permissions";
 import { ATTENDANCE_STATUS_LABELS } from "@/types/api";
 import { formatShiftRange } from "@/utils/dates";
 import { syncLiveLocationTracking } from "@/location/tracking";
@@ -85,6 +94,11 @@ export function HomeScreen({ token, tenantId, user }: HomeScreenProps) {
   }
 
   const attendance = summary?.attendance;
+  const coordinator = resolveCoordinatorAccess(user);
+  const canDispatch =
+    summary?.canDispatch ?? coordinator.canDispatch;
+  const canTeamSchedule =
+    summary?.canTeamSchedule ?? coordinator.canTeamSchedule;
   const statusColor =
     attendance?.status === "WORKING"
       ? colors.success
@@ -107,15 +121,15 @@ export function HomeScreen({ token, tenantId, user }: HomeScreenProps) {
       <ScreenHeader
         title={`Hello, ${summary?.greetingName ?? user.name}`}
         subtitle={
-          summary?.isDispatcher
-            ? `${user.tenantName ?? "Your company"} · Dispatcher`
+          canDispatch || canTeamSchedule
+            ? `${user.tenantName ?? "Your company"} · Coordinator`
             : user.tenantName ?? "Your company"
         }
       />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {summary?.onboardingIncomplete ? (
+      {summary?.onboardingIncomplete && canUseOnboarding(user) ? (
         <Pressable
           style={styles.onboardingBanner}
           onPress={() =>
@@ -149,95 +163,115 @@ export function HomeScreen({ token, tenantId, user }: HomeScreenProps) {
         />
       </View>
 
-      <View style={layout.section}>
-        <SectionTitle title="Next shift" />
-        {summary?.nextShift ? (
-          <Card
-            accent="orange"
-            elevated
-            onPress={() =>
-              navigation.navigate("ShiftsTab", {
-                screen: "ShiftDetail",
-                params: { shift: summary.nextShift! },
-              })
-            }
-          >
-            <Text style={styles.cardTitle}>
-              {formatShiftRange(
-                summary.nextShift.startTime,
-                summary.nextShift.endTime
-              )}
-            </Text>
-            <Text style={styles.cardMeta}>
-              {summary.nextShift.depotName ??
-                summary.nextShift.location ??
-                "No location"}
-            </Text>
-          </Card>
-        ) : (
-          <Card>
-            <Text style={styles.cardMeta}>No upcoming shift scheduled.</Text>
-          </Card>
-        )}
-      </View>
+        {canUseMobileTab(user, "shifts") ? (
+          <View style={layout.section}>
+            <SectionTitle title="Next shift" />
+            {summary?.nextShift ? (
+              <Card
+                accent="orange"
+                elevated
+                onPress={() =>
+                  navigation.navigate("ShiftsTab", {
+                    screen: "ShiftDetail",
+                    params: { shift: summary.nextShift! },
+                  })
+                }
+              >
+                <Text style={styles.cardTitle}>
+                  {formatShiftRange(
+                    summary.nextShift.startTime,
+                    summary.nextShift.endTime
+                  )}
+                </Text>
+                <Text style={styles.cardMeta}>
+                  {summary.nextShift.depotName ??
+                    summary.nextShift.location ??
+                    "No location"}
+                </Text>
+              </Card>
+            ) : (
+              <Card>
+                <Text style={styles.cardMeta}>No upcoming shift scheduled.</Text>
+              </Card>
+            )}
+          </View>
+        ) : null}
 
       <View style={layout.section}>
         <SectionTitle title="Quick actions" />
         <View style={styles.actions}>
-          {summary?.isDispatcher ? (
-            <>
-              <ActionTile
-                title="Dispatch board"
-                subtitle="Assign routes, drivers & trucks"
-                icon={HOME_ACTION_ICONS.dispatch}
-                onPress={() =>
-                  navigation.navigate("MoreTab", { screen: "DispatchBoard" })
-                }
-              />
-              <ActionTile
-                title="Team schedule"
-                subtitle="Manage the crew's shifts"
-                icon={HOME_ACTION_ICONS.teamSchedule}
-                onPress={() =>
-                  navigation.navigate("MoreTab", { screen: "TeamSchedule" })
-                }
-              />
-            </>
+          {canDispatch ? (
+            <ActionTile
+              title="Dispatch board"
+              subtitle="Assign routes, drivers & trucks"
+              icon={HOME_ACTION_ICONS.dispatch}
+              onPress={() =>
+                navigation.navigate("MoreTab", { screen: "DispatchBoard" })
+              }
+            />
           ) : null}
-          <ActionTile
-            title="Open shifts"
-            subtitle={`${summary?.openShiftCount ?? 0} available to claim`}
-            icon={HOME_ACTION_ICONS.openShifts}
-            onPress={() => navigation.navigate("OpenTab")}
-          />
-          <ActionTile
-            title="Messages"
-            subtitle="Chat, groups & announcements"
-            icon={HOME_ACTION_ICONS.messages}
-            onPress={() => navigation.navigate("MessagesTab")}
-          />
-          <ActionTile
-            title="Timecard"
-            subtitle="Clock in/out & breaks"
-            icon={HOME_ACTION_ICONS.timecard}
-            onPress={() =>
-              navigation.navigate("MoreTab", { screen: "Timecard" })
-            }
-          />
-          <ActionTile
-            title="Tasks"
-            subtitle={`${summary?.openTaskCount ?? 0} open assignments`}
-            icon={HOME_ACTION_ICONS.tasks}
-            onPress={() => navigation.navigate("MoreTab", { screen: "Tasks" })}
-          />
-          <ActionTile
-            title="Inspections"
-            subtitle="Pre/post trip DVIR"
-            icon={HOME_ACTION_ICONS.inspections}
-            onPress={() =>
-              navigation.navigate("MoreTab", { screen: "Inspections" })
-            }
-          />
+          {canTeamSchedule ? (
+            <ActionTile
+              title="Team schedule"
+              subtitle="Manage the crew's shifts"
+              icon={HOME_ACTION_ICONS.teamSchedule}
+              onPress={() =>
+                navigation.navigate("MoreTab", { screen: "TeamSchedule" })
+              }
+            />
+          ) : null}
+          {canUseMobileTab(user, "open") ? (
+            <ActionTile
+              title="Open shifts"
+              subtitle={`${summary?.openShiftCount ?? 0} available to claim`}
+              icon={HOME_ACTION_ICONS.openShifts}
+              onPress={() => navigation.navigate("OpenTab")}
+            />
+          ) : null}
+          {canUseMobileTab(user, "messages") ? (
+            <ActionTile
+              title="Messages"
+              subtitle="Chat, groups & announcements"
+              icon={HOME_ACTION_ICONS.messages}
+              onPress={() => navigation.navigate("MessagesTab")}
+            />
+          ) : null}
+          {canUseTimecard(user) ? (
+            <ActionTile
+              title="Timecard"
+              subtitle="Clock in/out & breaks"
+              icon={HOME_ACTION_ICONS.timecard}
+              onPress={() =>
+                navigation.navigate("MoreTab", { screen: "Timecard" })
+              }
+            />
+          ) : null}
+          {canUseTasks(user) ? (
+            <ActionTile
+              title="Tasks"
+              subtitle={`${summary?.openTaskCount ?? 0} open assignments`}
+              icon={HOME_ACTION_ICONS.tasks}
+              onPress={() => navigation.navigate("MoreTab", { screen: "Tasks" })}
+            />
+          ) : null}
+          {canUseInspections(user) ? (
+            <ActionTile
+              title="Inspections"
+              subtitle="Pre/post trip DVIR"
+              icon={HOME_ACTION_ICONS.inspections}
+              onPress={() =>
+                navigation.navigate("MoreTab", { screen: "Inspections" })
+              }
+            />
+          ) : null}
+          {canUseLeave(user) ? (
+            <ActionTile
+              title="Leave"
+              subtitle="Balances and requests"
+              icon={HOME_ACTION_ICONS.leave}
+              onPress={() => navigation.navigate("MoreTab", { screen: "Leave" })}
+            />
+          ) : null}
         </View>
       </View>
     </ScrollView>

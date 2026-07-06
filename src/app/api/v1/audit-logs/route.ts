@@ -1,8 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireAuditReadAccess } from "@/lib/security/api-access";
 import { jsonOk } from "@/lib/api/response";
-import { AUDIT_READ_ROLES } from "@/lib/audit/auth";
 import { listAuditLogs } from "@/lib/audit/query";
-import { requireApiRoles } from "@/lib/auth/api-auth";
 import { withPrismaRetry } from "@/lib/prisma";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -10,7 +9,7 @@ import { auditLogQuerySchema } from "@/lib/validations/audit";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(AUDIT_READ_ROLES);
+    await requireAuditReadAccess();
     const tenantId = await resolveTenantId();
 
     const { searchParams } = new URL(request.url);

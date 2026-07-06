@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { ONBOARDING_SELF_ROLES } from "@/lib/hr/auth";
+import { requireApiSession } from "@/lib/auth/api-auth";
+import { requirePermission } from "@/lib/security/require-permission";
 import { completeOnboardingItem } from "@/lib/hr/onboarding";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -14,7 +14,7 @@ type RouteContext = {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(ONBOARDING_SELF_ROLES);
+    await requirePermission("field.onboarding");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

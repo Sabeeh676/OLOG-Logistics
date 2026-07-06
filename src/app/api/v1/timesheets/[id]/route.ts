@@ -1,15 +1,12 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireTimesheetApproveAccess, requireTimesheetReadAccess, requireTimesheetSubmitAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  TIMESHEET_APPROVE_ROLES,
-  TIMESHEET_READ_ROLES,
-  TIMESHEET_SUBMIT_ROLES,
-} from "@/lib/auth/timesheet-auth";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import {
   getTimesheetDetail,
   reviewTimesheet,
@@ -23,14 +20,17 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TIMESHEET_READ_ROLES);
+    await requireTimesheetReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const { id } = await context.params;
 
     const timesheet = await getTimesheetDetail(tenantId, id);
-    const isReviewer = TIMESHEET_APPROVE_ROLES.includes(session.user.role);
+    const isReviewer = await sessionHasPermission(
+      session.user,
+      "timesheets.approve"
+    );
 
     if (!isReviewer) {
       const employee = await requireEmployeeForSession(tenantId, session.user);
@@ -47,7 +47,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    await requireApiRoles(TIMESHEET_APPROVE_ROLES);
+    await requireTimesheetApproveAccess();
     const session = await requireApiSession();
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();
@@ -96,7 +96,7 @@ export async function POST(request: Request, context: RouteContext) {
       throw new ApiError(400, "Unsupported action.");
     }
 
-    await requireApiRoles(TIMESHEET_SUBMIT_ROLES);
+    await requireTimesheetSubmitAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);

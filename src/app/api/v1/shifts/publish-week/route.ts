@@ -1,11 +1,11 @@
 import { z } from "zod";
+import { requireSchedulingManageAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
 import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import { SHIFT_WRITE_ROLES } from "@/lib/auth/shift-auth";
 import { publishWeekShifts } from "@/lib/shifts/publish";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -17,7 +17,7 @@ const publishWeekSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(SHIFT_WRITE_ROLES);
+    await requireSchedulingManageAccess();
     const session = await requireApiSession();
     const auditMeta = getRequestAuditMeta(request);
     const tenantId = await resolveTenantId();

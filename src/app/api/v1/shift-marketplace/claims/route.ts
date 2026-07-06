@@ -1,10 +1,8 @@
 import { handleApiError } from "@/lib/api/errors";
+import { requireMarketplaceReadAccess } from "@/lib/security/api-access";
+import { requireApiSession } from "@/lib/auth/api-auth";
 import { jsonOk } from "@/lib/api/response";
-import { requireApiRoles, requireApiSession } from "@/lib/auth/api-auth";
-import {
-  MARKETPLACE_APPROVE_ROLES,
-  MARKETPLACE_READ_ROLES,
-} from "@/lib/auth/marketplace-auth";
+import { sessionHasPermission } from "@/lib/security/require-permission";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
@@ -12,12 +10,15 @@ import { resolveTenantId } from "@/lib/tenant/context";
 /** Pending shift claims awaiting supervisor approval. */
 export async function GET() {
   try {
-    await requireApiRoles(MARKETPLACE_READ_ROLES);
+    await requireMarketplaceReadAccess();
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
-    const isApprover = MARKETPLACE_APPROVE_ROLES.includes(session.user.role);
+    const isApprover = await sessionHasPermission(
+      session.user,
+      "marketplace.manage"
+    );
 
     const claims = await prisma.openShiftClaim.findMany({
       where: {

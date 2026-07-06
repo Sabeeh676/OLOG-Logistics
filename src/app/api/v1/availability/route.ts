@@ -1,7 +1,6 @@
 import { handleApiError, ApiError } from "@/lib/api/errors";
+import { requireSchedulingManageAccess, requireSchedulingReadAccess } from "@/lib/security/api-access";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
-import { requireApiRoles } from "@/lib/auth/api-auth";
-import { SHIFT_READ_ROLES, SHIFT_WRITE_ROLES } from "@/lib/auth/shift-auth";
 import {
   createAvailability,
   listAvailability,
@@ -12,7 +11,7 @@ import { createAvailabilitySchema } from "@/lib/validations/availability";
 
 export async function GET(request: Request) {
   try {
-    await requireApiRoles(SHIFT_READ_ROLES);
+    await requireSchedulingReadAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
@@ -28,7 +27,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireApiRoles(SHIFT_WRITE_ROLES);
+    await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     const body = createAvailabilitySchema.parse(await request.json());

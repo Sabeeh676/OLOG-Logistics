@@ -10,7 +10,7 @@ import {
   type LocationHistoryRecord,
 } from "@/lib/gps/types";
 import { prisma } from "@/lib/prisma";
-import { getTenantSettings } from "@/lib/tenant-settings/service";
+import { isLiveGpsOperational } from "@/lib/modules/service";
 import { withTenant } from "@/lib/tenant/context";
 
 function startOfDay(date: Date): Date {
@@ -37,8 +37,8 @@ export async function recordEmployeeLocationPing(input: {
   shiftId?: string | null;
   recordedAt?: Date;
 }): Promise<{ accepted: boolean; throttled?: boolean }> {
-  const settings = await getTenantSettings(input.tenantId);
-  if (!settings.liveGpsEnabled) {
+  const gpsActive = await isLiveGpsOperational(input.tenantId);
+  if (!gpsActive) {
     throw new ApiError(403, "Live GPS tracking is disabled for this company.");
   }
 
@@ -85,8 +85,8 @@ export async function getLiveDriverLocations(
   tenantId: string,
   now = new Date()
 ): Promise<LiveDriverRecord[]> {
-  const settings = await getTenantSettings(tenantId);
-  if (!settings.liveGpsEnabled) {
+  const gpsActive = await isLiveGpsOperational(tenantId);
+  if (!gpsActive) {
     return [];
   }
 
