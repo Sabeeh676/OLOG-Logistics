@@ -138,7 +138,7 @@ export async function getSessionFromRequest(
   return verifySessionToken(token);
 }
 
-function useSecureCookies(): boolean {
+function shouldUseSecureCookies(): boolean {
   const appUrl = process.env.APP_URL ?? "";
   if (appUrl.startsWith("http://")) {
     return false;
@@ -149,7 +149,7 @@ function useSecureCookies(): boolean {
 export function sessionCookieOptions(maxAgeSeconds: number) {
   return {
     httpOnly: true,
-    secure: useSecureCookies(),
+    secure: shouldUseSecureCookies(),
     sameSite: "lax" as const,
     path: "/",
     maxAge: maxAgeSeconds,
@@ -176,7 +176,7 @@ export async function setSessionCookies(user: SessionUser): Promise<string> {
 
 export async function clearSessionCookies(): Promise<void> {
   const cookieStore = await cookies();
-  const secure = useSecureCookies();
+  const secure = shouldUseSecureCookies();
   const expiredSession = {
     ...sessionCookieOptions(0),
     maxAge: 0,
@@ -241,7 +241,7 @@ export function applySessionCookiesToResponse(
 }
 
 export function clearSessionOnResponse(response: NextResponse): void {
-  const secure = useSecureCookies();
+  const secure = shouldUseSecureCookies();
   const expiredSession = {
     ...sessionCookieOptions(0),
     maxAge: 0,
@@ -266,7 +266,7 @@ export async function applyFullSessionToResponse(
   const maxAge = env.auth.sessionTimeoutMinutes * 60;
   const token = await createSessionToken(user);
   const csrfToken = generateCsrfToken();
-  const secure = useSecureCookies();
+  const secure = shouldUseSecureCookies();
 
   response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(maxAge));
   response.cookies.set(CSRF_COOKIE, csrfToken, csrfCookieOptions(maxAge));

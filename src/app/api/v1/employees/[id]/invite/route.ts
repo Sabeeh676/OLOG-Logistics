@@ -77,7 +77,7 @@ export async function POST(request: Request, context: RouteContext) {
       appBaseUrl,
     });
 
-    sendEmployeeInviteEmail({
+    const emailResult = await sendEmployeeInviteEmail({
       to: employee.email,
       employeeName,
       tenantName,
@@ -87,9 +87,9 @@ export async function POST(request: Request, context: RouteContext) {
 
     const smsConfigured = isSmsDeliveryEnabled();
     let message = smsResult?.smsSent
-      ? isSmsDeliveryEnabled()
-        ? "Temporary password sent by SMS. Activation link emailed when SMTP is enabled."
-        : "Temporary password logged in server console (SMS stub). Activation link also generated."
+      ? emailResult.sent
+        ? "Temporary password sent by SMS. Activation link emailed to the employee."
+        : "Temporary password sent by SMS. Share the activation link manually — email could not be sent."
       : employee.phone?.trim()
         ? smsConfigured
           ? "Activation link generated. SMS delivery failed — check the phone number and Twilio settings."
@@ -101,6 +101,11 @@ export async function POST(request: Request, context: RouteContext) {
         ? "Twilio daily SMS limit reached — use the activation link instead."
         : "SMS could not be sent — use the activation link instead.";
       message = `Activation link generated. ${smsHint}`;
+    } else if (!emailResult.sent) {
+      message =
+        "Activation link generated. Email could not be sent — share the activation link manually.";
+    } else if (emailResult.sent && !smsResult?.smsSent && !employee.phone?.trim()) {
+      message = "Activation link emailed to the employee.";
     }
 
     return jsonCreated({
@@ -110,6 +115,8 @@ export async function POST(request: Request, context: RouteContext) {
       expiresAt: invite.expiresAt.toISOString(),
       smsSent: Boolean(smsResult?.smsSent),
       smsError,
+      emailSent: emailResult.sent,
+      emailError: emailResult.error ?? null,
       tempPasswordIssued: Boolean(smsResult),
       smsPhone: smsResult?.normalizedPhone ?? null,
       message,

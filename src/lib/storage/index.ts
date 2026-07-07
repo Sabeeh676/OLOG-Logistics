@@ -6,17 +6,17 @@ import * as s3 from "@/lib/storage/s3-employee-documents";
 export { parseEmployeeDocumentDataUrl } from "@/lib/storage/employee-documents";
 export { isDatabaseStoragePath } from "@/lib/storage/db-employee-documents";
 
-function useS3Storage(): boolean {
+function isS3StorageEnabled(): boolean {
   return env.storage.provider === "s3" && Boolean(env.storage.bucket);
 }
 
 /** Serverless hosts cannot persist files on the app filesystem — store in Postgres instead. */
-function useDatabaseStorage(): boolean {
+function shouldUseDatabaseStorage(): boolean {
   if (env.storage.provider === "db") {
     return true;
   }
 
-  if (useS3Storage()) {
+  if (isS3StorageEnabled()) {
     return false;
   }
 
@@ -33,11 +33,11 @@ export async function saveEmployeeDocumentFile(
   dataUrl: string,
   preferredName?: string
 ): Promise<{ storagePath: string; mimeType: string; fileSize: number; fileName: string }> {
-  if (useS3Storage()) {
+  if (isS3StorageEnabled()) {
     return s3.saveEmployeeDocumentFile(tenantId, employeeId, dataUrl, preferredName);
   }
 
-  if (useDatabaseStorage()) {
+  if (shouldUseDatabaseStorage()) {
     return db.saveEmployeeDocumentFile(tenantId, employeeId, dataUrl, preferredName);
   }
 
@@ -49,7 +49,7 @@ export async function readEmployeeDocumentFile(storagePath: string): Promise<Buf
     return db.readEmployeeDocumentFile(storagePath);
   }
 
-  if (useS3Storage()) {
+  if (isS3StorageEnabled()) {
     return s3.readEmployeeDocumentFile(storagePath);
   }
 
@@ -61,7 +61,7 @@ export async function deleteEmployeeDocumentFile(storagePath: string): Promise<v
     return db.deleteEmployeeDocumentFile(storagePath);
   }
 
-  if (useS3Storage()) {
+  if (isS3StorageEnabled()) {
     return s3.deleteEmployeeDocumentFile(storagePath);
   }
 

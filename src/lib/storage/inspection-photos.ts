@@ -9,16 +9,16 @@ import { parseDataUrl } from "@/lib/storage/local-files";
 const UPLOAD_ROOT = path.join(process.cwd(), "uploads");
 const STORAGE_KEY_PREFIX = "inspection-photos/";
 
-function useS3Storage(): boolean {
+function isS3StorageEnabled(): boolean {
   return env.storage.provider === "s3" && Boolean(env.storage.bucket);
 }
 
-function useDatabaseStorage(): boolean {
+function shouldUseDatabaseStorage(): boolean {
   if (env.storage.provider === "db") {
     return true;
   }
 
-  if (useS3Storage()) {
+  if (isS3StorageEnabled()) {
     return false;
   }
 
@@ -85,7 +85,7 @@ export async function saveInspectionPhoto(
   inspectionId: string,
   dataUrl: string
 ): Promise<string> {
-  if (useDatabaseStorage()) {
+  if (shouldUseDatabaseStorage()) {
     const filename = await saveInspectionPhotoToDatabase(tenantId, inspectionId, dataUrl);
     return inspectionPhotoApiPath(tenantId, inspectionId, filename);
   }
@@ -128,7 +128,7 @@ export async function readInspectionPhoto(
 ): Promise<{ buffer: Buffer; contentType: string }> {
   const safeName = path.basename(filename);
 
-  const buffer = useDatabaseStorage()
+  const buffer = shouldUseDatabaseStorage()
     ? await readInspectionPhotoFromDatabase(tenantId, inspectionId, safeName)
     : await readFile(resolveLocalInspectionPhotoPath(tenantId, inspectionId, safeName));
 

@@ -179,8 +179,8 @@ export function buildOverlayBlocksForDay(
     if (hasWorkedOnDay(workOverrides, row.employeeId, day)) continue;
 
     let applies = false;
-    let startMinutes = row.startMinutes;
-    let endMinutes = row.endMinutes;
+    const startMinutes = row.startMinutes;
+    const endMinutes = row.endMinutes;
 
     if (row.isRecurring) {
       if (!row.daysOfWeek.includes(day.getDay())) continue;

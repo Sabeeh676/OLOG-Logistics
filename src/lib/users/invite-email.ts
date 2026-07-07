@@ -1,13 +1,13 @@
-import { queueEmail } from "@/lib/notifications/email";
+import { sendEmail } from "@/lib/notifications/email";
 import { buildEmployeeInviteEmail } from "@/lib/notifications/email-templates";
 
-export function sendEmployeeInviteEmail(input: {
+export async function sendEmployeeInviteEmail(input: {
   to: string;
   employeeName: string;
   tenantName: string;
   activationUrl: string;
   expiresAt: Date;
-}): void {
+}): Promise<{ sent: boolean; error?: string }> {
   const content = buildEmployeeInviteEmail({
     employeeName: input.employeeName,
     tenantName: input.tenantName,
@@ -15,10 +15,18 @@ export function sendEmployeeInviteEmail(input: {
     expiresAt: input.expiresAt,
   });
 
-  queueEmail({
-    to: input.to,
-    subject: content.subject,
-    text: content.text,
-    html: content.html,
-  });
+  try {
+    await sendEmail({
+      to: input.to,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
+    });
+    return { sent: true };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to send invite email.";
+    console.error("[invite:email]", message);
+    return { sent: false, error: message };
+  }
 }

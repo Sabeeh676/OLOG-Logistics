@@ -262,6 +262,8 @@ export function EmployeesModule({
         message: string;
         smsSent?: boolean;
         smsError?: string | null;
+        emailSent?: boolean;
+        emailError?: string | null;
         tempPasswordIssued?: boolean;
       }>(`/api/v1/employees/${employee.id}/invite`, { method: "POST" });
 
@@ -283,10 +285,20 @@ export function EmployeesModule({
         : `Activation link: ${shareUrl}`;
 
       if (data.smsSent) {
+        const emailNote = data.emailSent
+          ? `Activation link emailed to ${employee.email}.`
+          : data.emailError
+            ? "Email could not be sent — share the copied activation link."
+            : "";
         setImportNotice(
-          `SMS temp password sent to ${employee.phone ?? "employee phone"}. ${linkNote} Expires ${expiry}.`
+          `SMS temp password sent to ${employee.phone ?? "employee phone"}. ${emailNote} ${linkNote} Expires ${expiry}.`.replace(
+            /\s+/g,
+            " "
+          )
         );
       } else if (data.smsError) {
+        setImportNotice(`${data.message} ${linkNote} Expires ${expiry}.`);
+      } else if (data.emailError) {
         setImportNotice(`${data.message} ${linkNote} Expires ${expiry}.`);
       } else if (data.tempPasswordIssued) {
         setImportNotice(

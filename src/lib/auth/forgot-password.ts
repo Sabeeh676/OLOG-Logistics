@@ -1,7 +1,7 @@
 import { ApiError } from "@/lib/api/errors";
 import { resolvePublicAppUrl } from "@/lib/http/public-origin";
 import { buildPasswordResetEmail } from "@/lib/notifications/email-templates";
-import { queueEmail } from "@/lib/notifications/email";
+import { sendEmail } from "@/lib/notifications/email";
 import { isSmsDeliveryEnabled, sendSms } from "@/lib/notifications/sms";
 import { normalizePhoneForSms } from "@/lib/phone/normalize";
 import { env } from "@/lib/env";
@@ -277,12 +277,26 @@ export async function requestForgotPasswordReset(input: {
     expiresAt,
   });
 
-  queueEmail({
-    to: candidate.email,
-    subject: emailContent.subject,
-    text: emailContent.text,
-    html: emailContent.html,
-  });
-
-  return { sent: true, channel: "email" };
+  try {
+    await sendEmail({
+      to: candidate.email,
+      subject: emailContent.subject,
+      text: emailContent.text,
+      html: emailContent.html,
+    });
+    console.info("[forgot-password:email] sent", { email: candidate.email });
+    return { sent: true, channel: "email" };
+  } catch (error) {
+    console.error("[forgot-password:email]", {
+      email: candidate.email,
+      error,
+    });
+    if (input.delivery === "email") {
+      throw new ApiError(
+        502,
+        error instanceof Error ? error.message : "Failed to send email."
+      );
+    }
+    return { sent: false };
+  }
 }

@@ -9,7 +9,7 @@
     "dev": "prisma generate && npm run db:push:dev && next dev",
     "dev:app": "next dev",
     "dev:fresh": "powershell -ExecutionPolicy Bypass -File scripts/dev-fresh.ps1",
-    "build": "prisma generate && next build --webpack",
+    "build": "prisma generate && node scripts/build-production.mjs",
     "start": "next start",
     "lint": "eslint",
     "db:generate": "prisma generate",

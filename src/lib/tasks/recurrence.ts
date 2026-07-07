@@ -142,7 +142,7 @@ export async function spawnDueRecurringTaskInstances(): Promise<{
       template.dueDate ??
       parseDateKey(new Date());
 
-    let nextDue = latestInstance
+    const nextDue = latestInstance
       ? advanceDueDate(parseDateKey(latestInstance.dueDate!), template.recurrenceType)
       : parseDateKey(seedDue);
 
