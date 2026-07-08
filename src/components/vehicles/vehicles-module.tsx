@@ -137,7 +137,14 @@ export function VehiclesModule({
     void loadMaintenanceProfiles();
   }, [loadMaintenanceProfiles]);
 
+  useEffect(() => {
+    if (activeTab === "registry" && canManage) {
+      void loadMaintenanceProfiles();
+    }
+  }, [activeTab, canManage, loadMaintenanceProfiles]);
+
   function openCreate() {
+    void loadMaintenanceProfiles();
     setEditingId(null);
     setForm(EMPTY_FORM);
     setVehicleQr(null);
@@ -146,6 +153,7 @@ export function VehiclesModule({
   }
 
   function openEdit(vehicle: VehicleRecord) {
+    void loadMaintenanceProfiles();
     setEditingId(vehicle.id);
     setForm(vehicleToFormValues(vehicle));
     setVehicleQr(null);
