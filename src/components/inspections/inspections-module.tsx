@@ -128,8 +128,15 @@ export function InspectionsModule({
         return;
       }
 
-      if (form.inspectionType === "PRE_TRIP" && !form.mileage.trim()) {
-        setNotice("Mileage is required for pre-trip inspections.");
+      if (
+        (form.inspectionType === "PRE_TRIP" || form.inspectionType === "NEW_VEHICLE") &&
+        !form.mileage.trim()
+      ) {
+        setNotice(
+          form.inspectionType === "NEW_VEHICLE"
+            ? "Mileage is required for new vehicle intake."
+            : "Mileage is required for pre-trip inspections."
+        );
         return;
       }
 
