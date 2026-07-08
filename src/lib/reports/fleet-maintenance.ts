@@ -1,6 +1,6 @@
 import { isValidTenantId } from "@/lib/audit/request-meta";
 import type { MaintenanceAlertLevel } from "@/generated/prisma/client";
-import { MAINTENANCE_ALERT_LEVEL_LABELS } from "@/lib/fleet/catalog";
+import { MAINTENANCE_ALERT_LEVEL_LABELS } from "@/lib/fleet/catalog-types";
 import {
   MILEAGE_ALERT_BAND_LABELS,
   MILEAGE_ALERT_BAND_PRIORITY,

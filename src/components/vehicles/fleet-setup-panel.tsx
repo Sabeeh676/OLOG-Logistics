@@ -8,7 +8,7 @@ import {
   MAINTENANCE_ALERT_LEVEL_LABELS,
   type CatalogItemRecord,
   type MaintenanceProfileRecord,
-} from "@/lib/fleet/catalog";
+} from "@/lib/fleet/catalog-types";
 import { MAINTENANCE_CATALOG_CATEGORIES } from "@/lib/fleet/catalog-seed";
 import type { MaintenanceAlertLevel } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";

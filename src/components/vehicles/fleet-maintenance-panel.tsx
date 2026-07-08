@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api/client";
 import {
   MAINTENANCE_ALERT_LEVEL_CLASSES,
   MAINTENANCE_ALERT_LEVEL_LABELS,
-} from "@/lib/fleet/catalog";
+} from "@/lib/fleet/catalog-types";
 import {
   MAINTENANCE_STATUS_CLASSES,
   MAINTENANCE_STATUS_LABELS,

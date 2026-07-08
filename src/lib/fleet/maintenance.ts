@@ -1,6 +1,6 @@
 import type { MaintenanceAlertLevel, MaintenanceDueStatus } from "@/generated/prisma/client";
 import { MAINTENANCE_WARNING_MILES } from "@/lib/fleet/maintenance-templates";
-import type { ProfileScheduleItem } from "@/lib/fleet/catalog";
+import type { ProfileScheduleItem } from "@/lib/fleet/catalog-types";
 
 export type MaintenanceDueItem = {
   catalogItemId: string;
