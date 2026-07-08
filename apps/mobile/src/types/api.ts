@@ -565,6 +565,7 @@ export type VehicleOption = {
   model: string | null;
   vin: string | null;
   isActive: boolean;
+  currentMileage?: number | null;
 };
 
 export type VehicleLookupResult = {

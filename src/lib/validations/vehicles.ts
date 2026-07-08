@@ -24,6 +24,7 @@ export const createVehicleSchema = z.object({
   vin: vinSchema,
   status: vehicleStatusEnum.default("ACTIVE"),
   insuranceExpiration: optionalDateString,
+  maintenanceProfileId: z.string().uuid().nullable().optional(),
 });
 
 export const updateVehicleSchema = createVehicleSchema.partial().extend({

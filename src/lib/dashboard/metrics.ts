@@ -6,6 +6,7 @@ import {
 } from "@/lib/attendance/hours";
 import type { DashboardStat } from "@/lib/auth/permissions";
 import type { UserRole } from "@/lib/auth/types";
+import { countActionableVehicleMaintenanceAlerts } from "@/lib/fleet/maintenance-scan";
 import { countActionableLicenseAlerts } from "@/lib/compliance/license-scan";
 import { countActionableDocumentExpiryAlerts } from "@/lib/hr/document-expiry";
 import { serializeTimePunch } from "@/lib/attendance/types";
@@ -290,7 +291,8 @@ async function countVehiclesFlaggedMaintenance(tenantId: string): Promise<number
     if (inspection.vehicleId) ids.add(inspection.vehicleId);
   }
 
-  return ids.size;
+  const pmAlerts = await countActionableVehicleMaintenanceAlerts(tenantId);
+  return ids.size + pmAlerts;
 }
 
 async function countDraftShiftsThisWeek(tenantId: string): Promise<number> {
@@ -792,7 +794,7 @@ export async function getDashboardStats(
     {
       label: "Vehicle Issues",
       value: String(metrics.vehiclesFlaggedMaintenance),
-      hint: "Maintenance flags & recent defects",
+      hint: "Maintenance flags, defects & PM due",
       variant: metrics.vehiclesFlaggedMaintenance > 0 ? "warning" : "default",
       href: "/dashboard/vehicles",
     },

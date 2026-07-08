@@ -18,7 +18,14 @@ import type { LaborCostReportResult } from "@/lib/reports/labor-cost";
 import type { LateNoShowReportResult } from "@/lib/reports/late-no-show";
 import type { LeaveBalancesReportResult } from "@/lib/reports/leave-balances";
 import type { LeaveTakenReportResult } from "@/lib/reports/leave-taken";
+import type { FleetMaintenanceReportResult } from "@/lib/reports/fleet-maintenance";
 import type { LicenseComplianceReportResult } from "@/lib/reports/license-compliance";
+import {
+  MILEAGE_ALERT_BAND_CLASSES,
+  MILEAGE_ALERT_BAND_LABELS,
+  MILEAGE_ALERT_BAND_ROW_CLASSES,
+  type MileageAlertBand,
+} from "@/lib/fleet/mileage-alert-band";
 import type { OvertimeSummaryReportResult } from "@/lib/reports/overtime-summary";
 import type { ScheduleCostVarianceReportResult } from "@/lib/reports/schedule-cost-variance";
 import type { TimesheetDetailsReportResult } from "@/lib/reports/timesheet-details";
@@ -41,7 +48,8 @@ type ReportTab =
   | "leave-taken"
   | "leave-balances"
   | "license"
-  | "document-expiry";
+  | "document-expiry"
+  | "fleet-maintenance";
 
 const REPORT_TABS: { value: ReportTab; label: string }[] = [
   { value: "attendance", label: "Attendance Detail" },
@@ -55,9 +63,15 @@ const REPORT_TABS: { value: ReportTab; label: string }[] = [
   { value: "leave-balances", label: "Leave Balances" },
   { value: "license", label: "License Compliance" },
   { value: "document-expiry", label: "Document Expiry" },
+  { value: "fleet-maintenance", label: "Fleet Maintenance" },
 ];
 
-const SNAPSHOT_TABS = new Set<ReportTab>(["license", "leave-balances", "document-expiry"]);
+const SNAPSHOT_TABS = new Set<ReportTab>([
+  "license",
+  "leave-balances",
+  "document-expiry",
+  "fleet-maintenance",
+]);
 
 type ReportsModuleProps = {
   defaultStartDate: string;
@@ -126,6 +140,8 @@ export function ReportsModule({
   const [license, setLicense] = useState<LicenseComplianceReportResult | null>(null);
   const [documentExpiry, setDocumentExpiry] =
     useState<DocumentExpiryReportResponse | null>(null);
+  const [fleetMaintenance, setFleetMaintenance] =
+    useState<FleetMaintenanceReportResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -219,6 +235,13 @@ export function ReportsModule({
     setDocumentExpiry(data.report);
   }, []);
 
+  const loadFleetMaintenance = useCallback(async () => {
+    const data = await apiClient<FleetMaintenanceReportResult>(
+      "/api/v1/reports/fleet-maintenance"
+    );
+    setFleetMaintenance(data);
+  }, []);
+
   const loadActiveReport = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -234,6 +257,7 @@ export function ReportsModule({
       if (tab === "leave-balances") await loadLeaveBalances();
       if (tab === "license") await loadLicense();
       if (tab === "document-expiry") await loadDocumentExpiry();
+      if (tab === "fleet-maintenance") await loadFleetMaintenance();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load report.");
     } finally {
@@ -243,6 +267,7 @@ export function ReportsModule({
     loadAttendance,
     loadAttendanceSummary,
     loadDocumentExpiry,
+    loadFleetMaintenance,
     loadLateNoShow,
     loadLabor,
     loadLeaveBalances,
@@ -281,7 +306,9 @@ export function ReportsModule({
                           ? "/api/v1/reports/leave-balances?format=csv"
                           : tab === "document-expiry"
                             ? "/api/v1/reports/document-expiry?format=csv"
-                            : "/api/v1/reports/license-compliance?format=csv";
+                            : tab === "fleet-maintenance"
+                              ? "/api/v1/reports/fleet-maintenance?format=csv"
+                              : "/api/v1/reports/license-compliance?format=csv";
 
       const response = await fetch(path, { credentials: "include" });
       if (!response.ok) {
@@ -731,6 +758,75 @@ export function ReportsModule({
         </div>
       ) : null}
 
+      {tab === "fleet-maintenance" && fleetMaintenance ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <SummaryCard
+              label="Total services"
+              value={String(fleetMaintenance.summary.totalServices)}
+            />
+            {(["GREEN", "BLUE", "YELLOW", "RED"] as MileageAlertBand[]).map((band) => (
+              <SummaryCard
+                key={band}
+                label={MILEAGE_ALERT_BAND_LABELS[band]}
+                value={String(fleetMaintenance.summary.byMileageBand[band])}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {(["GREEN", "BLUE", "YELLOW", "RED"] as MileageAlertBand[]).map((band) => (
+              <span
+                key={band}
+                className={cn(
+                  "rounded-full px-2.5 py-1 font-semibold",
+                  MILEAGE_ALERT_BAND_CLASSES[band]
+                )}
+              >
+                {MILEAGE_ALERT_BAND_LABELS[band]}
+              </span>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Color is based on miles remaining until service is due. Download CSV for the full
+            export.
+          </p>
+          <ReportTable
+            emptyMessage="No vehicles with maintenance profiles and mileage data yet."
+            headers={[
+              "Unit",
+              "Vehicle",
+              "Profile",
+              "Service",
+              "Due @ mi",
+              "Remaining",
+              "Mileage alert",
+              "Priority",
+            ]}
+            rowClassNames={fleetMaintenance.rows.map(
+              (row) => MILEAGE_ALERT_BAND_ROW_CLASSES[row.mileageBand]
+            )}
+            rows={fleetMaintenance.rows.map((row) => [
+              row.unitNumber,
+              [row.make, row.model, row.year].filter(Boolean).join(" ") || "—",
+              row.profileName ?? "—",
+              row.serviceName,
+              row.dueAtMileage.toLocaleString(),
+              row.milesRemaining.toLocaleString(),
+              <span
+                key={`${row.vehicleId}-${row.serviceName}-band`}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-xs font-semibold",
+                  MILEAGE_ALERT_BAND_CLASSES[row.mileageBand]
+                )}
+              >
+                {row.mileageBandLabel}
+              </span>,
+              row.alertLevelLabel,
+            ])}
+          />
+        </div>
+      ) : null}
+
       {tab === "timesheet-details" && timesheetDetails ? (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -840,10 +936,12 @@ function ReportTable({
   headers,
   rows,
   emptyMessage,
+  rowClassNames,
 }: {
   headers: string[];
   rows: (string | number | ReactNode)[][];
   emptyMessage: string;
+  rowClassNames?: string[];
 }) {
   if (rows.length === 0) {
     return (
@@ -867,7 +965,10 @@ function ReportTable({
         </thead>
         <tbody className="divide-y divide-border">
           {rows.map((row, index) => (
-            <tr key={index} className="hover:bg-muted/20">
+            <tr
+              key={index}
+              className={cn("hover:bg-muted/20", rowClassNames?.[index])}
+            >
               {row.map((cell, cellIndex) => (
                 <td key={cellIndex} className="px-4 py-3 text-navy/90">
                   {cell}

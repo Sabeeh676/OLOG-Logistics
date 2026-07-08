@@ -4,15 +4,22 @@ import { requireApiSession } from "@/lib/auth/api-auth";
 import { requireAnyPermission, requirePermission, sessionHasPermission } from "@/lib/security/require-permission";
 import { requireEmployeeForSession } from "@/lib/employees/resolve-employee";
 import {
+  assertInspectionMileage,
+  assertMileageNotRollingBack,
+  buildVehicleMileageUpdate,
+} from "@/lib/fleet/mileage";
+import {
   hasCriticalInspectionFailure,
   isSafetyCriticalInspectionFailure,
   serializeInspection,
 } from "@/lib/inspections/types";
+import { DEFAULT_INSPECTION_CHECKLIST } from "@/lib/inspections/checklist";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { submitInspectionSchema } from "@/lib/validations/inspections";
 import { saveInspectionPhoto } from "@/lib/storage/inspection-photos";
+import type { SubmitInspectionInput } from "@/lib/validations/inspections";
 
 const inspectionInclude = {
   vehicle: {
@@ -22,6 +29,21 @@ const inspectionInclude = {
     select: { firstName: true, lastName: true },
   },
 } as const;
+
+function pickChecklistFromBody(body: SubmitInspectionInput) {
+  return {
+    tiresOk: body.tiresOk ?? true,
+    lightsOk: body.lightsOk ?? true,
+    signalsOk: body.signalsOk ?? true,
+    seatbeltOk: body.seatbeltOk ?? true,
+    fluidsOk: body.fluidsOk ?? true,
+    wipersOk: body.wipersOk ?? true,
+    mirrorsOk: body.mirrorsOk ?? true,
+    windshieldOk: body.windshieldOk ?? true,
+    rearCameraOk: body.rearCameraOk ?? true,
+    doorsOk: body.doorsOk ?? true,
+  };
+}
 
 export async function GET(request: Request) {
   try {
@@ -58,13 +80,23 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requirePermission("field.inspections");
     const session = await requireApiSession();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
 
-    const employee = await requireEmployeeForSession(tenantId, session.user);
     const body = submitInspectionSchema.parse(await request.json());
+
+    if (body.inspectionType === "NEW_VEHICLE") {
+      await requirePermission("vehicles.manage");
+    } else {
+      await requirePermission("field.inspections");
+    }
+
+    const employee = await requireEmployeeForSession(tenantId, session.user);
+    const mileage = assertInspectionMileage({
+      inspectionType: body.inspectionType,
+      mileage: body.mileage,
+    });
 
     const vehicle = await prisma.vehicle.findFirst({
       where: { id: body.vehicleId, tenantId, isActive: true },
@@ -74,19 +106,26 @@ export async function POST(request: Request) {
       throw new ApiError(404, "Vehicle not found for this company.");
     }
 
-    const criticalFailed = hasCriticalInspectionFailure({
-      tiresOk: body.tiresOk,
-      lightsOk: body.lightsOk,
-      signalsOk: body.signalsOk,
-      seatbeltOk: body.seatbeltOk,
-      fluidsOk: body.fluidsOk,
-      wipersOk: body.wipersOk,
-      mirrorsOk: body.mirrorsOk,
-      windshieldOk: body.windshieldOk,
-      rearCameraOk: body.rearCameraOk,
-      doorsOk: body.doorsOk,
-      dashLightsOn: body.dashLightsOn,
-    });
+    if (mileage != null) {
+      assertMileageNotRollingBack({
+        vehicle,
+        mileage,
+        inspectionType: body.inspectionType,
+      });
+    }
+
+    const checklist =
+      body.inspectionType === "NEW_VEHICLE"
+        ? { ...DEFAULT_INSPECTION_CHECKLIST, ...pickChecklistFromBody(body) }
+        : pickChecklistFromBody(body);
+
+    const criticalFailed =
+      body.inspectionType === "NEW_VEHICLE"
+        ? false
+        : hasCriticalInspectionFailure({
+            ...checklist,
+            dashLightsOn: body.dashLightsOn,
+          });
     const photoInputs = body.defectPhotos ?? [];
     const hasDefects =
       criticalFailed ||
@@ -94,23 +133,25 @@ export async function POST(request: Request) {
       photoInputs.length > 0;
     const defectSeverity = criticalFailed ? "CRITICAL" : hasDefects ? "MEDIUM" : null;
 
+    const recordedAt = new Date();
+
     const inspection = await prisma.$transaction(async (tx) => {
       const created = await tx.vehicleInspection.create({
         data: withTenant(tenantId, {
           employeeId: employee.id,
           vehicleId: body.vehicleId,
           inspectionType: body.inspectionType,
-          tiresOk: body.tiresOk,
+          tiresOk: checklist.tiresOk,
           brakesOk: body.brakesOk ?? true,
-          lightsOk: body.lightsOk,
-          mirrorsOk: body.mirrorsOk,
-          windshieldOk: body.windshieldOk,
-          fluidsOk: body.fluidsOk,
-          signalsOk: body.signalsOk,
-          seatbeltOk: body.seatbeltOk,
-          wipersOk: body.wipersOk,
-          rearCameraOk: body.rearCameraOk,
-          doorsOk: body.doorsOk,
+          lightsOk: checklist.lightsOk,
+          mirrorsOk: checklist.mirrorsOk,
+          windshieldOk: checklist.windshieldOk,
+          fluidsOk: checklist.fluidsOk,
+          signalsOk: checklist.signalsOk,
+          seatbeltOk: checklist.seatbeltOk,
+          wipersOk: checklist.wipersOk,
+          rearCameraOk: checklist.rearCameraOk,
+          doorsOk: checklist.doorsOk,
           fuelLevel: body.fuelLevel,
           mileage: body.mileage,
           dashLightsOn: body.dashLightsOn,
@@ -123,19 +164,20 @@ export async function POST(request: Request) {
         include: inspectionInclude,
       });
 
-      if (criticalFailed) {
-        const safetyCritical = isSafetyCriticalInspectionFailure({
-          tiresOk: body.tiresOk,
-          lightsOk: body.lightsOk,
-          signalsOk: body.signalsOk,
-          seatbeltOk: body.seatbeltOk,
-          fluidsOk: body.fluidsOk,
-          wipersOk: body.wipersOk,
-          mirrorsOk: body.mirrorsOk,
-          windshieldOk: body.windshieldOk,
-          rearCameraOk: body.rearCameraOk,
-          doorsOk: body.doorsOk,
+      if (mileage != null) {
+        await tx.vehicle.update({
+          where: { id: body.vehicleId },
+          data: buildVehicleMileageUpdate({
+            vehicle,
+            mileage,
+            inspectionType: body.inspectionType,
+            recordedAt,
+          }),
         });
+      }
+
+      if (criticalFailed) {
+        const safetyCritical = isSafetyCriticalInspectionFailure(checklist);
 
         await tx.vehicle.update({
           where: { id: body.vehicleId },

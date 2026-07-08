@@ -52,6 +52,7 @@ export async function POST(request: Request) {
           insuranceExpiration: body.insuranceExpiration
             ? new Date(`${body.insuranceExpiration}T00:00:00.000Z`)
             : undefined,
+          maintenanceProfileId: body.maintenanceProfileId ?? undefined,
         }),
       });
       return created;

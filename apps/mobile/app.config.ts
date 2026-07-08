@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProduction = process.env.EXPO_PUBLIC_IS_PRODUCTION === "true";
   const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
   const allowCleartextHttp = apiUrl.startsWith("http://");
-  const version = "1.0.10";
+  const version = "1.0.11";
 
   const splashImage = existsSync(SPLASH_PATH)
     ? "./assets/production/splash/splash.png"
@@ -106,7 +106,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: process.env.ANDROID_PACKAGE ?? "com.olog.field",
-      versionCode: Number(process.env.ANDROID_VERSION_CODE ?? "11"),
+      versionCode: Number(process.env.ANDROID_VERSION_CODE ?? "12"),
       // Pilot APK uses http://LAN_IP:3000 — Android blocks cleartext HTTP by default.
       ...(allowCleartextHttp ? { usesCleartextTraffic: true } : {}),
       permissions: [

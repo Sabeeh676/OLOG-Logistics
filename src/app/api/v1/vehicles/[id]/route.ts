@@ -65,6 +65,10 @@ export async function PATCH(request: Request, context: RouteContext) {
             : body.insuranceExpiration === ""
               ? null
               : undefined,
+          maintenanceProfileId:
+            body.maintenanceProfileId === null
+              ? null
+              : body.maintenanceProfileId,
         },
       })
     );

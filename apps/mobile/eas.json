@@ -17,15 +17,16 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_IS_PRODUCTION": "true"
+        "EXPO_PUBLIC_IS_PRODUCTION": "true",
+        "EXPO_PUBLIC_API_URL": "https://olog-logistics.netlify.app"
       }
     },
     "pilot": {
       "extends": "preview",
       "env": {
         "EXPO_PUBLIC_IS_PRODUCTION": "true",
-        "EXPO_PUBLIC_API_URL": "http://192.168.18.20:3000",
-        "ANDROID_VERSION_CODE": "11"
+        "EXPO_PUBLIC_API_URL": "https://olog-logistics.netlify.app",
+        "ANDROID_VERSION_CODE": "12"
       }
     },
     "production": {
@@ -35,7 +36,7 @@
       },
       "env": {
         "EXPO_PUBLIC_IS_PRODUCTION": "true",
-        "EXPO_PUBLIC_API_URL": "https://app.yourdomain.com"
+        "EXPO_PUBLIC_API_URL": "https://olog-logistics.netlify.app"
       }
     }
   },

@@ -128,6 +128,11 @@ export function InspectionsModule({
         return;
       }
 
+      if (form.inspectionType === "PRE_TRIP" && !form.mileage.trim()) {
+        setNotice("Mileage is required for pre-trip inspections.");
+        return;
+      }
+
       if (form.dashLightsOn && !form.dashLightsNotes.trim()) {
         setNotice("Describe which dash warning lights are on.");
         return;

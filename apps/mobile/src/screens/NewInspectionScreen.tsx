@@ -184,12 +184,23 @@ export function NewInspectionScreen({
       return;
     }
 
+    if (inspectionType === "PRE_TRIP" && !mileage.trim()) {
+      Alert.alert("Mileage required", "Enter the odometer reading for pre-trip inspections.");
+      return;
+    }
+
+    const parsedMileage = mileage.trim() ? Number.parseInt(mileage, 10) : undefined;
+    if (mileage.trim() && Number.isNaN(parsedMileage)) {
+      Alert.alert("Invalid mileage", "Enter a valid whole number for mileage.");
+      return;
+    }
+
     const payload: SubmitInspectionPayload = {
       vehicleId,
       inspectionType,
       fuelLevel,
       ...checklist,
-      mileage: mileage.trim() ? Number.parseInt(mileage, 10) : undefined,
+      mileage: parsedMileage,
       defectNotes: defectNotes.trim() || undefined,
       defectPhotos: defectPhotos.length > 0 ? defectPhotos : undefined,
       dashLightsOn,
@@ -334,13 +345,24 @@ export function NewInspectionScreen({
         />
       ))}
 
-      <Text style={styles.label}>Odometer / Mileage (miles)</Text>
+      <Text style={styles.label}>
+        Odometer / Mileage (miles){inspectionType === "PRE_TRIP" ? " *" : ""}
+      </Text>
+      {selectedVehicle?.currentMileage != null ? (
+        <Text style={styles.hint}>
+          Last recorded: {selectedVehicle.currentMileage.toLocaleString()} mi
+        </Text>
+      ) : null}
       <TextInput
         style={styles.input}
         value={mileage}
         onChangeText={setMileage}
         keyboardType="number-pad"
-        placeholder="e.g. 45230"
+        placeholder={
+          selectedVehicle?.currentMileage != null
+            ? String(selectedVehicle.currentMileage)
+            : "e.g. 45230"
+        }
       />
 
       <Text style={styles.sectionTitle}>Are any lights on the dash?</Text>
@@ -538,6 +560,11 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textTransform: "uppercase",
     letterSpacing: 0.4,
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginBottom: 6,
   },
   sectionTitle: {
     fontSize: 14,

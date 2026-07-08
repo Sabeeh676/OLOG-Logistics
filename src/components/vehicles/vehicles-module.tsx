@@ -1,7 +1,9 @@
 "use client";
 
-import { Car, Download, Pencil, Plus, Printer, Search, Upload, X } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Car, Download, Layers, Pencil, Plus, Printer, Search, Upload, Wrench, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FleetMaintenancePanel } from "@/components/vehicles/fleet-maintenance-panel";
+import { FleetSetupPanel } from "@/components/vehicles/fleet-setup-panel";
 import { apiClient } from "@/lib/api/client";
 import {
   formatDate,
@@ -32,6 +34,7 @@ const EMPTY_FORM: VehicleFormValues = {
   status: "ACTIVE",
   insuranceExpiration: "",
   vin: "",
+  maintenanceProfileId: "",
 };
 
 const STATUS_OPTIONS: VehicleStatus[] = ["ACTIVE", "OUT_OF_SERVICE", "MAINTENANCE"];
@@ -50,6 +53,14 @@ function normalizeVehicle(raw: Record<string, unknown>): VehicleRecord {
     insuranceExpiration: raw.insuranceExpiration
       ? new Date(raw.insuranceExpiration as string)
       : null,
+    currentMileage: (raw.currentMileage as number | null) ?? null,
+    baselineMileage: (raw.baselineMileage as number | null) ?? null,
+    baselineMileageAt: raw.baselineMileageAt
+      ? new Date(raw.baselineMileageAt as string)
+      : null,
+    lastMileageAt: raw.lastMileageAt ? new Date(raw.lastMileageAt as string) : null,
+    inServiceAt: raw.inServiceAt ? new Date(raw.inServiceAt as string) : null,
+    maintenanceProfileId: (raw.maintenanceProfileId as string | null) ?? null,
     isActive: raw.isActive as boolean,
     createdAt: new Date(raw.createdAt as string),
     updatedAt: new Date(raw.updatedAt as string),
@@ -78,6 +89,10 @@ export function VehiclesModule({
     unitNumber: string;
   } | null>(null);
   const [saveNotice, setSaveNotice] = useState("");
+  const [activeTab, setActiveTab] = useState<"registry" | "maintenance" | "setup">("registry");
+  const [maintenanceProfiles, setMaintenanceProfiles] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -104,6 +119,23 @@ export function VehiclesModule({
     const data = await apiClient<Record<string, unknown>[]>("/api/v1/vehicles");
     setVehicles(data.map(normalizeVehicle));
   }, []);
+
+  const loadMaintenanceProfiles = useCallback(async () => {
+    try {
+      const profiles = await apiClient<Array<{ id: string; name: string; isActive: boolean }>>(
+        "/api/v1/fleet/maintenance-profiles"
+      );
+      setMaintenanceProfiles(
+        profiles.filter((profile) => profile.isActive).map((p) => ({ id: p.id, name: p.name }))
+      );
+    } catch {
+      setMaintenanceProfiles([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMaintenanceProfiles();
+  }, [loadMaintenanceProfiles]);
 
   function openCreate() {
     setEditingId(null);
@@ -209,6 +241,7 @@ export function VehiclesModule({
         status: form.status,
         insuranceExpiration: form.insuranceExpiration || undefined,
         vin: normalizedVin,
+        maintenanceProfileId: form.maintenanceProfileId || null,
       };
 
       if (editingId) {
@@ -352,6 +385,58 @@ export function VehiclesModule({
         )}
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("registry")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+            activeTab === "registry"
+              ? "bg-navy text-white"
+              : "border border-border bg-white text-navy hover:bg-muted"
+          )}
+        >
+          <Car className="h-4 w-4" />
+          Registry
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("maintenance")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+            activeTab === "maintenance"
+              ? "bg-navy text-white"
+              : "border border-border bg-white text-navy hover:bg-muted"
+          )}
+        >
+          <Wrench className="h-4 w-4" />
+          Maintenance & Review
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("setup")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
+            activeTab === "setup"
+              ? "bg-navy text-white"
+              : "border border-border bg-white text-navy hover:bg-muted"
+          )}
+        >
+          <Layers className="h-4 w-4" />
+          Profiles & Master List
+        </button>
+      </div>
+
+      {activeTab === "setup" ? (
+        <FleetSetupPanel canManage={canManage} />
+      ) : activeTab === "maintenance" ? (
+        <FleetMaintenancePanel
+          vehicles={vehicles}
+          canManage={canManage}
+          onVehiclesChanged={refreshVehicles}
+        />
+      ) : (
+        <>
       {importNotice && (
         <div
           className={cn(
@@ -688,6 +773,39 @@ export function VehiclesModule({
 
                 <div className="rounded-lg border border-border bg-canvas/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Maintenance Profile
+                  </p>
+                  <div className="mt-3">
+                    <label
+                      htmlFor="maintenanceProfileId"
+                      className="block text-sm font-medium text-navy"
+                    >
+                      PM Profile
+                    </label>
+                    <select
+                      id="maintenanceProfileId"
+                      value={form.maintenanceProfileId}
+                      onChange={(e) =>
+                        setForm({ ...form, maintenanceProfileId: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    >
+                      <option value="">No profile assigned</option>
+                      {maintenanceProfiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          {profile.name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Assign a custom PM profile (Ford, Ram, Mercedes, etc.) built under Profiles &
+                      Master List.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border bg-canvas/60 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Insurance Compliance
                   </p>
                   <div className="mt-3">
@@ -734,6 +852,8 @@ export function VehiclesModule({
               </div>
             </form>
           </div>
+        </>
+      )}
         </>
       )}
     </div>

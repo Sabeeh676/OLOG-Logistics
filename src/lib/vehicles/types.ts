@@ -11,6 +11,12 @@ export type VehicleRecord = {
   vin: string | null;
   status: VehicleStatus;
   insuranceExpiration: string | null;
+  currentMileage: number | null;
+  baselineMileage: number | null;
+  baselineMileageAt: string | null;
+  lastMileageAt: string | null;
+  inServiceAt: string | null;
+  maintenanceProfileId: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -24,6 +30,7 @@ export type VehicleFormValues = {
   status: VehicleStatus;
   insuranceExpiration: string;
   vin: string;
+  maintenanceProfileId: string;
 };
 
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
@@ -133,6 +140,12 @@ export function serializeVehicle(vehicle: {
   vin: string | null;
   status: VehicleStatus;
   insuranceExpiration: Date | null;
+  currentMileage?: number | null;
+  baselineMileage?: number | null;
+  baselineMileageAt?: Date | null;
+  lastMileageAt?: Date | null;
+  inServiceAt?: Date | null;
+  maintenanceProfileId?: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -148,6 +161,12 @@ export function serializeVehicle(vehicle: {
     vin: vehicle.vin,
     status: vehicle.status,
     insuranceExpiration: vehicle.insuranceExpiration?.toISOString() ?? null,
+    currentMileage: vehicle.currentMileage ?? null,
+    baselineMileage: vehicle.baselineMileage ?? null,
+    baselineMileageAt: vehicle.baselineMileageAt?.toISOString() ?? null,
+    lastMileageAt: vehicle.lastMileageAt?.toISOString() ?? null,
+    inServiceAt: vehicle.inServiceAt?.toISOString() ?? null,
+    maintenanceProfileId: vehicle.maintenanceProfileId ?? null,
     isActive: vehicle.isActive,
     createdAt: vehicle.createdAt.toISOString(),
     updatedAt: vehicle.updatedAt.toISOString(),
@@ -163,6 +182,7 @@ export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
     status: vehicle.status,
     insuranceExpiration: toDateInputValue(vehicle.insuranceExpiration),
     vin: vehicle.vin ?? "",
+    maintenanceProfileId: vehicle.maintenanceProfileId ?? "",
   };
 }
 

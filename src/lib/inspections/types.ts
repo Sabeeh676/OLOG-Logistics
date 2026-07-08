@@ -8,7 +8,7 @@ import {
 } from "@/lib/inspections/checklist";
 import type { GasLevel } from "@/lib/inspections/fuel-level";
 
-export type InspectionType = "PRE_TRIP" | "POST_TRIP";
+export type InspectionType = "PRE_TRIP" | "POST_TRIP" | "NEW_VEHICLE";
 
 export type InspectionFormValues = {
   inspectionType: InspectionType;
@@ -47,6 +47,7 @@ export type InspectionRecord = {
 export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {
   PRE_TRIP: "Pre-Trip",
   POST_TRIP: "Post-Trip",
+  NEW_VEHICLE: "New Vehicle Intake",
 };
 
 function parseStoredInspectionPhotoPaths(defectPhotos: unknown): string[] {
