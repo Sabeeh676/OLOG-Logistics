@@ -31,6 +31,7 @@ export type VehicleFormValues = {
   insuranceExpiration: string;
   vin: string;
   maintenanceProfileId: string;
+  miles: string;
 };
 
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
@@ -174,6 +175,9 @@ export function serializeVehicle(vehicle: {
 }
 
 export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
+  const miles =
+    vehicle.baselineMileage ?? vehicle.currentMileage;
+
   return {
     make: vehicle.make ?? "",
     model: vehicle.model ?? "",
@@ -183,6 +187,7 @@ export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
     insuranceExpiration: toDateInputValue(vehicle.insuranceExpiration),
     vin: vehicle.vin ?? "",
     maintenanceProfileId: vehicle.maintenanceProfileId ?? "",
+    miles: miles != null ? String(miles) : "",
   };
 }
 

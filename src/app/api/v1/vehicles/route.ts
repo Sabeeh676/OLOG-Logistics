@@ -2,6 +2,7 @@ import { handleApiError } from "@/lib/api/errors";
 import { jsonCreated, jsonOk } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
+import { buildInitialVehicleMileageData } from "@/lib/fleet/mileage";
 import { generateUnitNumber } from "@/lib/vehicles/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
@@ -40,6 +41,12 @@ export async function POST(request: Request) {
     const body = createVehicleSchema.parse(await request.json());
 
     const vehicle = await withPrismaRetry(async () => {
+      const recordedAt = new Date();
+      const mileageData =
+        body.baselineMileage != null
+          ? buildInitialVehicleMileageData(body.baselineMileage, recordedAt)
+          : {};
+
       const created = await prisma.vehicle.create({
         data: withTenant(tenantId, {
           unitNumber: body.unitNumber ?? generateUnitNumber(),
@@ -53,6 +60,7 @@ export async function POST(request: Request) {
             ? new Date(`${body.insuranceExpiration}T00:00:00.000Z`)
             : undefined,
           maintenanceProfileId: body.maintenanceProfileId ?? undefined,
+          ...mileageData,
         }),
       });
       return created;

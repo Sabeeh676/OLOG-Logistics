@@ -69,3 +69,22 @@ export function buildVehicleMileageUpdate(input: {
 
   return data;
 }
+
+export function buildInitialVehicleMileageData(
+  mileage: number,
+  recordedAt: Date = new Date()
+): {
+  baselineMileage: number;
+  currentMileage: number;
+  baselineMileageAt: Date;
+  inServiceAt: Date;
+  lastMileageAt: Date;
+} {
+  return {
+    baselineMileage: mileage,
+    currentMileage: mileage,
+    baselineMileageAt: recordedAt,
+    inServiceAt: recordedAt,
+    lastMileageAt: recordedAt,
+  };
+}

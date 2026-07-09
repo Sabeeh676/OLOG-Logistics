@@ -35,6 +35,7 @@ const EMPTY_FORM: VehicleFormValues = {
   insuranceExpiration: "",
   vin: "",
   maintenanceProfileId: "",
+  miles: "",
 };
 
 const STATUS_OPTIONS: VehicleStatus[] = ["ACTIVE", "OUT_OF_SERVICE", "MAINTENANCE"];
@@ -93,6 +94,12 @@ export function VehiclesModule({
   const [maintenanceProfiles, setMaintenanceProfiles] = useState<
     Array<{ id: string; name: string }>
   >([]);
+
+  const editingVehicle = useMemo(
+    () => (editingId ? vehicles.find((vehicle) => vehicle.id === editingId) ?? null : null),
+    [editingId, vehicles]
+  );
+  const mileageLocked = editingVehicle?.baselineMileage != null;
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -238,6 +245,17 @@ export function VehiclesModule({
       return;
     }
 
+    const parsedMiles = form.miles.trim() ? Number.parseInt(form.miles, 10) : undefined;
+    if (form.miles.trim() && (parsedMiles == null || Number.isNaN(parsedMiles) || parsedMiles < 0)) {
+      setError("Enter a valid whole number for miles.");
+      return;
+    }
+
+    if (!editingId && parsedMiles == null) {
+      setError("Enter the odometer miles when the vehicle was received.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -250,6 +268,7 @@ export function VehiclesModule({
         insuranceExpiration: form.insuranceExpiration || undefined,
         vin: normalizedVin,
         maintenanceProfileId: form.maintenanceProfileId || null,
+        ...(parsedMiles != null && !mileageLocked ? { baselineMileage: parsedMiles } : {}),
       };
 
       if (editingId) {
@@ -778,6 +797,36 @@ export function VehiclesModule({
                     </p>
                   </div>
                 ) : null}
+
+                <div className="rounded-lg border border-border bg-canvas/60 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Vehicle Intake
+                  </p>
+                  <div className="mt-3">
+                    <label htmlFor="miles" className="block text-sm font-medium text-navy">
+                      Miles {!mileageLocked && !editingId ? <span className="text-destructive">*</span> : null}
+                    </label>
+                    <input
+                      id="miles"
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={form.miles}
+                      onChange={(e) => setForm({ ...form, miles: e.target.value })}
+                      readOnly={mileageLocked}
+                      className={cn(
+                        "mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20",
+                        mileageLocked && "bg-muted text-muted-foreground"
+                      )}
+                      placeholder="e.g. 45230"
+                    />
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {mileageLocked
+                        ? "Baseline mileage is locked after the vehicle is received."
+                        : "Odometer reading when the vehicle was received. Used as the baseline for maintenance tracking."}
+                    </p>
+                  </div>
+                </div>
 
                 <div className="rounded-lg border border-border bg-canvas/60 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

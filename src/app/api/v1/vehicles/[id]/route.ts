@@ -1,7 +1,8 @@
-import { handleApiError, ApiError } from "@/lib/api/errors";
+import { ApiError, handleApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
+import { buildInitialVehicleMileageData } from "@/lib/fleet/mileage";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { requirePermission } from "@/lib/security/require-permission";
@@ -49,6 +50,22 @@ export async function PATCH(request: Request, context: RouteContext) {
       throw new ApiError(404, "Vehicle not found");
     }
 
+    if (
+      body.baselineMileage != null &&
+      existing.baselineMileage != null &&
+      body.baselineMileage !== existing.baselineMileage
+    ) {
+      throw new ApiError(
+        400,
+        "Baseline mileage cannot be changed after it has been recorded."
+      );
+    }
+
+    const mileageData =
+      body.baselineMileage != null && existing.baselineMileage == null
+        ? buildInitialVehicleMileageData(body.baselineMileage)
+        : {};
+
     const vehicle = await withPrismaRetry(() =>
       prisma.vehicle.update({
         where: { id },
@@ -69,6 +86,7 @@ export async function PATCH(request: Request, context: RouteContext) {
             body.maintenanceProfileId === null
               ? null
               : body.maintenanceProfileId,
+          ...mileageData,
         },
       })
     );
