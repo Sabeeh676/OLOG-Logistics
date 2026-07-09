@@ -7,7 +7,6 @@ import {
   createEmptyInspectionForm,
   INSPECTION_CHECKLIST_ITEMS,
   INSPECTION_TYPE_LABELS,
-  serializeInspection,
   type InspectionChecklistKey,
   type InspectionFormValues,
   type InspectionRecord,
@@ -56,7 +55,7 @@ export function InspectionsModule({
     const data = await apiClient<Record<string, unknown>[]>(
       "/api/v1/vehicle-inspections?mine=true"
     );
-    setInspections(data.map((row) => serializeInspection(row as never)));
+    setInspections(data as InspectionRecord[]);
   }, []);
 
   function setCheck(key: InspectionChecklistKey, passed: boolean) {

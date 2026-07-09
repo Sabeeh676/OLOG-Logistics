@@ -72,6 +72,18 @@ export function createEmptyInspectionForm(): InspectionFormValues {
   };
 }
 
+function toIsoTimestamp(value: Date | string): string {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    return value;
+  }
+
+  return new Date(value).toISOString();
+}
+
 export function serializeInspection(inspection: {
   id: string;
   inspectionType: InspectionType;
@@ -95,7 +107,7 @@ export function serializeInspection(inspection: {
   dashLightsOn?: boolean | null;
   dashLightsNotes?: string | null;
   defectSeverity: string | null;
-  submittedAt: Date;
+  submittedAt: Date | string;
   employee?: {
     firstName: string;
     lastName: string;
@@ -132,7 +144,7 @@ export function serializeInspection(inspection: {
     dashLightsOn: inspection.dashLightsOn ?? null,
     dashLightsNotes: inspection.dashLightsNotes ?? null,
     defectSeverity: inspection.defectSeverity,
-    submittedAt: inspection.submittedAt.toISOString(),
+    submittedAt: toIsoTimestamp(inspection.submittedAt),
     inspectorName: inspection.employee
       ? `${inspection.employee.firstName} ${inspection.employee.lastName}`.trim()
       : null,
