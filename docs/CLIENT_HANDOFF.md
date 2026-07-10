@@ -127,6 +127,8 @@ Send header: `Authorization: Bearer <CRON_SECRET>`
 
 **VPS / Render:** use `scripts/cron-invoke.sh` (see `scripts/crontab.example`).
 
+**Health check:** `GET /api/v1/health` verifies the database (`checks.database: "up"`). Returns **503** if Neon/Postgres is down. Use `GET /api/v1/health?live=1` for a process-only probe that skips the database.
+
 ### Step F — Onboard first customer
 
 1. System admin signs in (after email activation)
