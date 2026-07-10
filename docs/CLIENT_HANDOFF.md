@@ -44,6 +44,8 @@ Required variables:
 | `DATABASE_URL` | Production PostgreSQL connection string |
 | `DIRECT_DATABASE_URL` | Optional. On Neon, set this to the **direct** (non-pooler) URL for migrations; keep `DATABASE_URL` as the **pooled** (`-pooler`) URL for the live app |
 | `PG_POOL_MAX` | Optional. Max DB connections per serverless instance (default **2** on Netlify/Vercel, **10** locally). Keep 1–3 on serverless |
+| `OLOG_DB_PUSH` | Optional Netlify build flag. Set to `0` to skip `prisma db push` on that deploy |
+| `OLOG_ACCEPT_DATA_LOSS` | Optional Netlify build flag. Set to `1` only for a one-off emergency if Prisma refuses a destructive schema change (backup first). Default is **off** — builds never auto-accept data loss |
 | `JWT_SECRET` | Session signing (32+ random chars) |
 | `CRON_SECRET` | Protects cron API routes |
 | `APP_URL` | Public URL, e.g. `https://app.yourdomain.com` |

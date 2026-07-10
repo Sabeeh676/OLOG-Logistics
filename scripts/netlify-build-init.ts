@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 
 function shouldRun(): boolean {
-  if (!process.env.DATABASE_URL?.trim()) {
-    console.log("[netlify:init] Skip: DATABASE_URL not set");
+  if (!process.env.DATABASE_URL?.trim() && !process.env.DIRECT_DATABASE_URL?.trim()) {
+    console.log("[netlify:init] Skip: DATABASE_URL / DIRECT_DATABASE_URL not set");
     return false;
   }
 
@@ -31,8 +31,17 @@ function run(command: string, args: string[]): boolean {
   return true;
 }
 
-function main(): void {
-  if (!shouldRun()) {
+/**
+ * Schema sync policy:
+ * - Default: `prisma db push` WITHOUT --accept-data-loss (safe; refuses destructive changes)
+ * - Opt-in destructive: set OLOG_ACCEPT_DATA_LOSS=1 only for a one-off emergency deploy
+ * - Skip sync: set OLOG_DB_PUSH=0 to skip schema sync on this build (app still deploys)
+ */
+function syncSchema(): void {
+  if (process.env.OLOG_DB_PUSH === "0") {
+    console.log(
+      "[netlify:init] Skipping prisma db push (OLOG_DB_PUSH=0). Runtime ensure-* helpers still apply."
+    );
     return;
   }
 
@@ -42,13 +51,37 @@ function main(): void {
     console.log("[netlify:init] Using DIRECT_DATABASE_URL for schema sync.");
   }
 
-  console.log("[netlify:init] Syncing Prisma schema to database...");
-  const dbPushOk = run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
-  if (!dbPushOk) {
+  const acceptDataLoss = process.env.OLOG_ACCEPT_DATA_LOSS === "1";
+  const args = ["prisma", "db", "push"];
+  if (acceptDataLoss) {
+    args.push("--accept-data-loss");
     console.warn(
-      "[netlify:init] prisma db push failed — app will still deploy; tables are created at runtime on first use."
+      "[netlify:init] OLOG_ACCEPT_DATA_LOSS=1 — allowing destructive schema changes for this build only."
+    );
+  } else {
+    console.log(
+      "[netlify:init] Running safe prisma db push (no --accept-data-loss)."
     );
   }
+
+  console.log("[netlify:init] Syncing Prisma schema to database...");
+  const dbPushOk = run("npx", args);
+  if (!dbPushOk) {
+    console.warn(
+      "[netlify:init] prisma db push failed — app will still deploy. " +
+        "If Prisma warned about data loss, review the schema change and either adjust it " +
+        "or set OLOG_ACCEPT_DATA_LOSS=1 for a one-off deploy after backup. " +
+        "Runtime ensure-* helpers may still create missing tables."
+    );
+  }
+}
+
+function main(): void {
+  if (!shouldRun()) {
+    return;
+  }
+
+  syncSchema();
 
   console.log("[netlify:init] Ensuring security profile tables...");
   const schemaOk = run("npx", ["tsx", "scripts/ensure-security-profiles-schema.ts"]);

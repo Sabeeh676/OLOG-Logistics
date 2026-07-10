@@ -13,6 +13,8 @@
 # Scheduled jobs call /api/v1/cron/* with CRON_SECRET.
 # Requires APP_URL + CRON_SECRET in Netlify site env vars.
 # After deploy, confirm under Netlify → Functions (Scheduled badge).
+# Schema sync on build uses safe `prisma db push` (no --accept-data-loss).
+# Set OLOG_ACCEPT_DATA_LOSS=1 only for a one-off emergency deploy after backup.
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
