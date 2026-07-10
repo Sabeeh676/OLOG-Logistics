@@ -5,7 +5,7 @@ import { prisma, withPrismaRetry } from "@/lib/prisma";
 
 type HealthPayload = {
   service: string;
-  status: "healthy" | "degraded" | "unhealthy";
+  status: "healthy" | "unhealthy";
   timestamp: string;
   version: string;
   commit: string | null;
@@ -29,16 +29,9 @@ async function checkDatabase(): Promise<"up" | "down"> {
 function buildPayload(
   database: HealthPayload["checks"]["database"]
 ): HealthPayload {
-  const status =
-    database === "down"
-      ? "unhealthy"
-      : database === "skipped"
-        ? "healthy"
-        : "healthy";
-
   return {
     service: env.app.name,
-    status,
+    status: database === "down" ? "unhealthy" : "healthy",
     timestamp: new Date().toISOString(),
     version: "phase-1",
     commit: process.env.COMMIT_REF?.trim() || null,

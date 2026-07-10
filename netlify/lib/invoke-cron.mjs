@@ -1,6 +1,8 @@
 /**
  * Calls an OLOG cron API route with CRON_SECRET.
  * Uses APP_URL when set; otherwise Netlify's URL env var.
+ *
+ * Kept outside netlify/functions so Netlify does not deploy this as its own function.
  */
 export async function invokeCron(jobPath) {
   const baseUrl = (process.env.APP_URL || process.env.URL || "").replace(/\/$/, "");

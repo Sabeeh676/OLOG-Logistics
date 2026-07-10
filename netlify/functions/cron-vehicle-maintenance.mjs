@@ -1,8 +1,6 @@
-import { invokeCron } from "./lib/invoke-cron.mjs";
+import { invokeCron } from "../lib/invoke-cron.mjs";
 
-export default async () => {
-  await invokeCron("vehicle-maintenance");
-};
+export default async () => invokeCron("vehicle-maintenance");
 
 export const config = {
   schedule: "0 2 * * *",

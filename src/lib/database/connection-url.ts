@@ -74,14 +74,20 @@ export function resolvePgConnectionString(): string {
 /**
  * Prisma CLI / migrations — prefer DIRECT_DATABASE_URL (unpooled Neon)
  * so schema sync does not go through PgBouncer.
+ * Returns undefined when no URL is configured (e.g. prisma generate without .env).
  */
-export function resolvePrismaCliConnectionString(): string {
+export function resolvePrismaCliConnectionString(): string | undefined {
   const direct = process.env.DIRECT_DATABASE_URL?.trim();
   if (direct) {
     return normalizePostgresUrl(direct);
   }
 
-  return resolvePgConnectionString();
+  const url = process.env.DATABASE_URL?.trim();
+  if (url) {
+    return normalizePostgresUrl(url);
+  }
+
+  return undefined;
 }
 
 /** True when running on common serverless hosts. */
