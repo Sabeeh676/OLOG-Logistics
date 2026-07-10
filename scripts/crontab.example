@@ -1,10 +1,16 @@
-# Render / Railway / VPS crontab examples (UTC)
+# Cron job examples (UTC)
 #
-# Every 10 minutes — missed clock-in alerts
-# */10 * * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh missed-clock-in >> /var/log/olog-cron.log 2>&1
+# Netlify: scheduled functions in netlify/functions/ (auto after deploy).
+#   Confirm APP_URL + CRON_SECRET are set in Netlify site environment variables.
+#   Check Netlify → Functions for jobs with a "Scheduled" badge.
 #
-# Daily at midnight UTC — license compliance scan
-# 0 0 * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh license-compliance >> /var/log/olog-cron.log 2>&1
+# Vercel: use vercel.json (Authorization: Bearer CRON_SECRET is sent automatically).
 #
-# Vercel: use vercel.json (CRON_SECRET is sent as Authorization: Bearer automatically).
 # Docker VPS: docker compose -f docker-compose.prod.yml --profile cron up -d
+#
+# Manual / system crontab:
+# */10 * * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh missed-clock-in >> /var/log/olog-cron.log 2>&1
+# 0 0 * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh license-compliance >> /var/log/olog-cron.log 2>&1
+# 0 1 * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh document-expiry >> /var/log/olog-cron.log 2>&1
+# 0 2 * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh vehicle-maintenance >> /var/log/olog-cron.log 2>&1
+# 0 * * * * cd /app && CRON_SECRET=... APP_URL=https://app.yourdomain.com ./scripts/cron-invoke.sh recurring-tasks >> /var/log/olog-cron.log 2>&1

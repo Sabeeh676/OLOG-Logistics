@@ -106,12 +106,21 @@ npm run db:bootstrap-admin
 
 ### Step E — Enable scheduled jobs
 
-| Job | Schedule | Endpoint |
-|-----|----------|----------|
+| Job | Schedule (UTC) | Endpoint |
+|-----|----------------|----------|
 | Missed clock-in | Every 10 min | `POST /api/v1/cron/missed-clock-in` |
-| License compliance | Daily 00:00 UTC | `POST /api/v1/cron/license-compliance` |
+| License compliance | Daily 00:00 | `POST /api/v1/cron/license-compliance` |
+| Document expiry | Daily 01:00 | `POST /api/v1/cron/document-expiry` |
+| Vehicle maintenance | Daily 02:00 | `POST /api/v1/cron/vehicle-maintenance` |
+| Recurring tasks | Hourly | `POST /api/v1/cron/recurring-tasks` |
 
 Send header: `Authorization: Bearer <CRON_SECRET>`
+
+**Netlify:** scheduled functions under `netlify/functions/` run automatically after a production deploy. Set `APP_URL` and `CRON_SECRET` in Netlify site env vars, then confirm jobs under **Functions** (Scheduled badge). You can click **Run now** to test one manually.
+
+**Vercel:** `vercel.json` configures the same schedules.
+
+**VPS / Render:** use `scripts/cron-invoke.sh` (see `scripts/crontab.example`).
 
 ### Step F — Onboard first customer
 

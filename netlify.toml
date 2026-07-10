@@ -7,5 +7,12 @@
   NODE_OPTIONS = "--max-old-space-size=4096"
   NPM_FLAGS = "--include=dev"
 
+[functions]
+  directory = "netlify/functions"
+
+# Scheduled jobs call /api/v1/cron/* with CRON_SECRET.
+# Requires APP_URL + CRON_SECRET in Netlify site env vars.
+# After deploy, confirm under Netlify → Functions (Scheduled badge).
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"

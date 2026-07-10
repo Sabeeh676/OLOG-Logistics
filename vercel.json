@@ -12,6 +12,14 @@
     {
       "path": "/api/v1/cron/document-expiry",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/v1/cron/vehicle-maintenance",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/v1/cron/recurring-tasks",
+      "schedule": "0 * * * *"
     }
   ]
 }
