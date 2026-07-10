@@ -42,6 +42,8 @@ Required variables:
 | `IS_PRODUCTION` | `true` |
 | `NEXT_PUBLIC_IS_PRODUCTION` | `true` (hides dev UI in browser) |
 | `DATABASE_URL` | Production PostgreSQL connection string |
+| `DIRECT_DATABASE_URL` | Optional. On Neon, set this to the **direct** (non-pooler) URL for migrations; keep `DATABASE_URL` as the **pooled** (`-pooler`) URL for the live app |
+| `PG_POOL_MAX` | Optional. Max DB connections per serverless instance (default **2** on Netlify/Vercel, **10** locally). Keep 1–3 on serverless |
 | `JWT_SECRET` | Session signing (32+ random chars) |
 | `CRON_SECRET` | Protects cron API routes |
 | `APP_URL` | Public URL, e.g. `https://app.yourdomain.com` |
@@ -81,6 +83,7 @@ npm run db:bootstrap-admin
 3. Deploy — `vercel.json` configures cron jobs automatically
 4. Point custom domain to Vercel
 5. Use **external** managed PostgreSQL (Neon, Supabase, RDS) in `DATABASE_URL`
+   - **Neon on Netlify:** set `DATABASE_URL` to the **pooled** connection (hostname includes `-pooler`) and `DIRECT_DATABASE_URL` to the direct connection for schema sync
 
 #### Option 2 — Docker VPS (AWS EC2, DigitalOcean, etc.)
 

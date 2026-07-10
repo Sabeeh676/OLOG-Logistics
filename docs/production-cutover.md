@@ -38,6 +38,8 @@ Edit `.env.production` and set at minimum:
 | `IS_PRODUCTION=true` | Hides web demo UI, blocks seed script |
 | `NEXT_PUBLIC_IS_PRODUCTION=true` | Hides client dev helpers (GPS simulator, etc.) |
 | `DATABASE_URL` | Production PostgreSQL connection string |
+| `DIRECT_DATABASE_URL` | Optional Neon direct (non-pooler) URL for migrations |
+| `PG_POOL_MAX` | Optional; keep 1–3 on Netlify/Vercel |
 | `JWT_SECRET` | Session signing |
 | `CRON_SECRET` | Secures `/api/v1/cron/*` |
 | `APP_URL` | Public HTTPS URL for activation emails |

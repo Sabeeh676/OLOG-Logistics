@@ -36,6 +36,12 @@ function main(): void {
     return;
   }
 
+  // Schema sync should use Neon's unpooled (direct) URL when available.
+  if (process.env.DIRECT_DATABASE_URL?.trim()) {
+    process.env.DATABASE_URL = process.env.DIRECT_DATABASE_URL.trim();
+    console.log("[netlify:init] Using DIRECT_DATABASE_URL for schema sync.");
+  }
+
   console.log("[netlify:init] Syncing Prisma schema to database...");
   const dbPushOk = run("npx", ["prisma", "db", "push", "--accept-data-loss"]);
   if (!dbPushOk) {

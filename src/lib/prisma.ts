@@ -1,7 +1,10 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
-import { resolvePgConnectionString } from "@/lib/database/connection-url";
+import {
+  resolvePgConnectionString,
+  resolvePgPoolMax,
+} from "@/lib/database/connection-url";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -18,9 +21,10 @@ const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 function createPgPool(): Pool {
   return new Pool({
     connectionString: resolvePgConnectionString(),
-    max: 10,
-    idleTimeoutMillis: 30_000,
+    max: resolvePgPoolMax(),
+    idleTimeoutMillis: 20_000,
     connectionTimeoutMillis: 10_000,
+    allowExitOnIdle: true,
   });
 }
 
