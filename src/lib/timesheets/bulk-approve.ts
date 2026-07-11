@@ -80,6 +80,7 @@ export async function bulkApproveTimesheets(
   const serialized = updated.map(serializeTimesheet);
 
   const { queueWebhookEvent } = await import("@/lib/webhooks/dispatch");
+  const { notifyTimesheetReviewed } = await import("@/lib/notifications/workforce");
   for (const sheet of serialized) {
     queueWebhookEvent(tenantId, "timesheet.approved", {
       timesheetId: sheet.id,
@@ -89,6 +90,9 @@ export async function bulkApproveTimesheets(
       totalHours: sheet.totalHours,
       status: sheet.status,
       bulkApproved: true,
+    });
+    void notifyTimesheetReviewed(tenantId, sheet).catch((error) => {
+      console.error("[notify:timesheet-reviewed]", error);
     });
   }
 

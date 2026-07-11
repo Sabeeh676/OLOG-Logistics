@@ -916,3 +916,84 @@ export async function notifyTimesheetSubmitted(
     data: { screen: "HomeTab" },
   });
 }
+
+export async function notifyTimesheetReviewed(
+  tenantId: string,
+  timesheet: TimesheetRecord
+): Promise<void> {
+  if (timesheet.status !== "APPROVED" && timesheet.status !== "REJECTED") {
+    return;
+  }
+
+  const employee = await prisma.employee.findFirst({
+    where: { id: timesheet.employeeId, tenantId, isActive: true },
+    select: {
+      email: true,
+      firstName: true,
+      lastName: true,
+      userId: true,
+    },
+  });
+
+  if (!employee) return;
+
+  const name = formatFullName(employee.firstName, employee.lastName);
+  const period = formatAppDateRange(
+    new Date(`${timesheet.periodStart}T12:00:00`),
+    new Date(`${timesheet.periodEnd}T12:00:00`)
+  );
+  const approved = timesheet.status === "APPROVED";
+  const statusLabel = approved ? "approved" : "rejected";
+  const title = approved ? "Timesheet approved" : "Timesheet rejected";
+  const note =
+    !approved && timesheet.rejectionNote?.trim()
+      ? timesheet.rejectionNote.trim()
+      : null;
+  const message = note
+    ? `Your timesheet for ${period} was ${statusLabel}. Note: ${note}`
+    : `Your timesheet for ${period} was ${statusLabel}.`;
+  const timesheetUrl = `${env.app.url}/dashboard/timecard`;
+
+  if (employee.email) {
+    queueEmail({
+      to: employee.email,
+      subject: `${title} — OLOG Logistics`,
+      text: [
+        `Hi ${name},`,
+        "",
+        message,
+        `Total hours: ${formatHours(timesheet.totalHours)}`,
+        "",
+        `Open timecard: ${timesheetUrl}`,
+        "",
+        "— OLOG Logistics",
+      ].join("\n"),
+      html: `
+        <p>Hi ${name},</p>
+        <p>${message}</p>
+        <p>Total hours: <strong>${formatHours(timesheet.totalHours)}</strong></p>
+        <p><a href="${timesheetUrl}">Open your timecard</a></p>
+        <p>— OLOG Logistics</p>
+      `,
+    });
+  }
+
+  if (!employee.userId) return;
+
+  queueNotification({
+    tenantId,
+    audience: "USER",
+    userId: employee.userId,
+    title,
+    message,
+    href: "/dashboard/timecard",
+  });
+
+  queueUserPush({
+    tenantId,
+    userId: employee.userId,
+    title,
+    body: message,
+    data: { screen: "Timecard" },
+  });
+}

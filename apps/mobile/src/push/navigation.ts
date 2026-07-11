@@ -29,6 +29,9 @@ export function navigateFromPushNotification(
     case "Leave":
       navigationRef.navigate("MoreTab", { screen: "Leave" });
       break;
+    case "Timecard":
+      navigationRef.navigate("MoreTab", { screen: "Timecard" });
+      break;
     case "ShiftsTab":
       navigationRef.navigate("ShiftsTab");
       break;

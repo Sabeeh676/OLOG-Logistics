@@ -1,6 +1,7 @@
 import { formatFullName } from "@/lib/employees/types";
 import { queueNotification } from "@/lib/notifications/inapp";
 import { queueEmail } from "@/lib/notifications/email";
+import { queueUserPush } from "@/lib/push/notify-user";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 
@@ -71,6 +72,14 @@ async function notifySupervisorMissedClockIn(input: {
       title,
       message,
       href: "/dashboard/timesheets/corrections",
+    });
+
+    queueUserPush({
+      tenantId: input.tenantId,
+      userId: supervisorUserId,
+      title,
+      body: message,
+      data: { screen: "HomeTab" },
     });
   }
 

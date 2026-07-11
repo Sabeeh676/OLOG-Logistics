@@ -1,7 +1,10 @@
 import { isValidTenantId } from "@/lib/audit/request-meta";
 import { listFleetMaintenanceSummaries } from "@/lib/fleet/maintenance-service";
+import { queueEmail } from "@/lib/notifications/email";
 import { queueNotification } from "@/lib/notifications/inapp";
+import { queueRolePush } from "@/lib/push/notify-user";
 import { prisma } from "@/lib/prisma";
+import { env } from "@/lib/env";
 import { MAINTENANCE_WARNING_MILES } from "@/lib/fleet/maintenance-templates";
 
 export type VehicleMaintenanceScanRow = {
@@ -20,6 +23,19 @@ export type VehicleMaintenanceScanResult = {
   alertsTriggered: number;
   rows: VehicleMaintenanceScanRow[];
 };
+
+async function getFleetManagerEmails(tenantId: string): Promise<string[]> {
+  const users = await prisma.user.findMany({
+    where: {
+      tenantId,
+      isActive: true,
+      role: { in: ["COMPANY_ADMIN", "SUPERVISOR"] },
+    },
+    select: { email: true },
+  });
+
+  return [...new Set(users.map((user) => user.email).filter(Boolean))];
+}
 
 export async function scanTenantVehicleMaintenance(
   tenantId: string
@@ -79,6 +95,12 @@ export async function scanTenantVehicleMaintenance(
       .filter(Boolean)
       .join(" ");
 
+    const fleetUrl = `${env.app.url}/dashboard/vehicles`;
+    const sampleUnits = rows
+      .slice(0, 5)
+      .map((row) => row.unitNumber)
+      .join(", ");
+
     for (const role of ["SUPERVISOR", "COMPANY_ADMIN"] as const) {
       queueNotification({
         tenantId,
@@ -87,6 +109,43 @@ export async function scanTenantVehicleMaintenance(
         title: "Fleet preventive maintenance alert",
         message,
         href: "/dashboard/vehicles",
+      });
+    }
+
+    queueRolePush({
+      tenantId,
+      roles: ["SUPERVISOR", "COMPANY_ADMIN"],
+      title: "Fleet PM alert",
+      body: message,
+      data: { screen: "HomeTab" },
+    });
+
+    const emails = await getFleetManagerEmails(tenantId);
+    if (emails.length > 0) {
+      queueEmail({
+        to: emails,
+        subject: `Fleet PM alert — ${rows.length} vehicle(s) need review`,
+        text: [
+          message,
+          "",
+          sampleUnits ? `Units: ${sampleUnits}${rows.length > 5 ? "…" : ""}` : "",
+          "",
+          `Open fleet: ${fleetUrl}`,
+          "",
+          "— OLOG Logistics",
+        ]
+          .filter((line) => line !== undefined)
+          .join("\n"),
+        html: `
+          <p><strong>${message}</strong></p>
+          ${
+            sampleUnits
+              ? `<p>Units: ${sampleUnits}${rows.length > 5 ? "…" : ""}</p>`
+              : ""
+          }
+          <p><a href="${fleetUrl}">Open fleet maintenance</a></p>
+          <p>— OLOG Logistics</p>
+        `,
       });
     }
 

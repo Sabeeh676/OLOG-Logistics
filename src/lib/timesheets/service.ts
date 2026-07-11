@@ -274,7 +274,9 @@ export async function submitTimesheet(
 
   const serialized = serializeTimesheet(updated);
 
-  const { notifyTimesheetSubmitted } = await import("@/lib/notifications/workforce");
+  const { notifyTimesheetSubmitted, notifyTimesheetReviewed } = await import(
+    "@/lib/notifications/workforce"
+  );
   void notifyTimesheetSubmitted(tenantId, serialized).catch((error) => {
     console.error("[notify:timesheet]", error);
   });
@@ -289,6 +291,9 @@ export async function submitTimesheet(
       totalHours: serialized.totalHours,
       status: serialized.status,
       autoApproved: true,
+    });
+    void notifyTimesheetReviewed(tenantId, serialized).catch((error) => {
+      console.error("[notify:timesheet-reviewed]", error);
     });
   }
 
@@ -332,6 +337,11 @@ export async function reviewTimesheet(
   });
 
   const serialized = serializeTimesheet(updated);
+
+  const { notifyTimesheetReviewed } = await import("@/lib/notifications/workforce");
+  void notifyTimesheetReviewed(tenantId, serialized).catch((error) => {
+    console.error("[notify:timesheet-reviewed]", error);
+  });
 
   if (input.status === "APPROVED") {
     const { queueWebhookEvent } = await import("@/lib/webhooks/dispatch");

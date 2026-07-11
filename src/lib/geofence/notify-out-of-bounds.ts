@@ -1,6 +1,7 @@
 import { formatFullName } from "@/lib/employees/types";
 import { queueEmail } from "@/lib/notifications/email";
 import { queueNotification } from "@/lib/notifications/inapp";
+import { queueUserPush } from "@/lib/push/notify-user";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 
@@ -65,6 +66,14 @@ export async function notifyOutOfBoundsClockIn(input: {
       title,
       message,
       href: "/dashboard/reports",
+    });
+
+    queueUserPush({
+      tenantId: input.tenantId,
+      userId: supervisorUserId,
+      title,
+      body: message,
+      data: { screen: "HomeTab" },
     });
   }
 
