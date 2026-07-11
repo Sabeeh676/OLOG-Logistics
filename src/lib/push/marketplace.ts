@@ -46,6 +46,15 @@ export async function notifyOpenShiftClaimSubmitted(
     href: "/dashboard/marketplace",
   });
 
+  queueNotification({
+    tenantId,
+    audience: "ROLE",
+    role: "COMPANY_ADMIN",
+    title: "Open shift claim pending",
+    message: `${name} claimed an open shift: ${when}.`,
+    href: "/dashboard/marketplace",
+  });
+
   queueRolePush({
     tenantId,
     roles: ["SUPERVISOR", "COMPANY_ADMIN"],
@@ -78,19 +87,37 @@ export async function notifyOpenShiftClaimResolved(input: {
 
   if (claim.employee.userId) {
     if (claim.status === "APPROVED") {
+      const message = `Your claim for ${when} was approved.`;
+      queueNotification({
+        tenantId: input.tenantId,
+        audience: "USER",
+        userId: claim.employee.userId,
+        title: "Open shift claim approved",
+        message,
+        href: "/dashboard/my-schedule",
+      });
       queueUserPush({
         tenantId: input.tenantId,
         userId: claim.employee.userId,
         title: "Open shift claim approved",
-        body: `Your claim for ${when} was approved.`,
+        body: message,
         data: { screen: "ShiftsTab" },
       });
     } else if (claim.status === "REJECTED") {
+      const message = `Your claim for ${when} was not approved.`;
+      queueNotification({
+        tenantId: input.tenantId,
+        audience: "USER",
+        userId: claim.employee.userId,
+        title: "Open shift claim declined",
+        message,
+        href: "/dashboard/marketplace",
+      });
       queueUserPush({
         tenantId: input.tenantId,
         userId: claim.employee.userId,
         title: "Open shift claim declined",
-        body: `Your claim for ${when} was not approved.`,
+        body: message,
         data: { screen: "OpenTab" },
       });
     }
@@ -111,11 +138,20 @@ export async function notifyOpenShiftClaimResolved(input: {
 
   for (const other of rejected) {
     if (!other.employee.userId || other.id === claim.id) continue;
+    const message = `Your claim for ${when} was not approved.`;
+    queueNotification({
+      tenantId: input.tenantId,
+      audience: "USER",
+      userId: other.employee.userId,
+      title: "Open shift claim declined",
+      message,
+      href: "/dashboard/marketplace",
+    });
     queueUserPush({
       tenantId: input.tenantId,
       userId: other.employee.userId,
       title: "Open shift claim declined",
-      body: `Your claim for ${when} was not approved.`,
+      body: message,
       data: { screen: "OpenTab" },
     });
   }
@@ -148,6 +184,15 @@ export async function notifyShiftSwapSubmitted(
     tenantId,
     audience: "ROLE",
     role: "SUPERVISOR",
+    title: "Shift swap pending approval",
+    message: `${name} requested a shift swap for ${when}.`,
+    href: "/dashboard/marketplace",
+  });
+
+  queueNotification({
+    tenantId,
+    audience: "ROLE",
+    role: "COMPANY_ADMIN",
     title: "Shift swap pending approval",
     message: `${name} requested a shift swap for ${when}.`,
     href: "/dashboard/marketplace",
@@ -192,6 +237,14 @@ export async function notifyShiftSwapResolved(
     : `Your swap request for ${when} was not approved.`;
 
   if (swap.requester.userId) {
+    queueNotification({
+      tenantId,
+      audience: "USER",
+      userId: swap.requester.userId,
+      title,
+      message: body,
+      href: "/dashboard/my-schedule",
+    });
     queueUserPush({
       tenantId,
       userId: swap.requester.userId,
@@ -202,11 +255,20 @@ export async function notifyShiftSwapResolved(
   }
 
   if (approved && swap.targetEmployee?.userId) {
+    const targetMessage = "A shift swap affecting your schedule was approved.";
+    queueNotification({
+      tenantId,
+      audience: "USER",
+      userId: swap.targetEmployee.userId,
+      title: "Shift swap approved",
+      message: targetMessage,
+      href: "/dashboard/my-schedule",
+    });
     queueUserPush({
       tenantId,
       userId: swap.targetEmployee.userId,
       title: "Shift swap approved",
-      body: `A shift swap affecting your schedule was approved.`,
+      body: targetMessage,
       data: { screen: "ShiftsTab" },
     });
   }

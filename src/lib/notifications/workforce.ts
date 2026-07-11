@@ -658,6 +658,53 @@ export async function notifyShiftUpdated(input: {
   }
 }
 
+/** In-app + push when a driver's shift is cancelled or unassigned (no email). */
+export async function notifyShiftRemoved(input: {
+  tenantId: string;
+  employeeId: string;
+  shiftId: string;
+  startTime: Date;
+  endTime: Date;
+  locationName: string | null;
+  reason: "cancelled" | "unassigned";
+}): Promise<void> {
+  const employee = await prisma.employee.findFirst({
+    where: { id: input.employeeId, tenantId: input.tenantId, isActive: true },
+    select: { userId: true },
+  });
+
+  if (!employee?.userId) return;
+
+  const when = formatAppShiftTimeRange(
+    input.startTime.toISOString(),
+    input.endTime.toISOString()
+  );
+  const location = input.locationName ? ` at ${input.locationName}` : "";
+  const title =
+    input.reason === "cancelled" ? "Shift cancelled" : "Shift unassigned";
+  const message =
+    input.reason === "cancelled"
+      ? `Your shift was cancelled: ${when}${location}.`
+      : `You were removed from a shift: ${when}${location}.`;
+
+  queueNotification({
+    tenantId: input.tenantId,
+    audience: "USER",
+    userId: employee.userId,
+    title,
+    message,
+    href: "/dashboard/my-schedule",
+  });
+
+  queueUserPush({
+    tenantId: input.tenantId,
+    userId: employee.userId,
+    title,
+    body: message,
+    data: { screen: "ShiftsTab" },
+  });
+}
+
 export async function notifyDispatchAssigned(input: {
   tenantId: string;
   employeeId: string;

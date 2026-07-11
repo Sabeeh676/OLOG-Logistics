@@ -5,7 +5,7 @@ import { getRequestAuditMeta } from "@/lib/audit/request-meta";
 import { recordAuditLog } from "@/lib/audit/service";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { requireCoordinatorSession } from "@/lib/auth/dispatcher-auth";
-import { notifyShiftAssigned, notifyShiftUpdated } from "@/lib/notifications/workforce";
+import { notifyShiftAssigned, notifyShiftRemoved, notifyShiftUpdated } from "@/lib/notifications/workforce";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import { isShiftPublished, unpublishFieldsOnEdit } from "@/lib/shifts/publish";
@@ -197,6 +197,27 @@ export async function PATCH(request: Request, context: RouteContext) {
       });
     }
 
+    const wasCancelled =
+      existing.status !== "CANCELLED" && shift.status === "CANCELLED";
+    const wasUnassigned =
+      existing.employeeId != null &&
+      shift.employeeId == null &&
+      shift.status !== "CANCELLED";
+
+    if (existing.employeeId && (wasCancelled || wasUnassigned)) {
+      void notifyShiftRemoved({
+        tenantId,
+        employeeId: existing.employeeId,
+        shiftId: existing.id,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        locationName: existing.locationName,
+        reason: wasCancelled ? "cancelled" : "unassigned",
+      }).catch((error) => {
+        console.error("[notify:shift-removed]", error);
+      });
+    }
+
     recordAuditLog({
       tenantId,
       userId: session.user.id,
@@ -244,6 +265,20 @@ export async function DELETE(_request: Request, context: RouteContext) {
       data: { status: "CANCELLED", isOpen: false },
       include: shiftInclude,
     });
+
+    if (existing.employeeId) {
+      void notifyShiftRemoved({
+        tenantId,
+        employeeId: existing.employeeId,
+        shiftId: existing.id,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        locationName: existing.locationName,
+        reason: "cancelled",
+      }).catch((error) => {
+        console.error("[notify:shift-removed]", error);
+      });
+    }
 
     return jsonOk(serializeShift(shift));
   } catch (error) {
