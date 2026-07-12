@@ -30,6 +30,7 @@ import {
 import { TENANT_HEADER } from "@/lib/tenant/constants";
 import { applyApiCors } from "@/lib/api/cors";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
+import { enforceMiddlewareRateLimit } from "@/lib/rate-limit/enforce";
 
 function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-Content-Type-Options", "nosniff");
@@ -73,6 +74,14 @@ export async function middleware(request: NextRequest) {
   const { session, tenantId } = await getAuthContext(request);
 
   if (pathname.startsWith("/api/")) {
+    const rateLimited = enforceMiddlewareRateLimit(
+      request,
+      session?.user.id ?? null
+    );
+    if (rateLimited) {
+      return finalizeApiResponse(request, rateLimited);
+    }
+
     if (
       session &&
       isMobileClientRequest(request.headers) &&

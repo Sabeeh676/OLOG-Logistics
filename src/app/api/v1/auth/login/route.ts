@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { handleApiError } from "@/lib/api/errors";
+import { ApiError, handleApiError } from "@/lib/api/errors";
 import { jsonCreated } from "@/lib/api/response";
 import { createAuthenticatedJsonResponse } from "@/lib/auth/auth-response";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
@@ -18,6 +18,12 @@ import { createSessionToken } from "@/lib/auth/session";
 import { ensureAuthSchema } from "@/lib/db/ensure-auth-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
+import {
+  assertAuthBackoffAllowed,
+  clearAuthFailures,
+  getClientIp,
+  recordAuthFailure,
+} from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -29,11 +35,25 @@ export async function OPTIONS(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  let account: string | null = null;
+
   try {
     await ensureAuthSchema();
     const body = loginSchema.parse(await request.json());
+    account = body.email;
+    assertAuthBackoffAllowed({ ip, account });
+
     const auditMeta = getRequestAuditMeta(request);
-    const auth = await authenticateUser(body.email, body.password);
+    let auth;
+    try {
+      auth = await authenticateUser(body.email, body.password);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        recordAuthFailure({ ip, account });
+      }
+      throw error;
+    }
 
     if (isMobileClientRequest(request.headers)) {
       assertMobileAppLoginAllowed(auth.sessionUser);
@@ -46,6 +66,7 @@ export async function POST(request: Request) {
     }
 
     if (auth.mustChangePassword) {
+      clearAuthFailures({ ip, account });
       const changeToken = await createPasswordChangeChallengeToken(auth.sessionUser.id);
       return jsonCreated({
         mustChangePassword: true,
@@ -55,6 +76,8 @@ export async function POST(request: Request) {
     }
 
     if (auth.mfaRequired) {
+      // Password was correct — clear password-guess backoff; MFA has its own checks.
+      clearAuthFailures({ ip, account });
       const challengeToken = await createMfaChallengeToken(auth.sessionUser.id);
       return jsonCreated({
         mfaRequired: true,
@@ -68,6 +91,7 @@ export async function POST(request: Request) {
     }
 
     const token = await createSessionToken(sessionUser);
+    clearAuthFailures({ ip, account });
 
     if (sessionUser.tenantId) {
       recordAuditLog({

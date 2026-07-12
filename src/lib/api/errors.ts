@@ -24,10 +24,19 @@ export function handleApiError(error: unknown): Response {
         : undefined;
     const code =
       details && typeof details.code === "string" ? details.code : undefined;
+    const retryAfter =
+      details && typeof details.retryAfter === "number"
+        ? Math.max(1, Math.ceil(details.retryAfter))
+        : undefined;
+
+    const headers =
+      error.status === 429 && retryAfter
+        ? { "Retry-After": String(retryAfter) }
+        : undefined;
 
     return Response.json(
       { error: error.message, code, details: error.details },
-      { status: error.status }
+      { status: error.status, headers }
     );
   }
 

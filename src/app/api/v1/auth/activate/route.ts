@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { handleApiError, ApiError } from "@/lib/api/errors";
 import { jsonOk } from "@/lib/api/response";
 import { createAuthenticatedJsonResponse } from "@/lib/auth/auth-response";
@@ -9,11 +8,19 @@ import {
   activateUserWithToken,
   validateInvitationToken,
 } from "@/lib/users/invitations";
-
 import { activateSchema } from "@/lib/validations/auth";
+import {
+  assertAuthBackoffAllowed,
+  clearAuthFailures,
+  getClientIp,
+  recordAuthFailure,
+} from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
+  const ip = getClientIp(request);
+
   try {
+    assertAuthBackoffAllowed({ ip });
     const { searchParams } = new URL(request.url);
     const token = searchParams.get("token");
 
@@ -29,7 +36,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+
   try {
+    assertAuthBackoffAllowed({ ip });
     const body = activateSchema.parse(await request.json());
     const passwordError = validatePasswordStrength(body.password);
 
@@ -38,13 +48,20 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await hashPassword(body.password);
-    const user = await activateUserWithToken(body.token, passwordHash);
+    let user;
+    try {
+      user = await activateUserWithToken(body.token, passwordHash);
+    } catch (error) {
+      recordAuthFailure({ ip, account: `activate:${body.token.slice(0, 12)}` });
+      throw error;
+    }
 
     if (user.tenantId) {
       await ensureTenantExists(user.tenantId);
     }
 
     const sessionUser = dbUserToSessionUser(user);
+    clearAuthFailures({ ip });
 
     return createAuthenticatedJsonResponse(
       {

@@ -16,24 +16,37 @@ import { setSessionCookies } from "@/lib/auth/session";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
 import { mfaVerifyLoginSchema } from "@/lib/validations/auth";
+import {
+  assertAuthBackoffAllowed,
+  clearAuthFailures,
+  getClientIp,
+  recordAuthFailure,
+} from "@/lib/rate-limit";
 
 export async function OPTIONS(request: Request) {
   return handleOptionsRequest(request);
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  let account: string | null = null;
+
   try {
     const body = mfaVerifyLoginSchema.parse(await request.json());
     const auditMeta = getRequestAuditMeta(request);
     const { userId } = await verifyMfaChallengeToken(body.challengeToken);
+    account = `mfa:${userId}`;
+    assertAuthBackoffAllowed({ ip, account });
 
     const valid = await verifyMfaForLogin(userId, body.code);
     if (!valid) {
+      recordAuthFailure({ ip, account });
       throw new ApiError(401, "Invalid authenticator or backup code.");
     }
 
     const sessionUser = await loadSessionUserById(userId);
     if (!sessionUser) {
+      recordAuthFailure({ ip, account });
       throw new ApiError(401, "Account is not available.");
     }
 
@@ -52,6 +65,7 @@ export async function POST(request: Request) {
     }
 
     const token = await setSessionCookies(enrichedUser);
+    clearAuthFailures({ ip, account });
 
     if (enrichedUser.tenantId) {
       recordAuditLog({
