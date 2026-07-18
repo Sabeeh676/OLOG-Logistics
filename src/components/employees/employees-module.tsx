@@ -1,6 +1,7 @@
 "use client";
 
-import { Mail, Pencil, Plus, Search, Upload, UserX, X, FolderOpen } from "lucide-react";
+import { Download, Mail, Pencil, Plus, Search, Upload, UserX, X, FolderOpen } from "lucide-react";
+import { downloadEmployeeImportTemplate } from "@/lib/import/download-template";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { activationUrlForBrowser } from "@/lib/http/activation-url-client";
@@ -413,6 +414,14 @@ export function EmployeesModule({
               className="hidden"
               onChange={handleCsvSelected}
             />
+            <button
+              type="button"
+              onClick={() => downloadEmployeeImportTemplate()}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2"
+            >
+              <Download className="h-4 w-4" />
+              Download Excel template
+            </button>
             <button
               type="button"
               onClick={openCsvPicker}

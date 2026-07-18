@@ -19,6 +19,7 @@ import {
 } from "@/lib/vehicles/types";
 import { cn } from "@/lib/utils";
 import { isValidVin, normalizeVin } from "@/lib/vehicles/scan";
+import { downloadVehicleImportTemplate } from "@/lib/import/download-template";
 
 type VehiclesModuleProps = {
   initialVehicles: VehicleRecord[];
@@ -391,6 +392,14 @@ export function VehiclesModule({
               className="hidden"
               onChange={handleCsvSelected}
             />
+            <button
+              type="button"
+              onClick={() => downloadVehicleImportTemplate()}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2"
+            >
+              <Download className="h-4 w-4" />
+              Download Excel template
+            </button>
             <button
               type="button"
               onClick={openCsvPicker}
