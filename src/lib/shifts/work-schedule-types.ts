@@ -1,3 +1,9 @@
+import type { WorkShiftType } from "@/lib/shifts/shift-types";
+import {
+  DEFAULT_SHIFT_TYPE,
+  parseWorkShiftType,
+} from "@/lib/shifts/shift-types";
+
 /** How many weeks ahead to auto-generate shift instances. */
 export const DEFAULT_WEEKS_AHEAD = 8;
 
@@ -52,6 +58,7 @@ export type WorkScheduleRecord = {
   timeZone: string | null;
   location: string | null;
   notes: string | null;
+  shiftType: WorkShiftType;
   weeksAhead: number;
   isActive: boolean;
   createdAt: string;
@@ -71,6 +78,7 @@ export type WorkScheduleFormValues = {
   endTime: string;
   location: string;
   notes: string;
+  shiftType: WorkShiftType;
   weeksAhead: number;
 };
 
@@ -84,6 +92,7 @@ export function serializeWorkSchedule(schedule: {
   timeZone: string | null;
   locationName: string | null;
   notes: string | null;
+  shiftType?: string | null;
   weeksAhead: number;
   isActive: boolean;
   createdAt: Date;
@@ -107,6 +116,7 @@ export function serializeWorkSchedule(schedule: {
     timeZone: schedule.timeZone,
     location: schedule.locationName,
     notes: schedule.notes,
+    shiftType: parseWorkShiftType(schedule.shiftType, DEFAULT_SHIFT_TYPE),
     weeksAhead: schedule.weeksAhead,
     isActive: schedule.isActive,
     createdAt: schedule.createdAt.toISOString(),

@@ -10,6 +10,7 @@ import {
   syncAllActiveWorkSchedules,
   syncGeneratedShiftsForSchedule,
 } from "@/lib/shifts/work-schedule-sync";
+import { DEFAULT_SHIFT_TYPE } from "@/lib/shifts/shift-types";
 import {
   parseTimeToMinutes,
   serializeWorkSchedule,
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
         timeZone: body.timeZone ?? "UTC",
         locationName: body.location,
         notes: body.notes,
+        shiftType: body.shiftType ?? DEFAULT_SHIFT_TYPE,
         weeksAhead: body.weeksAhead ?? DEFAULT_WEEKS_AHEAD,
         isActive: true,
       }),

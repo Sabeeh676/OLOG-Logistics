@@ -18,6 +18,11 @@ import {
   shiftOccursOnDay,
   type ShiftRecord,
 } from "@/lib/shifts/types";
+import {
+  DEFAULT_SHIFT_TYPE,
+  parseWorkShiftType,
+  shiftTypeShortLabel,
+} from "@/lib/shifts/shift-types";
 import { cn } from "@/lib/utils";
 import { MyRosterPanel } from "@/components/my-schedule/my-roster-panel";
 import { TeamSchedulePanel } from "@/components/my-schedule/team-schedule-panel";
@@ -41,6 +46,7 @@ function normalizeShift(raw: Record<string, unknown>): ShiftRecord {
     locationId: (raw.locationId as string | null) ?? null,
     location: (raw.location as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
+    shiftType: parseWorkShiftType(raw.shiftType, DEFAULT_SHIFT_TYPE),
     breakMinutes: (raw.breakMinutes as number) ?? 0,
     isOpen: (raw.isOpen as boolean) ?? false,
     publishedAt: (raw.publishedAt as string | null) ?? null,
@@ -182,6 +188,9 @@ export function MyScheduleModule({
                         <p className="font-medium text-navy">
                           {formatAppTime(shift.startTime)} – {formatAppTime(shift.endTime)}
                         </p>
+                        <p className="mt-1 font-medium text-sky-800">
+                          {shiftTypeShortLabel(shift.shiftType)}
+                        </p>
                         {shift.location && (
                           <p className="mt-1 text-muted-foreground">{shift.location}</p>
                         )}
@@ -212,6 +221,8 @@ export function MyScheduleModule({
                     {formatAppShiftTimeRange(shift.startTime, shift.endTime)}
                   </p>
                   <p className="text-sm text-muted-foreground">
+                    {shiftTypeShortLabel(shift.shiftType)}
+                    {" · "}
                     {shift.location || "Location TBD"}
                   </p>
                 </div>

@@ -95,6 +95,7 @@ export async function copyWeekShifts(
         endTime,
         locationName: shift.locationName,
         notes: shift.notes,
+        shiftType: shift.shiftType,
         breakMinutes: shift.breakMinutes,
         isOpen: shift.isOpen,
         status,

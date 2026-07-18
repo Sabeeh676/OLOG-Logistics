@@ -13,6 +13,10 @@ import {
   formatTimelineHour,
 } from "@/lib/shifts/drag-scheduling";
 import {
+  shiftTypeClasses,
+  shiftTypeShortLabel,
+} from "@/lib/shifts/shift-types";
+import {
   isSameCalendarDay,
   SHIFT_STATUS_STYLES,
   type AssignableShiftEmployee,
@@ -181,6 +185,15 @@ export function ScheduleGanttGrid({
                           <p className="font-semibold text-navy">
                             {formatAppTime(start)} – {formatAppTime(end)}
                           </p>
+                          <span
+                            className={cn(
+                              "mt-0.5 inline-flex rounded px-1 py-0.5 text-[9px] font-semibold",
+                              shiftTypeClasses(shift.shiftType).bgClass,
+                              shiftTypeClasses(shift.shiftType).textClass
+                            )}
+                          >
+                            {shiftTypeShortLabel(shift.shiftType)}
+                          </span>
                           {shift.location ? (
                             <p className="truncate text-navy/70">{shift.location}</p>
                           ) : null}
@@ -293,11 +306,14 @@ export function ScheduleGanttGrid({
                         conflicts.length > 0 && "ring-1 ring-red-400"
                       )}
                       style={{ left: `${left}%`, width: `${width}%` }}
-                      title={`${formatAppTime(start)} – ${formatAppTime(end)}`}
+                      title={`${formatAppTime(start)} – ${formatAppTime(end)} · ${shiftTypeShortLabel(shift.shiftType)}`}
                     >
                       <ShiftConflictStripe conflicts={conflicts} />
                       <p className="truncate font-semibold text-navy">
                         {formatAppTime(start)} – {formatAppTime(end)}
+                      </p>
+                      <p className="truncate text-navy/70">
+                        {shiftTypeShortLabel(shift.shiftType)}
                       </p>
                     </button>
                   );

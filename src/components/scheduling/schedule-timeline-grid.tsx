@@ -28,6 +28,10 @@ import {
   ShiftConflictStripe,
 } from "@/components/scheduling/shift-conflict-badges";
 import {
+  shiftTypeClasses,
+  shiftTypeShortLabel,
+} from "@/lib/shifts/shift-types";
+import {
   isSameCalendarDay,
   SHIFT_STATUS_STYLES,
   type ShiftRecord,
@@ -399,6 +403,15 @@ export function ScheduleTimelineGrid({
                             ? formatFullName(shift.employee.firstName, shift.employee.lastName)
                             : "Unassigned"}
                         </p>
+                        <span
+                          className={cn(
+                            "inline-flex w-fit rounded-full px-1.5 py-0.5 text-[9px] font-semibold",
+                            shiftTypeClasses(shift.shiftType).bgClass,
+                            shiftTypeClasses(shift.shiftType).textClass
+                          )}
+                        >
+                          {shiftTypeShortLabel(shift.shiftType)}
+                        </span>
                         {shift.location && (
                           <p className="truncate text-muted-foreground">{shift.location}</p>
                         )}

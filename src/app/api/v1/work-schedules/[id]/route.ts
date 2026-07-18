@@ -64,6 +64,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         timeZone: body.timeZone,
         locationName: body.location,
         notes: body.notes,
+        shiftType: body.shiftType,
         weeksAhead: body.weeksAhead,
       },
       include: scheduleInclude,

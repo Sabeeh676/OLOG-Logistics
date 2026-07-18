@@ -117,6 +117,7 @@ export async function syncGeneratedShiftsForSchedule(
             endTime,
             locationName: schedule.locationName,
             notes: schedule.notes,
+            shiftType: schedule.shiftType ?? "STANDARD_PARCEL",
             status: "ASSIGNED",
             isOpen: false,
             isRecurring: true,
@@ -129,6 +130,16 @@ export async function syncGeneratedShiftsForSchedule(
         created += 1;
       }
     }
+  }
+
+  // Keep roster board cells aligned with permanent-schedule shift types.
+  try {
+    const { syncRosterFromWorkSchedule } = await import(
+      "@/lib/roster/sync-from-work-schedule"
+    );
+    await syncRosterFromWorkSchedule(tenantId, schedule);
+  } catch (error) {
+    console.error("[work-schedule-sync] roster sync failed", error);
   }
 
   return { created };

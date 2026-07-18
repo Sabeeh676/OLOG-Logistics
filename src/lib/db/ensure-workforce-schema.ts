@@ -44,6 +44,8 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     hasShiftPublishedAt,
     hasShiftWorkScheduleId,
     hasWorkScheduleTimeZone,
+    hasWorkScheduleShiftType,
+    hasShiftShiftType,
     hasInspectionSignals,
   ] = await Promise.all([
     columnExists("employees", "job_role"),
@@ -53,6 +55,8 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     columnExists("shifts", "published_at"),
     columnExists("shifts", "work_schedule_id"),
     columnExists("employee_work_schedules", "time_zone"),
+    columnExists("employee_work_schedules", "shift_type"),
+    columnExists("shifts", "shift_type"),
     columnExists("vehicle_inspections", "signals_ok"),
   ]);
 
@@ -64,6 +68,8 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     hasShiftPublishedAt &&
     hasShiftWorkScheduleId &&
     hasWorkScheduleTimeZone &&
+    hasWorkScheduleShiftType &&
+    hasShiftShiftType &&
     hasInspectionSignals
   ) {
     workforceSchemaReady = true;
@@ -171,6 +177,38 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
       ALTER TABLE employee_work_schedules
       ADD COLUMN IF NOT EXISTS time_zone TEXT;
     `);
+  }
+
+  if (!hasWorkScheduleShiftType || !hasShiftShiftType) {
+    // Reuse roster block enum so permanent schedules / weekly shifts share types.
+    await prisma.$executeRawUnsafe(`
+      DO $$
+      BEGIN
+        CREATE TYPE "RosterBlockType" AS ENUM (
+          'STANDARD_PARCEL',
+          'BACKUP',
+          'TRAINING',
+          'OFF',
+          'UNAVAILABLE',
+          'DISPATCH'
+        );
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+
+    if (!hasWorkScheduleShiftType) {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE employee_work_schedules
+        ADD COLUMN IF NOT EXISTS shift_type "RosterBlockType" NOT NULL DEFAULT 'STANDARD_PARCEL';
+      `);
+    }
+    if (!hasShiftShiftType) {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shifts
+        ADD COLUMN IF NOT EXISTS shift_type "RosterBlockType" NOT NULL DEFAULT 'STANDARD_PARCEL';
+      `);
+    }
   }
 
   if (!hasInspectionSignals) {

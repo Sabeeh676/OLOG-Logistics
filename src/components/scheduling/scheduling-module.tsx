@@ -27,6 +27,10 @@ import {
   type ShiftFormValues,
   type ShiftRecord,
 } from "@/lib/shifts/types";
+import {
+  shiftTypeClasses,
+  shiftTypeShortLabel,
+} from "@/lib/shifts/shift-types";
 import { WorkSchedulesPanel } from "@/components/scheduling/work-schedules-panel";
 import { ShiftTemplatesPanel } from "@/components/scheduling/shift-templates-panel";
 import { ScheduleTimelineGrid } from "@/components/scheduling/schedule-timeline-grid";
@@ -115,6 +119,7 @@ function normalizeShift(raw: Record<string, unknown>): ShiftRecord {
     status: raw.status as ShiftRecord["status"],
     locationName: (raw.location as string | null) ?? (raw.locationName as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
+    shiftType: (raw.shiftType as string | null) ?? null,
     breakMinutes: (raw.breakMinutes as number) ?? 0,
     isOpen: (raw.isOpen as boolean) ?? false,
     publishedAt: (raw.publishedAt as string | null)
@@ -987,6 +992,17 @@ export function SchedulingModule({
                           {" – "}
                           {formatAppTime(shift.endTime)}
                         </p>
+                        <p className="mt-1">
+                          <span
+                            className={cn(
+                              "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                              shiftTypeClasses(shift.shiftType).bgClass,
+                              shiftTypeClasses(shift.shiftType).textClass
+                            )}
+                          >
+                            {shiftTypeShortLabel(shift.shiftType)}
+                          </span>
+                        </p>
                         {shift.location && (
                           <p className="mt-1 truncate text-xs text-muted-foreground">
                             {shift.location}
@@ -1068,6 +1084,7 @@ export function SchedulingModule({
             <thead>
               <tr className="border-b border-border bg-canvas/80 text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3 font-semibold">When</th>
+                <th className="px-4 py-3 font-semibold">Type</th>
                 <th className="px-4 py-3 font-semibold">Location</th>
                 <th className="px-4 py-3 font-semibold">Employee</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
@@ -1079,7 +1096,7 @@ export function SchedulingModule({
               {weekShifts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 6 : 4}
+                    colSpan={canManage ? 7 : 5}
                     className="px-4 py-10 text-center text-muted-foreground"
                   >
                     No shifts scheduled for this week.
@@ -1095,6 +1112,17 @@ export function SchedulingModule({
                   >
                     <td className="px-4 py-3 font-medium text-navy">
                       {formatAppShiftTimeRange(shift.startTime, shift.endTime)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                          shiftTypeClasses(shift.shiftType).bgClass,
+                          shiftTypeClasses(shift.shiftType).textClass
+                        )}
+                      >
+                        {shiftTypeShortLabel(shift.shiftType)}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {shift.location || "—"}

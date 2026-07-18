@@ -690,6 +690,7 @@ model Shift {
   breakMinutes Int            @default(0) @map("break_minutes")
   locationName String?        @map("location_name")
   notes        String?
+  shiftType    RosterBlockType @default(STANDARD_PARCEL) @map("shift_type")
   status       ShiftStatus    @default(UNASSIGNED)
   isOpen       Boolean        @default(false) @map("is_open")
 
@@ -773,19 +774,20 @@ model RosterAssignment {
 }
 
 model EmployeeWorkSchedule {
-  id           String   @id @default(uuid()) @db.Uuid
-  tenantId     String   @map("tenant_id") @db.Uuid
-  employeeId   String   @map("employee_id") @db.Uuid
-  daysOfWeek   Int[]    @map("days_of_week")
-  startMinutes Int      @map("start_minutes")
-  endMinutes   Int      @map("end_minutes")
-  timeZone     String?  @map("time_zone")
-  locationName String?  @map("location_name")
+  id           String          @id @default(uuid()) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  employeeId   String          @map("employee_id") @db.Uuid
+  daysOfWeek   Int[]           @map("days_of_week")
+  startMinutes Int             @map("start_minutes")
+  endMinutes   Int             @map("end_minutes")
+  timeZone     String?         @map("time_zone")
+  locationName String?         @map("location_name")
   notes        String?
-  weeksAhead   Int      @default(8) @map("weeks_ahead")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  shiftType    RosterBlockType @default(STANDARD_PARCEL) @map("shift_type")
+  weeksAhead   Int             @default(8) @map("weeks_ahead")
+  isActive     Boolean         @default(true) @map("is_active")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORK_SHIFT_TYPE_VALUES } from "@/lib/shifts/shift-types";
 import { isValidTimeZone } from "@/lib/time-zone";
 
 const uuid = z.string().uuid();
@@ -21,6 +22,7 @@ const workScheduleFields = z.object({
     .optional(),
   location: z.string().optional(),
   notes: z.string().optional(),
+  shiftType: z.enum(WORK_SHIFT_TYPE_VALUES).optional(),
   weeksAhead: z.number().int().min(1).max(26).optional(),
 });
 

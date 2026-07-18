@@ -10,6 +10,11 @@ import {
   type WorkScheduleFormValues,
   type WorkScheduleRecord,
 } from "@/lib/shifts/work-schedule-types";
+import {
+  DEFAULT_SHIFT_TYPE,
+  WORK_SHIFT_TYPES,
+  shiftTypeShortLabel,
+} from "@/lib/shifts/shift-types";
 import type { AssignableShiftEmployee } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +31,7 @@ const EMPTY_FORM: WorkScheduleFormValues = {
   endTime: "17:00",
   location: "",
   notes: "",
+  shiftType: DEFAULT_SHIFT_TYPE,
   weeksAhead: 8,
 };
 
@@ -76,6 +82,7 @@ export function WorkSchedulesPanel({
       endTime: schedule.endTime,
       location: schedule.location ?? "",
       notes: schedule.notes ?? "",
+      shiftType: schedule.shiftType ?? DEFAULT_SHIFT_TYPE,
       weeksAhead: schedule.weeksAhead,
     });
     setError("");
@@ -120,6 +127,7 @@ export function WorkSchedulesPanel({
             : null) ?? browserTimeZone(),
         location: form.location || undefined,
         notes: form.notes || undefined,
+        shiftType: form.shiftType,
         weeksAhead: form.weeksAhead,
       };
 
@@ -220,6 +228,9 @@ export function WorkSchedulesPanel({
                   <p className="mt-1 text-sm text-muted-foreground">
                     {formatDaysOfWeek(schedule.daysOfWeek)} · {schedule.startTime} –{" "}
                     {schedule.endTime}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-sky-800">
+                    {shiftTypeShortLabel(schedule.shiftType)}
                   </p>
                   {schedule.location && (
                     <p className="mt-1 text-xs text-muted-foreground">{schedule.location}</p>
@@ -346,6 +357,33 @@ export function WorkSchedulesPanel({
                       className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label htmlFor="ws-shift-type" className="mb-1.5 block text-sm font-medium text-navy">
+                    Shift type
+                  </label>
+                  <select
+                    id="ws-shift-type"
+                    required
+                    value={form.shiftType}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        shiftType: e.target.value as WorkScheduleFormValues["shiftType"],
+                      })
+                    }
+                    className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  >
+                    {WORK_SHIFT_TYPES.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Applied to auto-generated shifts, the roster board, and the weekly schedule.
+                  </p>
                 </div>
 
                 <div>

@@ -1,6 +1,11 @@
 import { formatFullName } from "@/lib/employees/types";
 import { formatAppShiftTimeRange } from "@/lib/format/date";
 import { isDriverCompliant } from "@/lib/dispatch/compliance-utils";
+import type { WorkShiftType } from "@/lib/shifts/shift-types";
+import {
+  DEFAULT_SHIFT_TYPE,
+  parseWorkShiftType,
+} from "@/lib/shifts/shift-types";
 
 export type ShiftStatus = "UNASSIGNED" | "ASSIGNED" | "COMPLETED" | "CANCELLED";
 
@@ -21,6 +26,7 @@ export type ShiftRecord = {
   locationId: string | null;
   location: string | null;
   notes: string | null;
+  shiftType: WorkShiftType;
   breakMinutes: number;
   isOpen: boolean;
   publishedAt: string | null;
@@ -106,6 +112,7 @@ export function serializeShift(shift: {
   status: ShiftStatus;
   locationName: string | null;
   notes: string | null;
+  shiftType?: string | null;
   breakMinutes: number;
   isOpen: boolean;
   publishedAt?: Date | null;
@@ -129,6 +136,7 @@ export function serializeShift(shift: {
     locationId: shift.locationId ?? null,
     location: shift.locationName,
     notes: shift.notes,
+    shiftType: parseWorkShiftType(shift.shiftType, DEFAULT_SHIFT_TYPE),
     breakMinutes: shift.breakMinutes,
     isOpen: shift.isOpen,
     publishedAt,

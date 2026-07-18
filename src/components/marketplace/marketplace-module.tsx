@@ -12,6 +12,7 @@ import {
   type ShiftSwapRecord,
 } from "@/lib/shifts/marketplace-types";
 import { formatAppShiftTimeRange } from "@/lib/format/date";
+import { DEFAULT_SHIFT_TYPE, parseWorkShiftType } from "@/lib/shifts/shift-types";
 import { type AssignableShiftEmployee, type ShiftRecord } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,7 @@ function normalizeOpenShift(raw: Record<string, unknown>): OpenShiftRecord {
     locationId: (raw.locationId as string | null) ?? null,
     location: (raw.location as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
+    shiftType: parseWorkShiftType(raw.shiftType, DEFAULT_SHIFT_TYPE),
     breakMinutes: (raw.breakMinutes as number) ?? 0,
     isOpen: (raw.isOpen as boolean) ?? true,
     publishedAt: (raw.publishedAt as string | null) ?? null,
@@ -62,6 +64,7 @@ function normalizeMyShift(raw: Record<string, unknown>): ShiftRecord {
     locationId: (raw.locationId as string | null) ?? null,
     location: (raw.location as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
+    shiftType: parseWorkShiftType(raw.shiftType, DEFAULT_SHIFT_TYPE),
     breakMinutes: (raw.breakMinutes as number) ?? 0,
     isOpen: false,
     publishedAt: (raw.publishedAt as string | null) ?? null,
