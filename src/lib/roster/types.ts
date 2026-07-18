@@ -18,27 +18,31 @@ export const ROSTER_BLOCK_TYPES: RosterBlockConfig[] = [
     value: "STANDARD_PARCEL",
     label: "Standard Parcel",
     shortLabel: "Parcel",
-    bgClass: "bg-emerald-100",
-    textClass: "text-emerald-900",
+    // Matches reference "Driver" lavender swatch
+    bgClass: "bg-violet-100",
+    textClass: "text-violet-900",
   },
   {
     value: "BACKUP",
     label: "Backup",
     shortLabel: "Backup",
-    bgClass: "bg-blue-100",
-    textClass: "text-blue-900",
+    // Matches reference light-blue/cyan swatch
+    bgClass: "bg-sky-100",
+    textClass: "text-sky-900",
   },
   {
     value: "TRAINING",
     label: "Training",
     shortLabel: "Training",
-    bgClass: "bg-orange-100",
-    textClass: "text-orange-900",
+    // Matches reference yellow swatch
+    bgClass: "bg-yellow-200",
+    textClass: "text-yellow-950",
   },
   {
     value: "DISPATCH",
     label: "Dispatch",
     shortLabel: "Dispatch",
+    // Matches reference "Dispatcher" pink swatch
     bgClass: "bg-pink-100",
     textClass: "text-pink-900",
   },
@@ -46,6 +50,7 @@ export const ROSTER_BLOCK_TYPES: RosterBlockConfig[] = [
     value: "OFF",
     label: "Off",
     shortLabel: "Off",
+    // Keep existing Off red styling
     bgClass: "bg-red-100",
     textClass: "text-red-900",
   },
@@ -53,8 +58,9 @@ export const ROSTER_BLOCK_TYPES: RosterBlockConfig[] = [
     value: "UNAVAILABLE",
     label: "Unavailable",
     shortLabel: "Unavail.",
-    bgClass: "bg-red-50",
-    textClass: "text-red-800",
+    // Matches reference light-gray swatch
+    bgClass: "bg-slate-200",
+    textClass: "text-slate-700",
   },
 ];
 
