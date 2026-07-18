@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Pencil, Plus, Settings2, Shield, X, CalendarDays, Plug, Landmark, LayoutGrid } from "lucide-react";
+import { MapPin, Pencil, Plus, Settings2, Shield, X, CalendarDays, Plug, Landmark, LayoutGrid, ListOrdered } from "lucide-react";
 import { useCallback, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import {
@@ -19,6 +19,7 @@ import { HolidaysSettingsPanel } from "@/components/settings/holidays-settings-p
 import { WebhooksSettingsPanel } from "@/components/settings/webhooks-settings-panel";
 import { SecurityProfilesSettingsPanel } from "@/components/settings/security-profiles-settings-panel";
 import { ModulesSettingsPanel } from "@/components/settings/modules-settings-panel";
+import { NavigationSettingsPanel } from "@/components/settings/navigation-settings-panel";
 import type { CompanyHolidayRecord } from "@/lib/holidays/types";
 import type { PayrollExportLogRecord } from "@/lib/payroll/integration";
 import type { WebhookEndpointRecord } from "@/lib/webhooks/types";
@@ -32,7 +33,15 @@ type SettingsModuleProps = {
   tenantName: string | null;
 };
 
-type TabId = "modules" | "policies" | "holidays" | "payroll" | "webhooks" | "locations" | "security";
+type TabId =
+  | "modules"
+  | "navigation"
+  | "policies"
+  | "holidays"
+  | "payroll"
+  | "webhooks"
+  | "locations"
+  | "security";
 
 const EMPTY_LOCATION: LocationFormValues = {
   name: "",
@@ -265,6 +274,19 @@ export function SettingsModule({
         </button>
         <button
           type="button"
+          onClick={() => setTab("navigation")}
+          className={cn(
+            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            tab === "navigation"
+              ? "border-orange text-navy"
+              : "border-transparent text-muted-foreground hover:text-navy"
+          )}
+        >
+          <ListOrdered className="h-4 w-4" />
+          Menu order
+        </button>
+        <button
+          type="button"
           onClick={() => setTab("policies")}
           className={cn(
             "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
@@ -345,6 +367,13 @@ export function SettingsModule({
 
       {tab === "modules" && (
         <ModulesSettingsPanel
+          initialSettings={settings}
+          onSettingsChange={setSettings}
+        />
+      )}
+
+      {tab === "navigation" && (
+        <NavigationSettingsPanel
           initialSettings={settings}
           onSettingsChange={setSettings}
         />

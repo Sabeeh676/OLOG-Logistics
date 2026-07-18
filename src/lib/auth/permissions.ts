@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/security/permissions";
 import {
   isModuleEnabledForRoute,
 } from "@/lib/modules/registry";
+import { applyNavOrder } from "@/lib/navigation/nav-order";
 
 export type NavItem = {
   label: string;
@@ -446,24 +447,25 @@ function navItemAllowed(user: SessionUser, item: NavItem): boolean {
 export function getNavForUser(user: SessionUser): NavItem[] {
   const base = getNavForRole(user.role).filter((item) => navItemAllowed(user, item));
 
+  let items: NavItem[];
+
   if (user.permissions) {
     const existing = new Set(base.map((item) => item.href));
     const extras = DASHBOARD_NAV.filter(
       (item) => !existing.has(item.href) && navItemAllowed(user, item)
     );
-    return [...base, ...extras];
+    items = [...base, ...extras];
+  } else if (!isDispatcherJobRole(user.jobRole)) {
+    items = base;
+  } else {
+    const existing = new Set(base.map((item) => item.href));
+    const extras = DISPATCHER_EXTRA_NAV.filter(
+      (item) => !existing.has(item.href) && navItemAllowed(user, item)
+    );
+    items = [...base, ...extras];
   }
 
-  if (!isDispatcherJobRole(user.jobRole)) {
-    return base;
-  }
-
-  const existing = new Set(base.map((item) => item.href));
-  const extras = DISPATCHER_EXTRA_NAV.filter(
-    (item) => !existing.has(item.href) && navItemAllowed(user, item)
-  );
-
-  return [...base, ...extras];
+  return applyNavOrder(items, user.navOrder);
 }
 
 export function canUserAccessRoute(user: SessionUser, pathname: string): boolean {

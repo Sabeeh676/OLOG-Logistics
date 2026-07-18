@@ -1,6 +1,9 @@
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { updateTenantEnabledModules } from "@/lib/modules/service";
 import type { TenantModuleMap } from "@/lib/modules/registry";
+import { ensureNavOrderSchema } from "@/lib/db/ensure-nav-order-schema";
+import { getConfigurableNavHrefs } from "@/lib/navigation/configurable-nav";
+import { parseNavOrder } from "@/lib/navigation/nav-order";
 import {
   serializeTenantSettings,
   type TenantSettingsRecord,
@@ -11,6 +14,8 @@ export async function ensureTenantSettings(
   tenantId: string
 ): Promise<TenantSettingsRecord> {
   return withPrismaRetry(async () => {
+    await ensureNavOrderSchema();
+
     const existing = await prisma.tenantSetting.findUnique({
       where: { tenantId },
     });
@@ -61,6 +66,7 @@ export async function updateTenantSettings(
     requireOnboardingComplete?: boolean;
     requireSchedulePublish?: boolean;
     enabledModules?: Partial<TenantModuleMap>;
+    navOrder?: string[];
   }
 ): Promise<TenantSettingsRecord> {
   await ensureTenantSettings(tenantId);
@@ -99,6 +105,9 @@ export async function updateTenantSettings(
     ...(data.requireSchedulePublish !== undefined && {
       requireSchedulePublish: data.requireSchedulePublish,
     }),
+    ...(data.navOrder !== undefined && {
+      navOrder: parseNavOrder(data.navOrder, getConfigurableNavHrefs()),
+    }),
   };
 
   if (Object.keys(policyPatch).length > 0) {
@@ -109,4 +118,16 @@ export async function updateTenantSettings(
   }
 
   return ensureTenantSettings(tenantId);
+}
+
+export async function getTenantNavOrder(tenantId: string): Promise<string[]> {
+  await ensureNavOrderSchema();
+  await ensureTenantSettings(tenantId);
+
+  const row = await prisma.tenantSetting.findUnique({
+    where: { tenantId },
+    select: { navOrder: true },
+  });
+
+  return parseNavOrder(row?.navOrder, getConfigurableNavHrefs());
 }

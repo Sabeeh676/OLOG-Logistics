@@ -334,6 +334,7 @@ model TenantSetting {
   requireSchedulePublish    Boolean  @default(true) @map("require_schedule_publish")
   schedulePublishMigrated   Boolean  @default(false) @map("schedule_publish_migrated")
   enabledModules            Json?    @map("enabled_modules")
+  navOrder                  Json?    @map("nav_order")
   createdAt                 DateTime @default(now()) @map("created_at")
   updatedAt                 DateTime @updatedAt @map("updated_at")
 

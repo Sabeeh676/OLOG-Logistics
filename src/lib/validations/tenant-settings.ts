@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { TENANT_MODULE_SLUGS } from "@/lib/modules/registry";
+import { getConfigurableNavHrefs } from "@/lib/navigation/configurable-nav";
+import { parseNavOrder } from "@/lib/navigation/nav-order";
 
 const enabledModulesSchema = z
   .object(
@@ -8,6 +10,11 @@ const enabledModulesSchema = z
     ) as Record<(typeof TENANT_MODULE_SLUGS)[number], z.ZodBoolean>
   )
   .partial();
+
+const navOrderSchema = z
+  .array(z.string().min(1))
+  .max(64)
+  .transform((value) => parseNavOrder(value, getConfigurableNavHrefs()));
 
 export const updateTenantSettingsSchema = z.object({
   clockInRadius: z.number().int().min(25).max(5000).optional(),
@@ -24,4 +31,5 @@ export const updateTenantSettingsSchema = z.object({
   requireOnboardingComplete: z.boolean().optional(),
   requireSchedulePublish: z.boolean().optional(),
   enabledModules: enabledModulesSchema.optional(),
+  navOrder: navOrderSchema.optional(),
 });

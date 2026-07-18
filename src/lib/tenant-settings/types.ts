@@ -1,8 +1,7 @@
 import type { TenantModuleMap } from "@/lib/modules/registry";
-import {
-  defaultEnabledModules,
-  parseEnabledModules,
-} from "@/lib/modules/registry";
+import { parseEnabledModules } from "@/lib/modules/registry";
+import { parseNavOrder } from "@/lib/navigation/nav-order";
+import { getConfigurableNavHrefs } from "@/lib/navigation/configurable-nav";
 
 export type TenantSettingsRecord = {
   id: string;
@@ -19,6 +18,7 @@ export type TenantSettingsRecord = {
   requireOnboardingComplete: boolean;
   requireSchedulePublish: boolean;
   enabledModules: TenantModuleMap;
+  navOrder: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -40,6 +40,7 @@ export function serializeTenantSettings(row: {
   requireOnboardingComplete?: boolean;
   requireSchedulePublish?: boolean;
   enabledModules?: unknown;
+  navOrder?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }): TenantSettingsRecord {
@@ -68,6 +69,7 @@ export function serializeTenantSettings(row: {
     requireOnboardingComplete: row.requireOnboardingComplete ?? false,
     requireSchedulePublish: row.requireSchedulePublish ?? true,
     enabledModules,
+    navOrder: parseNavOrder(row.navOrder, getConfigurableNavHrefs()),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

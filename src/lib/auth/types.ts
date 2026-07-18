@@ -31,6 +31,8 @@ export type SessionUser = {
   permissions?: SecurityPermissionMap;
   /** Company module toggles (server-enriched). */
   enabledModules?: TenantModuleMap;
+  /** Company-wide sidebar menu order (href list, server-enriched). */
+  navOrder?: string[];
 };
 
 export type AuthSession = {
