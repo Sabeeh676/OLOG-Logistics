@@ -107,6 +107,20 @@ export async function syncGeneratedShiftsForSchedule(
       });
 
       if (!conflict) {
+        const { evaluateSchedulingHoursCompliance } = await import(
+          "@/lib/shifts/hours-compliance"
+        );
+        const hoursCheck = await evaluateSchedulingHoursCompliance({
+          tenantId,
+          employeeId: schedule.employeeId,
+          shift: { startTime, endTime, breakMinutes: 0 },
+        });
+
+        // Permanent schedules must never create shifts over the 60h hard limit.
+        if (hoursCheck.blocked) {
+          continue;
+        }
+
         const publishFields = await resolveShiftPublishFields(tenantId, {
           hasAssignee: true,
         });

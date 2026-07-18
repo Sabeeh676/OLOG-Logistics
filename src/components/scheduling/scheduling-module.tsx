@@ -31,6 +31,13 @@ import {
   shiftTypeClasses,
   shiftTypeShortLabel,
 } from "@/lib/shifts/shift-types";
+import {
+  PAYDAY_WEEK_OT_THRESHOLD_HOURS,
+  PAYDAY_WEEK_OT_THRESHOLD_MINUTES,
+  ROLLING_7_DAY_MAX_HOURS,
+  ROLLING_7_DAY_MAX_MINUTES,
+} from "@/lib/shifts/hours-limits";
+import { formatMinutesAsHours } from "@/lib/attendance/hours";
 import { WorkSchedulesPanel } from "@/components/scheduling/work-schedules-panel";
 import { ShiftTemplatesPanel } from "@/components/scheduling/shift-templates-panel";
 import { ScheduleTimelineGrid } from "@/components/scheduling/schedule-timeline-grid";
@@ -178,7 +185,9 @@ export function SchedulingModule({
     warnings: Array<{ type: string; message: string }>;
     payload: Record<string, unknown>;
     editingId: string | null;
+    mode: "save" | "reschedule";
   } | null>(null);
+  const [blockDialog, setBlockDialog] = useState<string | null>(null);
 
   const weekDays = useMemo(() => getWeekDays(weekAnchor), [weekAnchor]);
   const weekStart = useMemo(() => getWeekStart(weekAnchor), [weekAnchor]);
@@ -355,6 +364,17 @@ export function SchedulingModule({
     }
   }
 
+  function complianceDetails(err: unknown): {
+    code?: string;
+    warnings?: Array<{ type: string; message: string }>;
+  } | null {
+    if (!(err instanceof ApiClientError)) return null;
+    return (err.details as {
+      code?: string;
+      warnings?: Array<{ type: string; message: string }>;
+    } | null) ?? null;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -376,18 +396,28 @@ export function SchedulingModule({
       await refreshShifts();
       closePanel();
     } catch (err) {
-      if (err instanceof ApiClientError && err.status === 409) {
-        const details = err.details as
-          | { code?: string; warnings?: Array<{ type: string; message: string }> }
-          | undefined;
-        if (details?.code === "SCHEDULING_ACK_REQUIRED" && details.warnings?.length) {
-          setAckDialog({
-            warnings: details.warnings,
-            payload: buildShiftPayloadFromForm(),
-            editingId,
-          });
-          return;
-        }
+      const details = complianceDetails(err);
+      if (
+        err instanceof ApiClientError &&
+        err.status === 409 &&
+        details?.code === "SCHEDULING_ACK_REQUIRED" &&
+        details.warnings?.length
+      ) {
+        setAckDialog({
+          warnings: details.warnings,
+          payload: buildShiftPayloadFromForm(),
+          editingId,
+          mode: "save",
+        });
+        return;
+      }
+      if (
+        err instanceof ApiClientError &&
+        err.status === 400 &&
+        details?.code === "SCHEDULING_HOURS_BLOCKED"
+      ) {
+        setBlockDialog(err.message);
+        return;
       }
       setError(err instanceof Error ? err.message : "Failed to save shift");
     } finally {
@@ -400,15 +430,37 @@ export function SchedulingModule({
     setSaving(true);
     setError("");
     try {
-      await saveShift(
-        ackDialog.payload,
-        ackDialog.editingId,
-        ackDialog.warnings.map((warning) => warning.type)
-      );
+      if (ackDialog.mode === "reschedule") {
+        await apiClient(`/api/v1/shifts/${ackDialog.editingId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ...ackDialog.payload,
+            schedulingAcknowledgments: ackDialog.warnings.map(
+              (warning) => warning.type
+            ),
+          }),
+        });
+      } else {
+        await saveShift(
+          ackDialog.payload,
+          ackDialog.editingId,
+          ackDialog.warnings.map((warning) => warning.type)
+        );
+        closePanel();
+      }
       await refreshShifts();
       setAckDialog(null);
-      closePanel();
     } catch (err) {
+      const details = complianceDetails(err);
+      if (
+        err instanceof ApiClientError &&
+        err.status === 400 &&
+        details?.code === "SCHEDULING_HOURS_BLOCKED"
+      ) {
+        setAckDialog(null);
+        setBlockDialog(err.message);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to save shift");
     } finally {
       setSaving(false);
@@ -435,16 +487,40 @@ export function SchedulingModule({
     times: { startTime: string; endTime: string }
   ) {
     setReschedulingId(shiftId);
+    const payload = {
+      startTime: times.startTime,
+      endTime: times.endTime,
+    };
     try {
       await apiClient(`/api/v1/shifts/${shiftId}`, {
         method: "PATCH",
-        body: JSON.stringify({
-          startTime: times.startTime,
-          endTime: times.endTime,
-        }),
+        body: JSON.stringify(payload),
       });
       await refreshShifts();
     } catch (err) {
+      const details = complianceDetails(err);
+      if (
+        err instanceof ApiClientError &&
+        err.status === 409 &&
+        details?.code === "SCHEDULING_ACK_REQUIRED" &&
+        details.warnings?.length
+      ) {
+        setAckDialog({
+          warnings: details.warnings,
+          payload,
+          editingId: shiftId,
+          mode: "reschedule",
+        });
+        return;
+      }
+      if (
+        err instanceof ApiClientError &&
+        err.status === 400 &&
+        details?.code === "SCHEDULING_HOURS_BLOCKED"
+      ) {
+        setBlockDialog(err.message);
+        throw err;
+      }
       alert(err instanceof Error ? err.message : "Failed to reschedule shift");
       throw err;
     } finally {
@@ -1291,6 +1367,36 @@ export function SchedulingModule({
                       </option>
                     ))}
                   </select>
+                  {form.assignedEmployeeId &&
+                    (() => {
+                      const hours = hoursByEmployeeId[form.assignedEmployeeId];
+                      if (!hours) return null;
+                      const at40 =
+                        hours.weekAssignedMinutes >= PAYDAY_WEEK_OT_THRESHOLD_MINUTES;
+                      const at60 =
+                        hours.last7AssignedMinutes >= ROLLING_7_DAY_MAX_MINUTES;
+                      if (!at40 && !at60) return null;
+                      return (
+                        <div className="mt-2 space-y-1.5">
+                          {at40 && (
+                            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                              This employee already has{" "}
+                              {formatMinutesAsHours(hours.weekAssignedMinutes)}{" "}
+                              scheduled this week (≥{PAYDAY_WEEK_OT_THRESHOLD_HOURS}h).
+                              Saving may require acknowledgment.
+                            </p>
+                          )}
+                          {at60 && (
+                            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                              This employee is at{" "}
+                              {formatMinutesAsHours(hours.last7AssignedMinutes)}{" "}
+                              in the last 7 days. Anything over{" "}
+                              {ROLLING_7_DAY_MAX_HOURS}h is not allowed.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   <p className="mt-1 text-xs text-muted-foreground">
                     Employees with expired licenses are disabled as Non-Compliant.
                   </p>
@@ -1355,7 +1461,8 @@ export function SchedulingModule({
           <div className="w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-navy">Scheduling acknowledgment required</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              This assignment exceeds a payday-week guideline. Confirm you have reviewed it before continuing.
+              This assignment reaches or exceeds the {PAYDAY_WEEK_OT_THRESHOLD_HOURS}-hour
+              payday-week guideline. Confirm you have reviewed it before continuing.
             </p>
             <ul className="mt-4 space-y-2 text-sm text-navy">
               {ackDialog.warnings.map((warning) => (
@@ -1381,6 +1488,30 @@ export function SchedulingModule({
                 {saving ? "Saving…" : "Acknowledge & save"}
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {blockDialog ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl border border-red-200 bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-red-800">
+              Cannot schedule — {ROLLING_7_DAY_MAX_HOURS}-hour limit
+            </h3>
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-900">
+              {blockDialog}
+            </p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Anything over {ROLLING_7_DAY_MAX_HOURS} hours in a rolling 7-day window is not
+              allowed. Reduce hours or choose another employee.
+            </p>
+            <button
+              type="button"
+              onClick={() => setBlockDialog(null)}
+              className="mt-6 w-full rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90"
+            >
+              Close
+            </button>
           </div>
         </div>
       ) : null}

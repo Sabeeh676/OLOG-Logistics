@@ -3,10 +3,17 @@ import { getPayPeriodBounds } from "@/lib/timesheets/pay-period";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  PAYDAY_WEEK_MAX_DAYS_BEFORE_ACK,
+  PAYDAY_WEEK_OT_THRESHOLD_HOURS,
+  ROLLING_7_DAY_MAX_HOURS,
+} from "@/lib/shifts/hours-limits";
 
-export const ROLLING_7_DAY_MAX_HOURS = 60;
-export const PAYDAY_WEEK_OT_THRESHOLD_HOURS = 40;
-export const PAYDAY_WEEK_MAX_DAYS_BEFORE_ACK = 4;
+export {
+  PAYDAY_WEEK_MAX_DAYS_BEFORE_ACK,
+  PAYDAY_WEEK_OT_THRESHOLD_HOURS,
+  ROLLING_7_DAY_MAX_HOURS,
+} from "@/lib/shifts/hours-limits";
 
 export type SchedulingAcknowledgmentType =
   | "OVER_40_HOURS"
@@ -132,7 +139,7 @@ export async function evaluateSchedulingHoursCompliance(input: {
   if (rollingHours > ROLLING_7_DAY_MAX_HOURS) {
     return {
       blocked: true,
-      blockMessage: `Cannot schedule: ${rollingHours.toFixed(1)}h in the rolling 7-day window exceeds the ${ROLLING_7_DAY_MAX_HOURS}h limit.`,
+      blockMessage: `Cannot schedule: ${rollingHours.toFixed(1)}h in the rolling 7-day window exceeds the ${ROLLING_7_DAY_MAX_HOURS}h maximum. Anything over ${ROLLING_7_DAY_MAX_HOURS}h is not allowed.`,
       warnings: [],
     };
   }
@@ -196,7 +203,10 @@ export async function assertSchedulingHoursCompliance(input: {
   const result = await evaluateSchedulingHoursCompliance(input);
 
   if (result.blocked) {
-    throw new ApiError(400, result.blockMessage ?? "Scheduling hours limit exceeded.");
+    throw new ApiError(400, result.blockMessage ?? "Scheduling hours limit exceeded.", {
+      code: "SCHEDULING_HOURS_BLOCKED",
+      limitHours: ROLLING_7_DAY_MAX_HOURS,
+    });
   }
 
   if (result.warnings.length === 0) {
@@ -245,7 +255,8 @@ export async function assertPaydayWeekHoursAfterSwap(input: {
   if (result.blocked) {
     throw new ApiError(
       400,
-      result.blockMessage ?? "Swap would exceed rolling hours limit."
+      result.blockMessage ?? "Swap would exceed rolling hours limit.",
+      { code: "SCHEDULING_HOURS_BLOCKED", limitHours: ROLLING_7_DAY_MAX_HOURS }
     );
   }
 
@@ -253,7 +264,8 @@ export async function assertPaydayWeekHoursAfterSwap(input: {
   if (over40) {
     throw new ApiError(
       400,
-      `Swap would schedule this employee for ${over40.scheduledHours?.toFixed(1)}h this payday week (over ${PAYDAY_WEEK_OT_THRESHOLD_HOURS}h overtime threshold).`
+      `Swap would schedule this employee for ${over40.scheduledHours?.toFixed(1)}h this payday week (over ${PAYDAY_WEEK_OT_THRESHOLD_HOURS}h overtime threshold).`,
+      { code: "SCHEDULING_HOURS_BLOCKED", limitHours: PAYDAY_WEEK_OT_THRESHOLD_HOURS }
     );
   }
 }
