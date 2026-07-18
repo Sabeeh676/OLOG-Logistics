@@ -778,6 +778,7 @@ model EmployeeWorkSchedule {
   daysOfWeek   Int[]    @map("days_of_week")
   startMinutes Int      @map("start_minutes")
   endMinutes   Int      @map("end_minutes")
+  timeZone     String?  @map("time_zone")
   locationName String?  @map("location_name")
   notes        String?
   weeksAhead   Int      @default(8) @map("weeks_ahead")

@@ -43,6 +43,7 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     hasShiftWorkStatus,
     hasShiftPublishedAt,
     hasShiftWorkScheduleId,
+    hasWorkScheduleTimeZone,
     hasInspectionSignals,
   ] = await Promise.all([
     columnExists("employees", "job_role"),
@@ -51,6 +52,7 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     columnExists("shifts", "employee_work_status"),
     columnExists("shifts", "published_at"),
     columnExists("shifts", "work_schedule_id"),
+    columnExists("employee_work_schedules", "time_zone"),
     columnExists("vehicle_inspections", "signals_ok"),
   ]);
 
@@ -61,6 +63,7 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
     hasShiftWorkStatus &&
     hasShiftPublishedAt &&
     hasShiftWorkScheduleId &&
+    hasWorkScheduleTimeZone &&
     hasInspectionSignals
   ) {
     workforceSchemaReady = true;
@@ -161,6 +164,13 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS work_schedule_id UUID;
       `);
     }
+  }
+
+  if (!hasWorkScheduleTimeZone) {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE employee_work_schedules
+      ADD COLUMN IF NOT EXISTS time_zone TEXT;
+    `);
   }
 
   if (!hasInspectionSignals) {

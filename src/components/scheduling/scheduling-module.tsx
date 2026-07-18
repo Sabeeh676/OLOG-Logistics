@@ -584,7 +584,7 @@ export function SchedulingModule({
         <WorkSchedulesPanel
           initialSchedules={initialWorkSchedules}
           employees={employees}
-          onSchedulesChange={() => void refreshShifts()}
+          onSchedulesChange={refreshShifts}
         />
       )}
 

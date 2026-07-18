@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeZone } from "@/lib/time-zone";
 
 export const createShiftTemplateSchema = z.object({
   name: z.string().min(1).max(120),
@@ -13,6 +14,11 @@ export const createShiftTemplateSchema = z.object({
 
 export const applyShiftTemplateSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  timeZone: z
+    .string()
+    .max(100)
+    .refine(isValidTimeZone, "Use a valid IANA time zone.")
+    .optional(),
   assignedEmployeeId: z.string().uuid().nullable().optional(),
   isOpen: z.boolean().optional(),
 });

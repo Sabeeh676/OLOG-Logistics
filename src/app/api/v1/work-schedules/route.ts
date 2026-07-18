@@ -4,6 +4,7 @@ import { jsonCreated, jsonOk } from "@/lib/api/response";
 import { reconcileUnavailabilityWithWorkSchedules } from "@/lib/availability/prune-work-schedule-conflicts";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import {
+  configureUnzonedWorkSchedules,
   DEFAULT_WEEKS_AHEAD,
   scheduleInclude,
   syncAllActiveWorkSchedules,
@@ -17,12 +18,23 @@ import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
 import { createWorkScheduleSchema } from "@/lib/validations/work-schedules";
+import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
+import { isValidTimeZone } from "@/lib/time-zone";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureWorkforceSchedulingSchema();
+
+    const requestedTimeZone = new URL(request.url).searchParams.get("timeZone");
+    if (requestedTimeZone) {
+      if (!isValidTimeZone(requestedTimeZone)) {
+        throw new ApiError(400, "Invalid time zone.");
+      }
+      await configureUnzonedWorkSchedules(tenantId, requestedTimeZone);
+    }
 
     await syncAllActiveWorkSchedules(tenantId);
 
@@ -43,6 +55,7 @@ export async function POST(request: Request) {
     await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureWorkforceSchedulingSchema();
     const body = createWorkScheduleSchema.parse(await request.json());
 
     await assertEmployeeAssignableToShift(tenantId, body.employeeId);
@@ -56,6 +69,7 @@ export async function POST(request: Request) {
         daysOfWeek: [...new Set(body.daysOfWeek)].sort((a, b) => a - b),
         startMinutes,
         endMinutes,
+        timeZone: body.timeZone ?? "UTC",
         locationName: body.location,
         notes: body.notes,
         weeksAhead: body.weeksAhead ?? DEFAULT_WEEKS_AHEAD,

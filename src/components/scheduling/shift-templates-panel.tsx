@@ -78,6 +78,7 @@ export function ShiftTemplatesPanel({
         method: "POST",
         body: JSON.stringify({
           date: applyDate,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
           assignedEmployeeId: applyEmployeeId || null,
           isOpen: !applyEmployeeId,
         }),

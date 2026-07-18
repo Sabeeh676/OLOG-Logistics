@@ -16,6 +16,7 @@ import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { updateWorkScheduleSchema } from "@/lib/validations/work-schedules";
+import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -24,6 +25,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureWorkforceSchedulingSchema();
     const { id } = await context.params;
     const body = updateWorkScheduleSchema.parse(await request.json());
 
@@ -59,6 +61,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           : undefined,
         startMinutes,
         endMinutes,
+        timeZone: body.timeZone,
         locationName: body.location,
         notes: body.notes,
         weeksAhead: body.weeksAhead,
@@ -88,6 +91,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await requireSchedulingManageAccess();
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
+    await ensureWorkforceSchedulingSchema();
     const { id } = await context.params;
 
     const existing = await prisma.employeeWorkSchedule.findFirst({

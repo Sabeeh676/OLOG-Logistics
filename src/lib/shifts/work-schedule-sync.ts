@@ -3,12 +3,17 @@ import { ApiError } from "@/lib/api/errors";
 import { assertEmployeeAssignableToShift } from "@/lib/shifts/compliance";
 import { findApprovedLeaveConflicts } from "@/lib/leave/service";
 import {
-  applyMinutesToDate,
   DEFAULT_WEEKS_AHEAD,
 } from "@/lib/shifts/work-schedule-types";
 import { prisma } from "@/lib/prisma";
 import { withTenant } from "@/lib/tenant/context";
 import type { Prisma } from "@/generated/prisma/client";
+import {
+  addDaysToDateKey,
+  dateKeyInTimeZone,
+  weekdayForDateKey,
+  zonedDateTimeToUtc,
+} from "@/lib/time-zone";
 
 const scheduleInclude = {
   employee: {
@@ -20,12 +25,6 @@ const scheduleInclude = {
     },
   },
 } as const;
-
-function startOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
 
 /** Generates upcoming shift rows from a permanent weekly schedule. */
 export async function syncGeneratedShiftsForSchedule(
@@ -56,8 +55,9 @@ export async function syncGeneratedShiftsForSchedule(
   }
 
   const now = new Date();
-  const horizon = new Date(now);
-  horizon.setDate(horizon.getDate() + schedule.weeksAhead * 7);
+  const timeZone = schedule.timeZone ?? "UTC";
+  const todayKey = dateKeyInTimeZone(now, timeZone);
+  const finalDayOffset = schedule.weeksAhead * 7;
 
   await db.shift.deleteMany({
     where: {
@@ -69,15 +69,17 @@ export async function syncGeneratedShiftsForSchedule(
   });
 
   let created = 0;
-  const cursor = startOfDay(now);
-
-  while (cursor <= horizon) {
-    if (schedule.daysOfWeek.includes(cursor.getDay())) {
-      const startTime = applyMinutesToDate(cursor, schedule.startMinutes);
-      const endTime = applyMinutesToDate(cursor, schedule.endMinutes);
+  for (let dayOffset = 0; dayOffset <= finalDayOffset; dayOffset += 1) {
+    const dateKey = addDaysToDateKey(todayKey, dayOffset);
+    if (schedule.daysOfWeek.includes(weekdayForDateKey(dateKey))) {
+      const startTime = zonedDateTimeToUtc(
+        dateKey,
+        schedule.startMinutes,
+        timeZone
+      );
+      const endTime = zonedDateTimeToUtc(dateKey, schedule.endMinutes, timeZone);
 
       if (endTime <= now) {
-        cursor.setDate(cursor.getDate() + 1);
         continue;
       }
 
@@ -92,7 +94,6 @@ export async function syncGeneratedShiftsForSchedule(
         endTime
       );
       if (leaveConflicts.length > 0) {
-        cursor.setDate(cursor.getDate() + 1);
         continue;
       }
 
@@ -128,11 +129,36 @@ export async function syncGeneratedShiftsForSchedule(
         created += 1;
       }
     }
-
-    cursor.setDate(cursor.getDate() + 1);
   }
 
   return { created };
+}
+
+/**
+ * Existing schedules predate timezone support. Adopt the first scheduling
+ * manager's browser zone once. The caller then regenerates recurring shifts.
+ */
+export async function configureUnzonedWorkSchedules(
+  tenantId: string,
+  timeZone: string
+): Promise<number> {
+  const schedules = await prisma.employeeWorkSchedule.findMany({
+    where: { tenantId, isActive: true, timeZone: null },
+    select: { id: true },
+  });
+  if (schedules.length === 0) return 0;
+
+  await prisma.employeeWorkSchedule.updateMany({
+    where: {
+      tenantId,
+      isActive: true,
+      id: { in: schedules.map((schedule) => schedule.id) },
+      timeZone: null,
+    },
+    data: { timeZone },
+  });
+
+  return schedules.length;
 }
 
 /** Ensures all active schedules have generated shifts (e.g. on page load). */

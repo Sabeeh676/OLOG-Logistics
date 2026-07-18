@@ -49,6 +49,7 @@ export type WorkScheduleRecord = {
   endTime: string;
   startMinutes: number;
   endMinutes: number;
+  timeZone: string | null;
   location: string | null;
   notes: string | null;
   weeksAhead: number;
@@ -80,6 +81,7 @@ export function serializeWorkSchedule(schedule: {
   daysOfWeek: number[];
   startMinutes: number;
   endMinutes: number;
+  timeZone: string | null;
   locationName: string | null;
   notes: string | null;
   weeksAhead: number;
@@ -102,6 +104,7 @@ export function serializeWorkSchedule(schedule: {
     endTime: formatMinutesAsTime(schedule.endMinutes),
     startMinutes: schedule.startMinutes,
     endMinutes: schedule.endMinutes,
+    timeZone: schedule.timeZone,
     location: schedule.locationName,
     notes: schedule.notes,
     weeksAhead: schedule.weeksAhead,
@@ -110,11 +113,4 @@ export function serializeWorkSchedule(schedule: {
     updatedAt: schedule.updatedAt.toISOString(),
     employee: schedule.employee,
   };
-}
-
-export function applyMinutesToDate(day: Date, minutes: number): Date {
-  const result = new Date(day);
-  result.setHours(0, 0, 0, 0);
-  result.setMinutes(minutes);
-  return result;
 }

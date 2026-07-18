@@ -11,24 +11,12 @@ import {
   serializeShiftTemplate,
   type ShiftTemplateRecord,
 } from "@/lib/shift-templates/types";
+import { zonedDateTimeToUtc } from "@/lib/time-zone";
 
 const templateInclude = {
   location: { select: { name: true } },
   department: { select: { name: true } },
 } as const;
-
-function dateAtMinutes(dateStr: string, minutes: number): Date {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(
-    year,
-    month - 1,
-    day,
-    Math.floor(minutes / 60),
-    minutes % 60,
-    0,
-    0
-  );
-}
 
 export async function listShiftTemplates(
   tenantId: string
@@ -103,6 +91,7 @@ export async function applyShiftTemplate(
   templateId: string,
   input: {
     date: string;
+    timeZone?: string;
     assignedEmployeeId?: string | null;
     isOpen?: boolean;
   }
@@ -117,8 +106,17 @@ export async function applyShiftTemplate(
   }
 
   const assignedEmployeeId = input.assignedEmployeeId ?? null;
-  const startTime = dateAtMinutes(input.date, template.startMinutes);
-  const endTime = dateAtMinutes(input.date, template.endMinutes);
+  const timeZone = input.timeZone ?? "UTC";
+  const startTime = zonedDateTimeToUtc(
+    input.date,
+    template.startMinutes,
+    timeZone
+  );
+  const endTime = zonedDateTimeToUtc(
+    input.date,
+    template.endMinutes,
+    timeZone
+  );
 
   await assertEmployeeAssignableToShift(tenantId, assignedEmployeeId, {
     startTime,

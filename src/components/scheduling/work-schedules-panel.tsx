@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Plus, Repeat, Trash2, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
 import {
@@ -29,6 +29,10 @@ const EMPTY_FORM: WorkScheduleFormValues = {
   weeksAhead: 8,
 };
 
+function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
 export function WorkSchedulesPanel({
   initialSchedules,
   employees,
@@ -44,10 +48,17 @@ export function WorkSchedulesPanel({
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const refreshSchedules = useCallback(async () => {
-    const data = await apiClient<WorkScheduleRecord[]>("/api/v1/work-schedules");
+    const timeZone = browserTimeZone();
+    const data = await apiClient<WorkScheduleRecord[]>(
+      `/api/v1/work-schedules?timeZone=${encodeURIComponent(timeZone)}`
+    );
     setSchedules(data);
     onSchedulesChange?.();
   }, [onSchedulesChange]);
+
+  useEffect(() => {
+    void refreshSchedules();
+  }, [refreshSchedules]);
 
   function openCreate() {
     setEditingId(null);
@@ -103,6 +114,10 @@ export function WorkSchedulesPanel({
         daysOfWeek: form.daysOfWeek,
         startTime: form.startTime,
         endTime: form.endTime,
+        timeZone:
+          (editingId
+            ? schedules.find((schedule) => schedule.id === editingId)?.timeZone
+            : null) ?? browserTimeZone(),
         location: form.location || undefined,
         notes: form.notes || undefined,
         weeksAhead: form.weeksAhead,

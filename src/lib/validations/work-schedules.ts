@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeZone } from "@/lib/time-zone";
 
 const uuid = z.string().uuid();
 
@@ -13,6 +14,11 @@ const workScheduleFields = z.object({
     .min(1, "Select at least one day"),
   startTime: timeString,
   endTime: timeString,
+  timeZone: z
+    .string()
+    .max(100)
+    .refine(isValidTimeZone, "Use a valid IANA time zone.")
+    .optional(),
   location: z.string().optional(),
   notes: z.string().optional(),
   weeksAhead: z.number().int().min(1).max(26).optional(),
