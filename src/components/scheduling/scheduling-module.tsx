@@ -55,7 +55,7 @@ import { toSchedulingWorkOverrides } from "@/lib/scheduling/work-overrides.share
 import {
   mergeAssignedHoursFromShifts,
   type EmployeeHoursSummaryMap,
-} from "@/lib/scheduling/employee-hours-summary";
+} from "@/lib/scheduling/employee-hours-summary.shared";
 import { EmployeeHoursMeta } from "@/components/scheduling/employee-hours-meta";
 import type { WorkScheduleRecord } from "@/lib/shifts/work-schedule-types";
 import type { ShiftTemplateRecord } from "@/lib/shift-templates/types";

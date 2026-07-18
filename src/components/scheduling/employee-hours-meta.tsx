@@ -1,7 +1,7 @@
 import {
   formatWorkedAssignedPair,
   type EmployeeHoursSummary,
-} from "@/lib/scheduling/employee-hours-summary";
+} from "@/lib/scheduling/employee-hours-summary.shared";
 
 type EmployeeHoursMetaProps = {
   summary: EmployeeHoursSummary | null | undefined;

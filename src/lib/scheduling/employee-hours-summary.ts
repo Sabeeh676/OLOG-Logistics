@@ -1,22 +1,25 @@
 import {
   computeDayPunchMetrics,
-  formatMinutesAsHours,
   toDateKey,
 } from "@/lib/attendance/hours";
 import { serializeTimePunch } from "@/lib/attendance/types";
 import { sumShiftHours } from "@/lib/shifts/hours-compliance";
 import { getWeekStart } from "@/lib/shifts/types";
 import { prisma } from "@/lib/prisma";
+import {
+  emptyEmployeeHoursSummary,
+  type EmployeeHoursSummaryMap,
+} from "@/lib/scheduling/employee-hours-summary.shared";
 
-export type EmployeeHoursSummary = {
-  employeeId: string;
-  weekWorkedMinutes: number;
-  weekAssignedMinutes: number;
-  last7WorkedMinutes: number;
-  last7AssignedMinutes: number;
-};
-
-export type EmployeeHoursSummaryMap = Record<string, EmployeeHoursSummary>;
+export type {
+  EmployeeHoursSummary,
+  EmployeeHoursSummaryMap,
+} from "@/lib/scheduling/employee-hours-summary.shared";
+export {
+  formatWorkedAssignedPair,
+  mergeAssignedHoursFromShifts,
+  shiftAssignedMinutes,
+} from "@/lib/scheduling/employee-hours-summary.shared";
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -34,94 +37,6 @@ function hoursToMinutes(hours: number): number {
   return Math.max(0, Math.round(hours * 60));
 }
 
-function emptySummary(employeeId: string): EmployeeHoursSummary {
-  return {
-    employeeId,
-    weekWorkedMinutes: 0,
-    weekAssignedMinutes: 0,
-    last7WorkedMinutes: 0,
-    last7AssignedMinutes: 0,
-  };
-}
-
-/** "37h 37m / 39h" style label for schedule employee rows. */
-export function formatWorkedAssignedPair(
-  workedMinutes: number,
-  assignedMinutes: number
-): string {
-  return `${formatMinutesAsHours(workedMinutes)} / ${formatMinutesAsHours(assignedMinutes)}`;
-}
-
-export function shiftAssignedMinutes(input: {
-  startTime: string | Date;
-  endTime: string | Date;
-  breakMinutes?: number | null;
-}): number {
-  return hoursToMinutes(
-    sumShiftHours([
-      {
-        startTime: new Date(input.startTime),
-        endTime: new Date(input.endTime),
-        breakMinutes: input.breakMinutes ?? 0,
-      },
-    ])
-  );
-}
-
-/**
- * Recompute assigned minutes from in-memory shifts (after schedule edits).
- * Worked minutes are kept from the server-loaded summary.
- */
-export function mergeAssignedHoursFromShifts(
-  employeeIds: string[],
-  summaries: EmployeeHoursSummaryMap,
-  shifts: Array<{
-    assignedEmployeeId: string | null;
-    startTime: string;
-    endTime: string;
-    breakMinutes?: number | null;
-    status: string;
-  }>,
-  now = new Date()
-): EmployeeHoursSummaryMap {
-  const weekStart = getWeekStart(now);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-
-  const last7Start = startOfDay(now);
-  last7Start.setDate(last7Start.getDate() - 6);
-  const last7End = endOfDay(now);
-
-  const next: EmployeeHoursSummaryMap = {};
-  for (const employeeId of employeeIds) {
-    next[employeeId] = {
-      ...(summaries[employeeId] ?? emptySummary(employeeId)),
-      weekAssignedMinutes: 0,
-      last7AssignedMinutes: 0,
-    };
-  }
-
-  for (const shift of shifts) {
-    if (!shift.assignedEmployeeId) continue;
-    if (shift.status === "CANCELLED" || shift.status === "UNASSIGNED") continue;
-
-    const row = next[shift.assignedEmployeeId];
-    if (!row) continue;
-
-    const start = new Date(shift.startTime);
-    const minutes = shiftAssignedMinutes(shift);
-
-    if (start >= weekStart && start < weekEnd) {
-      row.weekAssignedMinutes += minutes;
-    }
-    if (start >= last7Start && start <= last7End) {
-      row.last7AssignedMinutes += minutes;
-    }
-  }
-
-  return next;
-}
-
 /** Server-side worked + assigned hours for current week and last 7 days. */
 export async function loadEmployeeHoursSummaries(
   tenantId: string,
@@ -130,7 +45,7 @@ export async function loadEmployeeHoursSummaries(
 ): Promise<EmployeeHoursSummaryMap> {
   const result: EmployeeHoursSummaryMap = {};
   for (const employeeId of employeeIds) {
-    result[employeeId] = emptySummary(employeeId);
+    result[employeeId] = emptyEmployeeHoursSummary(employeeId);
   }
 
   if (employeeIds.length === 0) {

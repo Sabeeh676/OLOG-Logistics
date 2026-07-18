@@ -5,7 +5,7 @@ import { EmployeeHoursMeta } from "@/components/scheduling/employee-hours-meta";
 import { ShiftConflictStripe } from "@/components/scheduling/shift-conflict-badges";
 import { formatAppMonthDay, formatAppTime, formatAppWeekday } from "@/lib/format/date";
 import type { ScheduleConflict } from "@/lib/scheduling/calendar-overlays";
-import type { EmployeeHoursSummaryMap } from "@/lib/scheduling/employee-hours-summary";
+import type { EmployeeHoursSummaryMap } from "@/lib/scheduling/employee-hours-summary.shared";
 import {
   TIMELINE_END_MINUTES,
   TIMELINE_START_MINUTES,
