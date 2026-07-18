@@ -52,6 +52,11 @@ import {
 } from "@/lib/scheduling/calendar-overlays";
 import type { SchedulingWorkOverrides } from "@/lib/scheduling/work-overrides.shared";
 import { toSchedulingWorkOverrides } from "@/lib/scheduling/work-overrides.shared";
+import {
+  mergeAssignedHoursFromShifts,
+  type EmployeeHoursSummaryMap,
+} from "@/lib/scheduling/employee-hours-summary";
+import { EmployeeHoursMeta } from "@/components/scheduling/employee-hours-meta";
 import type { WorkScheduleRecord } from "@/lib/shifts/work-schedule-types";
 import type { ShiftTemplateRecord } from "@/lib/shift-templates/types";
 import { cn } from "@/lib/utils";
@@ -62,6 +67,7 @@ type SchedulingModuleProps = {
   initialShiftTemplates: ShiftTemplateRecord[];
   employees: AssignableShiftEmployee[];
   employeeRates: Record<string, number>;
+  hoursByEmployeeId: EmployeeHoursSummaryMap;
   locations: { id: string; name: string }[];
   canManage: boolean;
   requireSchedulePublish: boolean;
@@ -133,6 +139,7 @@ export function SchedulingModule({
   initialShiftTemplates,
   employees,
   employeeRates,
+  hoursByEmployeeId: initialHoursByEmployeeId,
   locations,
   canManage,
   requireSchedulePublish,
@@ -250,6 +257,16 @@ export function SchedulingModule({
   );
 
   const weekConflictCount = conflictByShiftId.size;
+
+  const hoursByEmployeeId = useMemo(
+    () =>
+      mergeAssignedHoursFromShifts(
+        employees.map((employee) => employee.id),
+        initialHoursByEmployeeId,
+        shifts
+      ),
+    [employees, initialHoursByEmployeeId, shifts]
+  );
 
   const formConflicts = useMemo(() => {
     if (!form.assignedEmployeeId || !form.startTime || !form.endTime) {
@@ -776,25 +793,68 @@ export function SchedulingModule({
             dayAnchor={dayAnchor}
             employees={employees}
             shifts={weekShifts}
+            hoursByEmployeeId={hoursByEmployeeId}
             conflictByShiftId={conflictByShiftId}
             canManage={canManage}
             hydrated={hydrated}
             onEditShift={openEdit}
           />
         ) : scheduleView === "timeline" ? (
-          <ScheduleTimelineGrid
-            weekDays={weekDays}
-            shifts={weekShifts}
-            overlayBlocks={weekOverlayBlocks}
-            conflictByShiftId={conflictByShiftId}
-            canManage={canManage}
-            hydrated={hydrated}
-            savingShiftId={reschedulingId}
-            onReschedule={rescheduleShift}
-            onEditShift={openEdit}
-          />
+          <>
+            {canManage && employees.length > 0 && (
+              <div className="border-b border-border bg-canvas/40 px-4 py-3">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  Worked / assigned hours (current week & last 7 days)
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {employees.map((employee) => (
+                    <div
+                      key={employee.id}
+                      className="rounded-lg border border-border bg-white px-3 py-2"
+                    >
+                      <p className="truncate text-xs font-semibold text-navy">
+                        {employee.label}
+                      </p>
+                      <EmployeeHoursMeta summary={hoursByEmployeeId[employee.id]} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <ScheduleTimelineGrid
+              weekDays={weekDays}
+              shifts={weekShifts}
+              overlayBlocks={weekOverlayBlocks}
+              conflictByShiftId={conflictByShiftId}
+              canManage={canManage}
+              hydrated={hydrated}
+              savingShiftId={reschedulingId}
+              onReschedule={rescheduleShift}
+              onEditShift={openEdit}
+            />
+          </>
         ) : (
         <div className="grid gap-4 p-4 lg:grid-cols-7">
+          {canManage && employees.length > 0 && (
+            <div className="lg:col-span-7 rounded-lg border border-border bg-white p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                Worked / assigned hours (current week & last 7 days)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {employees.map((employee) => (
+                  <div
+                    key={employee.id}
+                    className="rounded-md border border-border bg-canvas/40 px-3 py-2"
+                  >
+                    <p className="truncate text-xs font-semibold text-navy">
+                      {employee.label}
+                    </p>
+                    <EmployeeHoursMeta summary={hoursByEmployeeId[employee.id]} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {canManage && (
             <p className="lg:col-span-7 text-xs text-muted-foreground">
               Drag a shift card onto another day to move it (time of day is preserved).

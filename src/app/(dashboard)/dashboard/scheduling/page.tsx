@@ -15,6 +15,7 @@ import { reconcileAllTenantWorkSchedules } from "@/lib/availability/prune-work-s
 import { loadSchedulingCalendarContext } from "@/lib/scheduling/calendar-context";
 import { publishDraftShiftsWithClockIns } from "@/lib/scheduling/work-overrides";
 import { listSchedulingEmployees } from "@/lib/scheduling/scheduling-employees";
+import { loadEmployeeHoursSummaries } from "@/lib/scheduling/employee-hours-summary";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import { ensureRosterSchema } from "@/lib/db/ensure-roster-schema";
 import { withPrismaRetry } from "@/lib/prisma";
@@ -94,6 +95,13 @@ export default async function SchedulingPage() {
     ])
   );
 
+  const hoursByEmployeeId = await withPrismaRetry(() =>
+    loadEmployeeHoursSummaries(
+      tenantId,
+      employees.map((employee) => employee.id)
+    )
+  );
+
   return (
     <SchedulingModule
       initialShifts={shifts.map(serializeShift)}
@@ -101,6 +109,7 @@ export default async function SchedulingPage() {
       initialShiftTemplates={shiftTemplates}
       employees={employees.map(toAssignableShiftEmployee)}
       employeeRates={employeeRates}
+      hoursByEmployeeId={hoursByEmployeeId}
       locations={locations}
       canManage={canManage}
       requireSchedulePublish={tenantSettings.requireSchedulePublish}

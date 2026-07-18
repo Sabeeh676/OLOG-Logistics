@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import { EmployeeHoursMeta } from "@/components/scheduling/employee-hours-meta";
 import { ShiftConflictStripe } from "@/components/scheduling/shift-conflict-badges";
 import { formatAppMonthDay, formatAppTime, formatAppWeekday } from "@/lib/format/date";
 import type { ScheduleConflict } from "@/lib/scheduling/calendar-overlays";
+import type { EmployeeHoursSummaryMap } from "@/lib/scheduling/employee-hours-summary";
 import {
   TIMELINE_END_MINUTES,
   TIMELINE_START_MINUTES,
@@ -24,6 +26,7 @@ type ScheduleGanttGridProps = {
   dayAnchor: Date;
   employees: AssignableShiftEmployee[];
   shifts: ShiftRecord[];
+  hoursByEmployeeId: EmployeeHoursSummaryMap;
   conflictByShiftId: Map<string, ScheduleConflict[]>;
   canManage: boolean;
   hydrated: boolean;
@@ -31,8 +34,8 @@ type ScheduleGanttGridProps = {
 };
 
 const UNASSIGNED_ROW_ID = "__unassigned__";
-const DAILY_ROW_HEIGHT = 52;
-const WEEKLY_CELL_MIN_HEIGHT = 56;
+const DAILY_ROW_HEIGHT = 88;
+const WEEKLY_CELL_MIN_HEIGHT = 72;
 
 function shiftsForEmployeeOnDay(
   shifts: ShiftRecord[],
@@ -66,6 +69,7 @@ export function ScheduleGanttGrid({
   dayAnchor,
   employees,
   shifts,
+  hoursByEmployeeId,
   conflictByShiftId,
   canManage,
   hydrated,
@@ -103,7 +107,7 @@ export function ScheduleGanttGrid({
         <div className="min-w-[920px] rounded-lg border border-border">
           <div
             className="grid border-b border-border bg-white"
-            style={{ gridTemplateColumns: `180px repeat(${weekDays.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `210px repeat(${weekDays.length}, minmax(0, 1fr))` }}
           >
             <div className="border-r border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Employee
@@ -130,12 +134,18 @@ export function ScheduleGanttGrid({
             <div
               key={row.id}
               className="grid border-b border-border last:border-b-0"
-              style={{ gridTemplateColumns: `180px repeat(${weekDays.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `210px repeat(${weekDays.length}, minmax(0, 1fr))` }}
             >
               <div className="flex flex-col justify-center border-r border-border bg-canvas/30 px-3 py-2">
                 <p className="truncate text-sm font-medium text-navy">{row.label}</p>
                 {row.code ? (
                   <p className="truncate text-[10px] text-muted-foreground">{row.code}</p>
+                ) : null}
+                {row.id !== UNASSIGNED_ROW_ID ? (
+                  <EmployeeHoursMeta
+                    summary={hoursByEmployeeId[row.id]}
+                    compact
+                  />
                 ) : null}
               </div>
               {weekDays.map((day) => {
@@ -207,7 +217,7 @@ export function ScheduleGanttGrid({
       <div className="min-w-[920px] rounded-lg border border-border">
         <div
           className="grid border-b border-border bg-white"
-          style={{ gridTemplateColumns: "180px 1fr" }}
+          style={{ gridTemplateColumns: "210px 1fr" }}
         >
           <div className="border-r border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Employee
@@ -238,12 +248,18 @@ export function ScheduleGanttGrid({
             <div
               key={row.id}
               className="grid border-b border-border last:border-b-0"
-              style={{ gridTemplateColumns: "180px 1fr" }}
+              style={{ gridTemplateColumns: "210px 1fr" }}
             >
               <div className="flex flex-col justify-center border-r border-border bg-canvas/30 px-3 py-2">
                 <p className="truncate text-sm font-medium text-navy">{row.label}</p>
                 {row.code ? (
                   <p className="truncate text-[10px] text-muted-foreground">{row.code}</p>
+                ) : null}
+                {row.id !== UNASSIGNED_ROW_ID ? (
+                  <EmployeeHoursMeta
+                    summary={hoursByEmployeeId[row.id]}
+                    compact
+                  />
                 ) : null}
               </div>
               <div
