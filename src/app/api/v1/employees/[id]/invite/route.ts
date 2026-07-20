@@ -66,6 +66,9 @@ export async function POST(request: Request, context: RouteContext) {
           tenantName,
           appBaseUrl,
         });
+        if (smsResult.smsError) {
+          smsError = smsResult.smsError;
+        }
       } catch (error) {
         smsError =
           error instanceof Error ? error.message : "SMS delivery failed.";

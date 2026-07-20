@@ -2,6 +2,10 @@ import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { env } from "@/lib/env";
 import { isProductionDeploy } from "@/lib/env/production";
+import {
+  EMAIL_SEND_TIMEOUT_MS,
+  withDeliveryTimeout,
+} from "@/lib/notifications/delivery-timeout";
 
 export type SendEmailInput = {
   to: string | string[];
@@ -19,6 +23,9 @@ function buildTransportOptions(): SMTPTransport.Options {
     host: env.email.smtpHost,
     port: env.email.smtpPort,
     secure: env.email.smtpSecure,
+    connectionTimeout: EMAIL_SEND_TIMEOUT_MS,
+    greetingTimeout: EMAIL_SEND_TIMEOUT_MS,
+    socketTimeout: EMAIL_SEND_TIMEOUT_MS,
   };
 
   if (env.email.smtpUser && env.email.smtpPass) {
@@ -75,12 +82,14 @@ export async function sendEmail(input: SendEmailInput): Promise<void> {
   }
 
   const transport = getLiveTransporter();
-  await transport.sendMail({
-    from: env.email.from,
-    to: recipients.join(", "),
-    subject: input.subject,
-    text: input.text,
-    html: input.html ?? undefined,
+  await withDeliveryTimeout("email", EMAIL_SEND_TIMEOUT_MS, async () => {
+    await transport.sendMail({
+      from: env.email.from,
+      to: recipients.join(", "),
+      subject: input.subject,
+      text: input.text,
+      html: input.html ?? undefined,
+    });
   });
 }
 
@@ -91,7 +100,9 @@ export async function verifyEmailTransport(): Promise<void> {
   }
 
   const transport = getLiveTransporter();
-  await transport.verify();
+  await withDeliveryTimeout("email", EMAIL_SEND_TIMEOUT_MS, async () => {
+    await transport.verify();
+  });
 }
 
 /** Fire-and-forget helper — never blocks the caller on email failures. */

@@ -49,6 +49,7 @@ export async function issueEmployeeSmsTempPassword(input: {
   expiresAt: Date;
   smsSent: boolean;
   normalizedPhone: string;
+  smsError?: string;
 }> {
   const normalizedPhone = normalizePhoneForSms(input.phone);
   if (!normalizedPhone) {
@@ -84,14 +85,26 @@ export async function issueEmployeeSmsTempPassword(input: {
   try {
     smsSent = await sendSms({ to: normalizedPhone, body });
   } catch (error) {
-    throw new ApiError(
-      502,
-      error instanceof Error ? error.message : "Failed to send SMS invite."
-    );
+    const message =
+      error instanceof Error ? error.message : "Failed to send SMS invite.";
+    console.error("[invite:sms]", message);
+    return {
+      tempPassword,
+      expiresAt,
+      smsSent: false,
+      normalizedPhone,
+      smsError: message,
+    };
   }
 
   if (!smsSent && isSmsDeliveryEnabled()) {
-    throw new ApiError(502, "SMS provider did not accept the message.");
+    return {
+      tempPassword,
+      expiresAt,
+      smsSent: false,
+      normalizedPhone,
+      smsError: "SMS provider did not accept the message.",
+    };
   }
 
   return {

@@ -244,28 +244,57 @@ export async function requestForgotPasswordReset(input: {
 
     try {
       const smsSent = await sendSms({ to: normalizedPhone, body });
-      if (!smsSent && isSmsDeliveryEnabled()) {
-        throw new ApiError(502, "SMS provider did not accept the message.");
+      if (smsSent || !isSmsDeliveryEnabled()) {
+        console.info("[forgot-password:sms] sent", {
+          email: candidate.email,
+          to: normalizedPhone,
+        });
+        return { sent: true, channel: "sms" };
       }
-      console.info("[forgot-password:sms] sent", {
+      console.warn("[forgot-password:sms] provider rejected message", {
         email: candidate.email,
         to: normalizedPhone,
       });
-      return { sent: true, channel: "sms" };
     } catch (error) {
       console.error("[forgot-password:sms]", {
         email: candidate.email,
         to: normalizedPhone,
         error,
       });
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      throw new ApiError(
-        502,
-        error instanceof Error ? error.message : "Failed to send SMS."
-      );
     }
+
+    // Soft-fail: try email when SMS timed out / failed (auto or as recovery).
+    if (canDeliverEmail()) {
+      const emailContent = buildPasswordResetEmail({
+        recipientName: employeeName,
+        tenantName,
+        email: candidate.email,
+        tempPassword,
+        loginUrl,
+        expiresAt,
+      });
+
+      try {
+        await sendEmail({
+          to: candidate.email,
+          subject: emailContent.subject,
+          text: emailContent.text,
+          html: emailContent.html,
+        });
+        console.info("[forgot-password:email] fallback-after-sms", {
+          email: candidate.email,
+        });
+        return { sent: true, channel: "email" };
+      } catch (error) {
+        console.error("[forgot-password:email] fallback-after-sms", {
+          email: candidate.email,
+          error,
+        });
+      }
+    }
+
+    // Password was issued; never hang or 502 the public form — generic UI message still applies.
+    return { sent: false };
   }
 
   const emailContent = buildPasswordResetEmail({
@@ -291,12 +320,7 @@ export async function requestForgotPasswordReset(input: {
       email: candidate.email,
       error,
     });
-    if (input.delivery === "email") {
-      throw new ApiError(
-        502,
-        error instanceof Error ? error.message : "Failed to send email."
-      );
-    }
+    // Soft-fail: keep generic success response at the API layer (no user enumeration / no hang).
     return { sent: false };
   }
 }

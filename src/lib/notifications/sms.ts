@@ -1,5 +1,9 @@
 import { env } from "@/lib/env";
 import { isProductionDeploy } from "@/lib/env/production";
+import {
+  SMS_SEND_TIMEOUT_MS,
+  withDeliveryTimeout,
+} from "@/lib/notifications/delivery-timeout";
 
 export type SendSmsInput = {
   to: string;
@@ -43,20 +47,26 @@ export async function sendSms(input: SendSmsInput): Promise<boolean> {
     `${env.sms.twilioAccountSid}:${env.sms.twilioAuthToken}`
   ).toString("base64");
 
-  const response = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${env.sms.twilioAccountSid}/Messages.json`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: input.to,
-        From: env.sms.twilioFromNumber,
-        Body: input.body,
-      }),
-    }
+  const response = await withDeliveryTimeout(
+    "sms",
+    SMS_SEND_TIMEOUT_MS,
+    (signal) =>
+      fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${env.sms.twilioAccountSid}/Messages.json`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${credentials}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            To: input.to,
+            From: env.sms.twilioFromNumber!,
+            Body: input.body,
+          }),
+          signal,
+        }
+      )
   );
 
   if (!response.ok) {
