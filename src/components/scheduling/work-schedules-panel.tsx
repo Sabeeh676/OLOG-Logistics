@@ -4,6 +4,7 @@ import { Pencil, Plus, Repeat, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
+import { formatAppClockTimeRange } from "@/lib/format/date";
 import {
   formatDaysOfWeek,
   WEEKDAY_OPTIONS,
@@ -226,8 +227,8 @@ export function WorkSchedulesPanel({
                     </span>
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {formatDaysOfWeek(schedule.daysOfWeek)} · {schedule.startTime} –{" "}
-                    {schedule.endTime}
+                    {formatDaysOfWeek(schedule.daysOfWeek)} ·{" "}
+                    {formatAppClockTimeRange(schedule.startTime, schedule.endTime)}
                   </p>
                   <p className="mt-1 text-xs font-medium text-sky-800">
                     {shiftTypeShortLabel(schedule.shiftType)}
