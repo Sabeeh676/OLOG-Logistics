@@ -22,23 +22,32 @@ export default async function HrPage() {
   await reconcileEmployeeDocumentReviews(tenantId);
 
   const canManage = session.user.role === "COMPANY_ADMIN";
+  const canManageSops =
+    session.user.role === "COMPANY_ADMIN" ||
+    session.user.role === "SUPERVISOR" ||
+    session.user.role === "SYSTEM_ADMIN";
+  const sopViewerOnly = session.user.role === "EMPLOYEE";
 
   const [requirements, team, employees] = await Promise.all([
-    listOnboardingRequirements(tenantId, false),
-    listTeamOnboardingSummaries(tenantId),
-    prisma.employee.findMany({
-      where: { tenantId, isActive: true },
-      select: { id: true, firstName: true, lastName: true },
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-    }),
+    sopViewerOnly
+      ? Promise.resolve([])
+      : listOnboardingRequirements(tenantId, false),
+    sopViewerOnly ? Promise.resolve([]) : listTeamOnboardingSummaries(tenantId),
+    sopViewerOnly
+      ? Promise.resolve([])
+      : prisma.employee.findMany({
+          where: { tenantId, isActive: true },
+          select: { id: true, firstName: true, lastName: true },
+          orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+        }),
   ]);
 
-  if (requirements.length === 0 && canManage) {
+  if (!sopViewerOnly && requirements.length === 0 && canManage) {
     await ensureDefaultOnboardingRequirements(tenantId);
   }
 
   const refreshedRequirements =
-    requirements.length === 0 && canManage
+    !sopViewerOnly && requirements.length === 0 && canManage
       ? await listOnboardingRequirements(tenantId, false)
       : requirements;
 
@@ -51,6 +60,8 @@ export default async function HrPage() {
         label: formatFullName(row.firstName, row.lastName),
       }))}
       canManage={canManage}
+      canManageSops={canManageSops}
+      sopViewerOnly={sopViewerOnly}
     />
   );
 }

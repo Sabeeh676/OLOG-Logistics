@@ -47,3 +47,10 @@ export const waiveOnboardingItemSchema = z.object({
 export const rejectDocumentSchema = z.object({
   note: z.string().trim().min(1).max(500),
 });
+
+export const createCompanySopSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).optional(),
+  fileName: z.string().trim().min(1).max(255),
+  contentBase64: z.string().min(1),
+});

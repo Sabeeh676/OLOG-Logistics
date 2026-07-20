@@ -310,6 +310,7 @@ model Tenant {
   onboardingRequirements OnboardingRequirement[]
   employeeDocuments       EmployeeDocument[]
   employeeOnboardingItems EmployeeOnboardingItem[]
+  companySops             CompanySop[]
   securityProfiles        SecurityProfile[]
   userWorkforceRoles      UserWorkforceRole[]
   rosterWeeks             RosterWeek[]
@@ -441,6 +442,7 @@ model User {
   payrollExportsAuthored       PayrollExportLog[]   @relation("PayrollExportAuthor")
   uploadedEmployeeDocuments    EmployeeDocument[]   @relation("EmployeeDocumentUploader")
   reviewedEmployeeDocuments    EmployeeDocument[]   @relation("EmployeeDocumentReviewer")
+  uploadedCompanySops          CompanySop[]         @relation("CompanySopUploader")
   schedulingAcknowledgments    SchedulingComplianceAcknowledgment[] @relation("SchedulingAcknowledgedBy")
   waivedOnboardingItems        EmployeeOnboardingItem[] @relation("OnboardingItemWaivedBy")
   publishedRosterWeeks         RosterWeek[]             @relation("RosterWeekPublishedBy")
@@ -907,6 +909,28 @@ model EmployeeDocumentBlob {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("employee_document_blobs")
+}
+
+/// Company-wide SOP PDFs (HR & Documents). Tenant-scoped; not tied to a single employee.
+model CompanySop {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  uploadedByUserId String   @map("uploaded_by_user_id") @db.Uuid
+  title            String
+  description      String?
+  fileName         String   @map("file_name")
+  mimeType         String   @map("mime_type")
+  fileSize         Int      @map("file_size")
+  storagePath      String   @map("storage_path")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy User   @relation("CompanySopUploader", fields: [uploadedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, isActive])
+  @@map("company_sops")
 }
 
 model EmployeeOnboardingItem {

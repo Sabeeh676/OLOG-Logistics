@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   CheckCircle2,
   ClipboardList,
   FileText,
@@ -13,6 +14,7 @@ import { useCallback, useMemo, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
 import type { HrReviewQueueItem } from "@/lib/hr/reconcile-document-reviews";
+import { SopsPanel } from "@/components/hr/sops-panel";
 import { cn } from "@/lib/utils";
 
 type OnboardingRequirement = {
@@ -68,9 +70,11 @@ type HrModuleProps = {
   initialTeam: TeamSummary[];
   employees: { id: string; label: string }[];
   canManage: boolean;
+  canManageSops?: boolean;
+  sopViewerOnly?: boolean;
 };
 
-type TabId = "team" | "review" | "requirements" | "documents";
+type TabId = "team" | "review" | "requirements" | "documents" | "sops";
 
 const REVIEW_STYLES: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-800",
@@ -103,8 +107,10 @@ export function HrModule({
   initialTeam,
   employees,
   canManage,
+  canManageSops = false,
+  sopViewerOnly = false,
 }: HrModuleProps) {
-  const [tab, setTab] = useState<TabId>("team");
+  const [tab, setTab] = useState<TabId>(sopViewerOnly ? "sops" : "team");
   const [requirements, setRequirements] = useState(initialRequirements);
   const [team, setTeam] = useState(initialTeam);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(
@@ -294,12 +300,16 @@ export function HrModule({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-navy">HR & Documents</h1>
+          <h1 className="text-2xl font-bold text-navy">
+            {sopViewerOnly ? "Company SOPs" : "HR & Documents"}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Onboarding checklists, employee document vault, and scheduling gates.
+            {sopViewerOnly
+              ? "Standard operating procedures and company work rules."
+              : "Onboarding checklists, employee document vault, SOPs, and scheduling gates."}
           </p>
         </div>
-        {canManage && requirements.length === 0 && (
+        {canManage && !sopViewerOnly && requirements.length === 0 && (
           <button
             type="button"
             onClick={seedDefaults}
@@ -314,12 +324,17 @@ export function HrModule({
 
       <div className="flex flex-wrap gap-2 border-b border-border pb-2">
         {(
-          [
-            ["team", "Team onboarding"],
-            ["review", "Pending review"],
-            ["requirements", "Requirements"],
-            ["documents", "Document vault"],
-          ] as const
+          (
+            sopViewerOnly
+              ? ([["sops", "SOPs"]] as const)
+              : ([
+                  ["team", "Team onboarding"],
+                  ["review", "Pending review"],
+                  ["requirements", "Requirements"],
+                  ["documents", "Document vault"],
+                  ["sops", "SOPs"],
+                ] as const)
+          )
         ).map(([id, label]) => (
           <button
             key={id}
@@ -328,7 +343,11 @@ export function HrModule({
               setTab(id);
               if (id === "review") {
                 void loadPendingReviews();
-              } else if (id !== "requirements" && selectedEmployeeId) {
+              } else if (
+                id !== "requirements" &&
+                id !== "sops" &&
+                selectedEmployeeId
+              ) {
                 void loadEmployeeDetail(selectedEmployeeId);
               }
             }}
@@ -339,7 +358,14 @@ export function HrModule({
                 : "text-muted-foreground hover:bg-canvas"
             )}
           >
-            {label}
+            {id === "sops" ? (
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5" />
+                {label}
+              </span>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </div>
@@ -750,6 +776,8 @@ export function HrModule({
           </div>
         </div>
       )}
+
+      {tab === "sops" && <SopsPanel canManageSops={canManageSops} />}
     </div>
   );
 }

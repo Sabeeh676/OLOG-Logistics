@@ -135,7 +135,7 @@ export const DASHBOARD_NAV: NavItem[] = [
     label: "HR & Documents",
     href: "/dashboard/hr",
     icon: "folder-lock",
-    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+    roles: ["COMPANY_ADMIN", "SUPERVISOR", "EMPLOYEE"],
   },
   {
     label: "My Onboarding",
@@ -191,6 +191,7 @@ const NAV_LABEL_OVERRIDES: Partial<Record<UserRole, Record<string, string>>> = {
     "/dashboard/tasks": "My Tasks",
     "/dashboard/communications": "Messages",
     "/dashboard/my-onboarding": "Onboarding",
+    "/dashboard/hr": "SOPs",
     "/dashboard/dispatch": "Dispatch Board",
     "/dashboard/scheduling": "Team Scheduling",
   },
@@ -297,6 +298,11 @@ export const DASHBOARD_ACTIONS: Record<UserRole, DashboardAction[]> = {
       href: "/dashboard/my-onboarding",
       label: "Complete Onboarding",
       description: "Upload HR documents and sign required acknowledgments",
+    },
+    {
+      href: "/dashboard/hr",
+      label: "Company SOPs",
+      description: "Read standard operating procedures and company work rules",
     },
   ],
 };
@@ -405,7 +411,7 @@ const ROUTE_PERMISSION_OPTIONS: Record<string, SecurityPermission[]> = {
   "/dashboard/audit": ["audit.view"],
   "/dashboard/marketplace": ["marketplace.manage", "field.marketplace"],
   "/dashboard/communications": ["communications.participate", "communications.post"],
-  "/dashboard/hr": ["hr.manage"],
+  "/dashboard/hr": ["hr.manage", "field.onboarding"],
   "/dashboard/my-onboarding": ["field.onboarding", "hr.manage"],
   "/dashboard/inspections": ["field.inspections", "vehicles.view"],
   "/dashboard/tasks": ["tasks.manage", "field.schedule"],
