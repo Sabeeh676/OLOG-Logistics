@@ -42,6 +42,7 @@ type EmployeesModuleProps = {
 };
 
 const EMPTY_FORM: EmployeeFormValues = {
+  employeeCode: "",
   fullName: "",
   email: "",
   role: "EMPLOYEE",
@@ -205,6 +206,20 @@ export function EmployeesModule({
 
     try {
       const payload = formValuesToPayload(form);
+      const code = form.employeeCode.trim();
+
+      if (!editingId) {
+        if (!/^[A-Za-z0-9]{1,6}$/i.test(code)) {
+          setError("Employee ID must be 1–6 letters or numbers (e.g. 10, 56, AB12).");
+          return;
+        }
+      } else if (
+        code !== editingEmployee?.employeeCode &&
+        !/^[A-Za-z0-9]{1,6}$/i.test(code)
+      ) {
+        setError("Employee ID must be 1–6 letters or numbers (e.g. 10, 56, AB12).");
+        return;
+      }
 
       if (!payload.firstName || !payload.lastName) {
         setError("Full name is required.");
@@ -699,18 +714,33 @@ export function EmployeesModule({
             <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto">
               <div className="space-y-4 p-5">
                 <div>
-                  <label className="block text-sm font-medium text-navy">Employee ID</label>
-                  {editingEmployee ? (
-                    <input
-                      readOnly
-                      value={editingEmployee.employeeCode}
-                      className="mt-1 w-full rounded-lg border border-input bg-canvas/60 px-3 py-2.5 font-mono text-sm text-navy"
-                    />
-                  ) : (
-                    <p className="mt-1 rounded-lg border border-dashed border-border bg-canvas/40 px-3 py-2.5 text-sm text-muted-foreground">
-                      Assigned automatically on save (e.g. EMP-U17001).
-                    </p>
-                  )}
+                  <label htmlFor="employeeCode" className="block text-sm font-medium text-navy">
+                    Employee ID <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="employeeCode"
+                    required
+                    maxLength={
+                      form.employeeCode.length > 6 ? form.employeeCode.length : 6
+                    }
+                    title="1–6 letters or numbers (e.g. 10, 56, AB12)"
+                    value={form.employeeCode}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        employeeCode: e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 6),
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 font-mono text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    placeholder="e.g. 10, 56, AB12"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Up to 6 characters. Letters and numbers allowed
+                    {editingEmployee &&
+                    !/^[A-Za-z0-9]{1,6}$/i.test(editingEmployee.employeeCode)
+                      ? " — replace the old EMP-U ID with a short one when ready."
+                      : "."}
+                  </p>
                 </div>
 
                 <div>

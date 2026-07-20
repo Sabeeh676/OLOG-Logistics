@@ -46,6 +46,7 @@ export type EmployeeActiveRoute = {
 };
 
 export type EmployeeFormValues = {
+  employeeCode: string;
   fullName: string;
   email: string;
   role: Exclude<UserRole, "SYSTEM_ADMIN">;
@@ -222,6 +223,7 @@ export function getEmployeeDisplayStatus(employee: {
 
 export function employeeToFormValues(employee: EmployeeRecord): EmployeeFormValues {
   return {
+    employeeCode: employee.employeeCode,
     fullName: formatFullName(employee.firstName, employee.lastName),
     email: employee.email,
     role: employee.role === "SYSTEM_ADMIN" ? "EMPLOYEE" : employee.role,
@@ -315,7 +317,9 @@ export function serializeEmployee(employee: {
 
 export function formValuesToPayload(values: EmployeeFormValues) {
   const { firstName, lastName } = splitFullName(values.fullName);
+  const employeeCode = values.employeeCode.trim();
   return {
+    ...(employeeCode ? { employeeCode } : {}),
     firstName,
     lastName,
     email: values.email,

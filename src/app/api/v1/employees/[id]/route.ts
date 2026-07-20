@@ -3,6 +3,11 @@ import { jsonOk } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
+import {
+  assertValidEmployeeCode,
+  isValidEmployeeCode,
+  normalizeEmployeeCode,
+} from "@/lib/employees/codes";
 import { serializeEmployee } from "@/lib/employees/types";
 import { employeeActiveRoutesInclude } from "@/lib/employees/queries";
 import { syncUserFromEmployee } from "@/lib/users/provision-user";
@@ -65,10 +70,24 @@ export async function PATCH(request: Request, context: RouteContext) {
       throw new ApiError(404, "Employee not found");
     }
 
+    let nextEmployeeCode: string | undefined;
+    if (body.employeeCode !== undefined) {
+      const normalized = normalizeEmployeeCode(body.employeeCode);
+      const current = normalizeEmployeeCode(existing.employeeCode);
+      if (normalized !== current) {
+        nextEmployeeCode = assertValidEmployeeCode(normalized);
+      } else if (!isValidEmployeeCode(existing.employeeCode)) {
+        // Keep legacy EMP-U* (etc.) unchanged until an admin sets a new short ID.
+        nextEmployeeCode = existing.employeeCode;
+      } else {
+        nextEmployeeCode = normalized;
+      }
+    }
+
     const employee = await prisma.employee.update({
       where: { id },
       data: {
-        employeeCode: body.employeeCode,
+        employeeCode: nextEmployeeCode,
         firstName: body.firstName,
         lastName: body.lastName,
         email: body.email?.trim().toLowerCase(),

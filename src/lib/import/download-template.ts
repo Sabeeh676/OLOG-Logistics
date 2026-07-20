@@ -76,9 +76,9 @@ export const VEHICLE_IMPORT_SAMPLE_ROWS: string[][] = [
     "2026-12-31",
     "1FUJGLDR5CSBA1234",
     "Active",
-    "TRK-101",
+    "OLOG1",
   ],
-  ["Ford", "Transit", "2021", "XYZ9876", "2026-08-01", "", "Active", ""],
+  ["Ford", "Transit", "2021", "XYZ9876", "2026-08-01", "", "Active", "OLOG2"],
 ];
 
 export function downloadVehicleImportTemplate(): void {

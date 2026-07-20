@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeEmployeeCode } from "@/lib/employees/codes";
 
 const uuid = z.string().uuid();
 
@@ -10,8 +11,22 @@ const optionalDateString = z
   .optional()
   .or(z.literal(""));
 
+/** 1–6 alphanumeric Employee IDs (e.g. 10, 56, AB12). Empty → auto-assign. */
+const employeeCodeSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value ? normalizeEmployeeCode(value) : ""))
+  .refine(
+    (value) => value === "" || /^[A-Z0-9]{1,6}$/.test(value),
+    {
+      message:
+        "Employee ID must be 1–6 letters or numbers (e.g. 10, 56, AB12).",
+    }
+  )
+  .transform((value) => (value === "" ? undefined : value));
+
 export const createEmployeeSchema = z.object({
-  employeeCode: z.string().min(1).optional(),
+  employeeCode: employeeCodeSchema.optional(),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   email: z.string().email(),
@@ -30,7 +45,19 @@ export const createEmployeeSchema = z.object({
   certificationAlerts: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const updateEmployeeSchema = createEmployeeSchema.partial();
+export const updateEmployeeSchema = createEmployeeSchema.partial().extend({
+  // On edit, allow keeping a legacy EMP-U* code unchanged; new values must be 1–6 alnum.
+  employeeCode: z
+    .string()
+    .trim()
+    .max(32)
+    .optional()
+    .transform((value) =>
+      value === undefined || value === ""
+        ? undefined
+        : normalizeEmployeeCode(value)
+    ),
+});
 
 export {
   createShiftSchema,

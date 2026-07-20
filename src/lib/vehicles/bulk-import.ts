@@ -7,7 +7,12 @@ import type {
   CsvVehicleRow,
   PreparedVehicleImport,
 } from "@/lib/vehicles/csv-import";
-import { generateUnitNumber, type VehicleStatus } from "@/lib/vehicles/types";
+import {
+  allocateNextVehicleUnitNumber,
+  isValidVehicleUnitNumber,
+  normalizeVehicleUnitNumber,
+} from "@/lib/vehicles/codes";
+import type { VehicleStatus } from "@/lib/vehicles/types";
 
 export type BulkImportResult = {
   fileName?: string;
@@ -167,6 +172,20 @@ export function prepareVehicleImportRows(
       status = mappedStatus;
     }
 
+    let unitNumber: string | undefined;
+    if (row.unitNumber?.trim()) {
+      const normalized = normalizeVehicleUnitNumber(row.unitNumber);
+      if (!isValidVehicleUnitNumber(normalized)) {
+        errors.push({
+          rowNumber,
+          message: `Vehicle ID "${row.unitNumber}" must be 1–6 letters or numbers (e.g. OLOG1).`,
+          raw: row,
+        });
+        return;
+      }
+      unitNumber = normalized;
+    }
+
     prepared.push({
       rowNumber,
       make: row.make,
@@ -176,7 +195,7 @@ export function prepareVehicleImportRows(
       insuranceExpiration,
       vin: row.vin || undefined,
       status,
-      unitNumber: row.unitNumber || undefined,
+      unitNumber,
     });
   });
 
@@ -206,7 +225,9 @@ export async function bulkInsertVehicles(
       .map((vehicle) => vehicle.licensePlate?.trim().toUpperCase())
       .filter((plate): plate is string => Boolean(plate))
   );
-  const existingUnitNumbers = new Set(existingVehicles.map((vehicle) => vehicle.unitNumber));
+  const existingUnitNumbers = new Set(
+    existingVehicles.map((vehicle) => normalizeVehicleUnitNumber(vehicle.unitNumber))
+  );
 
   const seenPlates = new Set<string>();
   const seenUnitNumbers = new Set<string>();
@@ -222,11 +243,12 @@ export async function bulkInsertVehicles(
     }
 
     if (row.unitNumber) {
-      if (existingUnitNumbers.has(row.unitNumber) || seenUnitNumbers.has(row.unitNumber)) {
+      const unitKey = normalizeVehicleUnitNumber(row.unitNumber);
+      if (existingUnitNumbers.has(unitKey) || seenUnitNumbers.has(unitKey)) {
         skippedLicensePlates.push(row.licensePlate);
         continue;
       }
-      seenUnitNumbers.add(row.unitNumber);
+      seenUnitNumbers.add(unitKey);
     }
 
     seenPlates.add(plateKey);
@@ -236,24 +258,29 @@ export async function bulkInsertVehicles(
   let created = 0;
 
   if (toInsert.length > 0) {
-    const result = await prisma.vehicle.createMany({
-      data: toInsert.map((row, index) =>
-        withTenant(tenantId, {
-          unitNumber: row.unitNumber ?? `${generateUnitNumber()}-${row.rowNumber}-${index}`,
-          make: row.make,
-          model: row.model,
-          year: row.year,
-          licensePlate: row.licensePlate,
-          vin: row.vin,
-          status: row.status,
-          insuranceExpiration: row.insuranceExpiration
-            ? new Date(`${row.insuranceExpiration}T00:00:00.000Z`)
-            : undefined,
-        })
-      ),
-      skipDuplicates: true,
+    await prisma.$transaction(async (tx) => {
+      for (const row of toInsert) {
+        const unitNumber = row.unitNumber
+          ? normalizeVehicleUnitNumber(row.unitNumber)
+          : await allocateNextVehicleUnitNumber(tenantId, tx);
+
+        await tx.vehicle.create({
+          data: withTenant(tenantId, {
+            unitNumber,
+            make: row.make,
+            model: row.model,
+            year: row.year,
+            licensePlate: row.licensePlate,
+            vin: row.vin,
+            status: row.status,
+            insuranceExpiration: row.insuranceExpiration
+              ? new Date(`${row.insuranceExpiration}T00:00:00.000Z`)
+              : undefined,
+          }),
+        });
+        created += 1;
+      }
     });
-    created = result.count;
   }
 
   return {

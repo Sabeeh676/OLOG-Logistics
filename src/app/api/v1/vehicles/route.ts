@@ -3,7 +3,10 @@ import { jsonCreated, jsonOk } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { buildInitialVehicleMileageData } from "@/lib/fleet/mileage";
-import { generateUnitNumber } from "@/lib/vehicles/types";
+import {
+  allocateNextVehicleUnitNumber,
+  assertValidVehicleUnitNumber,
+} from "@/lib/vehicles/codes";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId, withTenant } from "@/lib/tenant/context";
@@ -40,6 +43,10 @@ export async function POST(request: Request) {
     await ensureTenantExists(tenantId);
     const body = createVehicleSchema.parse(await request.json());
 
+    const unitNumber = body.unitNumber
+      ? assertValidVehicleUnitNumber(body.unitNumber)
+      : undefined;
+
     const vehicle = await withPrismaRetry(async () => {
       const recordedAt = new Date();
       const mileageData =
@@ -49,7 +56,8 @@ export async function POST(request: Request) {
 
       const created = await prisma.vehicle.create({
         data: withTenant(tenantId, {
-          unitNumber: body.unitNumber ?? generateUnitNumber(),
+          unitNumber:
+            unitNumber ?? (await allocateNextVehicleUnitNumber(tenantId)),
           make: body.make,
           model: body.model,
           year: body.year,

@@ -23,6 +23,7 @@ export type VehicleRecord = {
 };
 
 export type VehicleFormValues = {
+  unitNumber: string;
   make: string;
   model: string;
   year: string;
@@ -179,6 +180,7 @@ export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
     vehicle.baselineMileage ?? vehicle.currentMileage;
 
   return {
+    unitNumber: vehicle.unitNumber,
     make: vehicle.make ?? "",
     model: vehicle.model ?? "",
     year: vehicle.year ? String(vehicle.year) : "",
@@ -191,6 +193,7 @@ export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
   };
 }
 
+/** @deprecated Prefer allocateNextVehicleUnitNumber — kept for rare sync fallbacks. */
 export function generateUnitNumber(): string {
-  return `TRK-${Date.now().toString(36).toUpperCase()}`;
+  return `OLOG${Date.now().toString().slice(-2)}`.slice(0, 6);
 }

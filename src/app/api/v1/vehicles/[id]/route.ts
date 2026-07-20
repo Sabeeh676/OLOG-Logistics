@@ -3,6 +3,11 @@ import { jsonOk } from "@/lib/api/response";
 import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { buildInitialVehicleMileageData } from "@/lib/fleet/mileage";
+import {
+  assertValidVehicleUnitNumber,
+  isValidVehicleUnitNumber,
+  normalizeVehicleUnitNumber,
+} from "@/lib/vehicles/codes";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { requirePermission } from "@/lib/security/require-permission";
@@ -61,6 +66,19 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
+    let nextUnitNumber: string | undefined;
+    if (body.unitNumber !== undefined) {
+      const normalized = normalizeVehicleUnitNumber(body.unitNumber);
+      const current = normalizeVehicleUnitNumber(existing.unitNumber);
+      if (normalized !== current) {
+        nextUnitNumber = assertValidVehicleUnitNumber(normalized);
+      } else if (!isValidVehicleUnitNumber(existing.unitNumber)) {
+        nextUnitNumber = existing.unitNumber;
+      } else {
+        nextUnitNumber = normalized;
+      }
+    }
+
     const mileageData =
       body.baselineMileage != null && existing.baselineMileage == null
         ? buildInitialVehicleMileageData(body.baselineMileage)
@@ -70,7 +88,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       prisma.vehicle.update({
         where: { id },
         data: {
-          unitNumber: body.unitNumber,
+          unitNumber: nextUnitNumber,
           make: body.make,
           model: body.model,
           year: body.year,

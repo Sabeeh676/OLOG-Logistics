@@ -28,6 +28,7 @@ type VehiclesModuleProps = {
 };
 
 const EMPTY_FORM: VehicleFormValues = {
+  unitNumber: "",
   make: "",
   model: "",
   year: "",
@@ -246,6 +247,20 @@ export function VehiclesModule({
       return;
     }
 
+    const unitCode = form.unitNumber.trim();
+    if (!editingId) {
+      if (!/^[A-Za-z0-9]{1,6}$/i.test(unitCode)) {
+        setError("Vehicle ID must be 1–6 letters or numbers (e.g. OLOG1, OLOG2).");
+        return;
+      }
+    } else if (
+      unitCode !== editingVehicle?.unitNumber &&
+      !/^[A-Za-z0-9]{1,6}$/i.test(unitCode)
+    ) {
+      setError("Vehicle ID must be 1–6 letters or numbers (e.g. OLOG1, OLOG2).");
+      return;
+    }
+
     const parsedMiles = form.miles.trim() ? Number.parseInt(form.miles, 10) : undefined;
     if (form.miles.trim() && (parsedMiles == null || Number.isNaN(parsedMiles) || parsedMiles < 0)) {
       setError("Enter a valid whole number for miles.");
@@ -261,6 +276,7 @@ export function VehiclesModule({
 
     try {
       const payload = {
+        unitNumber: unitCode || undefined,
         make: form.make,
         model: form.model,
         year: Number(form.year),
@@ -515,7 +531,7 @@ export function VehiclesModule({
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-canvas/80 text-xs uppercase tracking-wide text-muted-foreground">
-                <th className="px-4 py-3 font-semibold">Unit</th>
+                <th className="px-4 py-3 font-semibold">Vehicle ID</th>
                 <th className="px-4 py-3 font-semibold">Make / Model</th>
                 <th className="px-4 py-3 font-semibold">Year</th>
                 <th className="px-4 py-3 font-semibold">License Plate</th>
@@ -662,6 +678,36 @@ export function VehiclesModule({
 
             <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-y-auto">
               <div className="space-y-4 p-5">
+                <div>
+                  <label htmlFor="unitNumber" className="block text-sm font-medium text-navy">
+                    Vehicle ID <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    id="unitNumber"
+                    required
+                    maxLength={
+                      form.unitNumber.length > 6 ? form.unitNumber.length : 6
+                    }
+                    title="1–6 letters or numbers (e.g. OLOG1, OLOG2)"
+                    value={form.unitNumber}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        unitNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 6),
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 font-mono text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    placeholder="e.g. OLOG1, OLOG2"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Up to 6 characters. Letters and numbers allowed
+                    {editingVehicle &&
+                    !/^[A-Za-z0-9]{1,6}$/i.test(editingVehicle.unitNumber)
+                      ? " — replace the old unit ID with a short one when ready."
+                      : "."}
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="make" className="block text-sm font-medium text-navy">

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidVin, normalizeVin } from "@/lib/vehicles/scan";
+import { normalizeVehicleUnitNumber } from "@/lib/vehicles/codes";
 
 const vehicleStatusEnum = z.enum(["ACTIVE", "OUT_OF_SERVICE", "MAINTENANCE"]);
 
@@ -15,8 +16,18 @@ const vinSchema = z
   .transform((value) => normalizeVin(value))
   .refine(isValidVin, "Enter a valid 17-character VIN");
 
+/** 1–6 alphanumeric Vehicle IDs (e.g. OLOG1, OLOG2). Empty → auto-assign. */
+const unitNumberSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value ? normalizeVehicleUnitNumber(value) : ""))
+  .refine((value) => value === "" || /^[A-Z0-9]{1,6}$/.test(value), {
+    message: "Vehicle ID must be 1–6 letters or numbers (e.g. OLOG1, OLOG2).",
+  })
+  .transform((value) => (value === "" ? undefined : value));
+
 export const createVehicleSchema = z.object({
-  unitNumber: z.string().min(1).optional(),
+  unitNumber: unitNumberSchema.optional(),
   make: z.string().min(1),
   model: z.string().min(1),
   year: z.number().int().min(1900).max(2100),
@@ -30,6 +41,17 @@ export const createVehicleSchema = z.object({
 
 export const updateVehicleSchema = createVehicleSchema.partial().extend({
   vin: vinSchema.optional(),
+  // Allow keeping a legacy unit number unchanged; new values must be 1–6 alnum.
+  unitNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .transform((value) =>
+      value === undefined || value === ""
+        ? undefined
+        : normalizeVehicleUnitNumber(value)
+    ),
 });
 
 export const vehicleLookupSchema = z.object({
