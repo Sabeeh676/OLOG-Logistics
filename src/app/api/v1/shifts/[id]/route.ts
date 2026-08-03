@@ -142,6 +142,7 @@ export async function PATCH(request: Request, context: RouteContext) {
             body.locationId === null ? null : body.locationId ?? undefined,
           locationName: body.location,
           notes: body.notes,
+          shiftType: body.shiftType,
           breakMinutes: body.breakMinutes,
           isOpen:
             isNewAssignment && assignedEmployeeId ? false : body.isOpen,

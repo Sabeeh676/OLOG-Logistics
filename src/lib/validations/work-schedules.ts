@@ -23,7 +23,7 @@ const workScheduleFields = z.object({
   location: z.string().optional(),
   notes: z.string().optional(),
   shiftType: z.enum(WORK_SHIFT_TYPE_VALUES).optional(),
-  weeksAhead: z.number().int().min(1).max(26).optional(),
+  weeksAhead: z.number().int().min(1).max(52).optional(),
 });
 
 export const createWorkScheduleSchema = workScheduleFields.refine(

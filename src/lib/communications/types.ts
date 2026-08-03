@@ -31,6 +31,8 @@ export type ConversationRecord = {
   lastMessageAt: string | null;
   updatedAt: string;
   accentColor: string | null;
+  /** Unread messages for the current user in this conversation. */
+  unreadCount: number;
 };
 
 export type ConversationMemberRecord = {

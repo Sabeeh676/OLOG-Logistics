@@ -7,6 +7,7 @@ import { formatAppMonthDay, formatAppWeekday, formatAppDateRange } from "@/lib/f
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   formatRosterCellLabel,
+  isTrainingBlockType,
   ROSTER_BLOCK_BY_TYPE,
   toRosterWeekStartKey,
   type EmployeeRosterWeekRecord,
@@ -160,7 +161,7 @@ export function MyRosterPanel({
                       )}
                     >
                       {formatRosterCellLabel(assignment!.blockType, assignment!.note)}
-                      {assignment!.blockType === "TRAINING" && assignment!.note ? (
+                      {isTrainingBlockType(assignment!.blockType) && assignment!.note ? (
                         <p className="mt-0.5 truncate font-normal opacity-90">
                           {assignment!.note}
                         </p>

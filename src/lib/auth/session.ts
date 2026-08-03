@@ -229,7 +229,8 @@ export async function touchSession(
 
 export function applySessionCookiesToResponse(
   response: NextResponse,
-  tokens: { token: string; csrfToken: string }
+  tokens: { token: string; csrfToken: string },
+  tenantId?: string | null
 ): void {
   const maxAge = env.auth.sessionTimeoutMinutes * 60;
   response.cookies.set(SESSION_COOKIE, tokens.token, sessionCookieOptions(maxAge));
@@ -238,6 +239,11 @@ export function applySessionCookiesToResponse(
     tokens.csrfToken,
     csrfCookieOptions(maxAge)
   );
+
+  // Keep tenant cookie in sync with session refresh so it does not expire mid-session.
+  if (tenantId) {
+    response.cookies.set(TENANT_COOKIE, tenantId, sessionCookieOptions(maxAge));
+  }
 }
 
 export function clearSessionOnResponse(response: NextResponse): void {

@@ -19,6 +19,7 @@ import type { LateNoShowReportResult } from "@/lib/reports/late-no-show";
 import type { LeaveBalancesReportResult } from "@/lib/reports/leave-balances";
 import type { LeaveTakenReportResult } from "@/lib/reports/leave-taken";
 import type { FleetMaintenanceReportResult } from "@/lib/reports/fleet-maintenance";
+import type { InServiceDaysReportResult } from "@/lib/reports/in-service-days";
 import type { LicenseComplianceReportResult } from "@/lib/reports/license-compliance";
 import {
   MILEAGE_ALERT_BAND_CLASSES,
@@ -49,7 +50,8 @@ type ReportTab =
   | "leave-balances"
   | "license"
   | "document-expiry"
-  | "fleet-maintenance";
+  | "fleet-maintenance"
+  | "in-service-days";
 
 const REPORT_TABS: { value: ReportTab; label: string }[] = [
   { value: "attendance", label: "Attendance Detail" },
@@ -64,6 +66,7 @@ const REPORT_TABS: { value: ReportTab; label: string }[] = [
   { value: "license", label: "License Compliance" },
   { value: "document-expiry", label: "Document Expiry" },
   { value: "fleet-maintenance", label: "Fleet Maintenance" },
+  { value: "in-service-days", label: "In-Service Days" },
 ];
 
 const SNAPSHOT_TABS = new Set<ReportTab>([
@@ -71,6 +74,7 @@ const SNAPSHOT_TABS = new Set<ReportTab>([
   "leave-balances",
   "document-expiry",
   "fleet-maintenance",
+  "in-service-days",
 ]);
 
 type ReportsModuleProps = {
@@ -142,6 +146,8 @@ export function ReportsModule({
     useState<DocumentExpiryReportResponse | null>(null);
   const [fleetMaintenance, setFleetMaintenance] =
     useState<FleetMaintenanceReportResult | null>(null);
+  const [inServiceDays, setInServiceDays] =
+    useState<InServiceDaysReportResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -242,6 +248,13 @@ export function ReportsModule({
     setFleetMaintenance(data);
   }, []);
 
+  const loadInServiceDays = useCallback(async () => {
+    const data = await apiClient<InServiceDaysReportResult>(
+      "/api/v1/reports/in-service-days"
+    );
+    setInServiceDays(data);
+  }, []);
+
   const loadActiveReport = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -258,6 +271,7 @@ export function ReportsModule({
       if (tab === "license") await loadLicense();
       if (tab === "document-expiry") await loadDocumentExpiry();
       if (tab === "fleet-maintenance") await loadFleetMaintenance();
+      if (tab === "in-service-days") await loadInServiceDays();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load report.");
     } finally {
@@ -268,6 +282,7 @@ export function ReportsModule({
     loadAttendanceSummary,
     loadDocumentExpiry,
     loadFleetMaintenance,
+    loadInServiceDays,
     loadLateNoShow,
     loadLabor,
     loadLeaveBalances,
@@ -308,7 +323,9 @@ export function ReportsModule({
                             ? "/api/v1/reports/document-expiry?format=csv"
                             : tab === "fleet-maintenance"
                               ? "/api/v1/reports/fleet-maintenance?format=csv"
-                              : "/api/v1/reports/license-compliance?format=csv";
+                              : tab === "in-service-days"
+                                ? "/api/v1/reports/in-service-days?format=csv"
+                                : "/api/v1/reports/license-compliance?format=csv";
 
       const response = await fetch(path, { credentials: "include" });
       if (!response.ok) {
@@ -753,6 +770,56 @@ export function ReportsModule({
                 {DOCUMENT_EXPIRY_BUCKET_LABELS[row.bucket]}
               </span>,
               row.daysUntilExpiration,
+            ])}
+          />
+        </div>
+      ) : null}
+
+      {tab === "in-service-days" && inServiceDays ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryCard
+              label="Vehicles"
+              value={String(inServiceDays.summary.vehicleCount)}
+            />
+            <SummaryCard
+              label="Total in-service days"
+              value={String(inServiceDays.summary.totalInServiceDays)}
+            />
+            <SummaryCard
+              label="Grounded inactive days"
+              value={String(inServiceDays.summary.totalGroundedInactiveDays)}
+            />
+            <SummaryCard
+              label="Missing in-service date"
+              value={String(inServiceDays.summary.missingInServiceDate)}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            In-service days = days since in-service date (or onboard/received date) minus all
+            days spent in Grounded (inactive). Grouped by vendor in the table.
+          </p>
+          <ReportTable
+            emptyMessage="No vehicles found for this company."
+            headers={[
+              "Unit",
+              "Vendor",
+              "Status",
+              "In-service date",
+              "Lifespan days",
+              "Grounded inactive",
+              "In-service days",
+            ]}
+            rows={inServiceDays.rows.map((row) => [
+              row.unitNumber,
+              row.vendorName || "—",
+              row.statusLabel,
+              row.inServiceAt ? formatAppDate(row.inServiceAt) : "—",
+              row.lifespanDays,
+              row.groundedInactiveDays,
+              <span key={`${row.vehicleId}-isd`} className="font-semibold text-navy">
+                {row.inServiceDays}
+              </span>,
             ])}
           />
         </div>

@@ -19,7 +19,7 @@ export type PreparedVehicleImport = {
   year: number;
   licensePlate: string;
   insuranceExpiration?: string;
-  vin?: string;
+  vin: string;
   status: VehicleStatus;
   unitNumber?: string;
 };

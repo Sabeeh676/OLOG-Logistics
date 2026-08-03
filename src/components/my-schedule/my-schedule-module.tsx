@@ -20,7 +20,7 @@ import {
 } from "@/lib/shifts/types";
 import {
   DEFAULT_SHIFT_TYPE,
-  parseWorkShiftType,
+  parseShiftDutyType,
   shiftTypeShortLabel,
 } from "@/lib/shifts/shift-types";
 import { cn } from "@/lib/utils";
@@ -46,7 +46,7 @@ function normalizeShift(raw: Record<string, unknown>): ShiftRecord {
     locationId: (raw.locationId as string | null) ?? null,
     location: (raw.location as string | null) ?? null,
     notes: (raw.notes as string | null) ?? null,
-    shiftType: parseWorkShiftType(raw.shiftType, DEFAULT_SHIFT_TYPE),
+    shiftType: parseShiftDutyType(raw.shiftType, DEFAULT_SHIFT_TYPE),
     breakMinutes: (raw.breakMinutes as number) ?? 0,
     isOpen: (raw.isOpen as boolean) ?? false,
     publishedAt: (raw.publishedAt as string | null) ?? null,

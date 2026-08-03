@@ -35,6 +35,7 @@ type ScheduleGanttGridProps = {
   canManage: boolean;
   hydrated: boolean;
   onEditShift: (shift: ShiftRecord) => void;
+  onCreateAtCell?: (employeeId: string | null, day: Date) => void;
 };
 
 const UNASSIGNED_ROW_ID = "__unassigned__";
@@ -78,6 +79,7 @@ export function ScheduleGanttGrid({
   canManage,
   hydrated,
   onEditShift,
+  onCreateAtCell,
 }: ScheduleGanttGridProps) {
   const hourMarks = useMemo(() => {
     const marks: number[] = [];
@@ -106,7 +108,9 @@ export function ScheduleGanttGrid({
     return (
       <div className="overflow-x-auto p-4">
         <p className="mb-3 text-xs text-muted-foreground">
-          Gantt view — one row per employee, columns are days. Click a shift to edit.
+          {canManage
+            ? "Click an empty cell to add a shift, or click a shift to edit or delete."
+            : "One row per employee, columns are days. Click a shift for details."}
         </p>
         <div className="min-w-[920px] rounded-lg border border-border">
           <div
@@ -159,11 +163,32 @@ export function ScheduleGanttGrid({
                 return (
                   <div
                     key={`${row.id}-${day.toISOString()}`}
+                    role={canManage && onCreateAtCell ? "button" : undefined}
+                    tabIndex={canManage && onCreateAtCell ? 0 : undefined}
+                    onClick={() => {
+                      if (!canManage || !onCreateAtCell) return;
+                      onCreateAtCell(employeeId, day);
+                    }}
+                    onKeyDown={(event) => {
+                      if (!canManage || !onCreateAtCell) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onCreateAtCell(employeeId, day);
+                      }
+                    }}
                     className={cn(
                       "space-y-1 border-r border-border p-1 last:border-r-0",
-                      isToday(day) && "bg-orange/[0.03]"
+                      isToday(day) && "bg-orange/[0.03]",
+                      canManage &&
+                        onCreateAtCell &&
+                        "cursor-pointer transition-colors hover:bg-muted/40"
                     )}
                     style={{ minHeight: WEEKLY_CELL_MIN_HEIGHT }}
+                    title={
+                      canManage && onCreateAtCell
+                        ? "Click to add a shift for this employee and day"
+                        : undefined
+                    }
                   >
                     {dayShifts.map((shift) => {
                       const start = new Date(shift.startTime);
@@ -174,7 +199,11 @@ export function ScheduleGanttGrid({
                         <button
                           key={shift.id}
                           type="button"
-                          onClick={() => onEditShift(shift)}
+                          data-shift
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEditShift(shift);
+                          }}
                           className={cn(
                             "relative w-full overflow-hidden rounded border bg-white px-1.5 py-1 text-left text-[10px] leading-tight shadow-sm transition-colors hover:bg-muted/40",
                             shift.isDraft ? "border-dashed border-amber-300" : "border-orange/30",
@@ -208,6 +237,11 @@ export function ScheduleGanttGrid({
                         </button>
                       );
                     })}
+                    {canManage && dayShifts.length === 0 ? (
+                      <p className="px-1 py-2 text-center text-[10px] text-muted-foreground/70">
+                        + Add
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}
@@ -225,7 +259,7 @@ export function ScheduleGanttGrid({
         <span className="font-medium text-navy">
           {formatAppWeekday(dayAnchor)}, {formatAppMonthDay(dayAnchor)}
         </span>
-        .
+        {canManage ? ". Click an empty row to add a shift." : "."}
       </p>
       <div className="min-w-[920px] rounded-lg border border-border">
         <div
@@ -276,8 +310,31 @@ export function ScheduleGanttGrid({
                 ) : null}
               </div>
               <div
-                className="relative border-r border-border bg-white"
+                role={canManage && onCreateAtCell && activeDay ? "button" : undefined}
+                tabIndex={canManage && onCreateAtCell && activeDay ? 0 : undefined}
+                onClick={() => {
+                  if (!canManage || !onCreateAtCell || !activeDay) return;
+                  onCreateAtCell(employeeId, activeDay);
+                }}
+                onKeyDown={(event) => {
+                  if (!canManage || !onCreateAtCell || !activeDay) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onCreateAtCell(employeeId, activeDay);
+                  }
+                }}
+                className={cn(
+                  "relative border-r border-border bg-white",
+                  canManage &&
+                    onCreateAtCell &&
+                    "cursor-pointer transition-colors hover:bg-muted/30"
+                )}
                 style={{ height: DAILY_ROW_HEIGHT }}
+                title={
+                  canManage && onCreateAtCell
+                    ? "Click to add a shift for this employee"
+                    : undefined
+                }
               >
                 {hourMarks.map((minutes) => {
                   const left = ((minutes - TIMELINE_START_MINUTES) / TIMELINE_TOTAL_MINUTES) * 100;
@@ -299,7 +356,11 @@ export function ScheduleGanttGrid({
                     <button
                       key={shift.id}
                       type="button"
-                      onClick={() => onEditShift(shift)}
+                      data-shift
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEditShift(shift);
+                      }}
                       className={cn(
                         "absolute top-1 bottom-1 overflow-hidden rounded border bg-white px-1.5 py-0.5 text-left text-[10px] leading-tight shadow-sm transition-colors hover:bg-muted/40",
                         shift.isDraft ? "border-dashed border-amber-300" : "border-orange/30",

@@ -1,6 +1,18 @@
 "use client";
 
-import { Calendar, ChevronLeft, ChevronRight, Copy, Pencil, Plus, Send, X } from "lucide-react";
+import {
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { apiClient, ApiClientError } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
@@ -28,6 +40,8 @@ import {
   type ShiftRecord,
 } from "@/lib/shifts/types";
 import {
+  DEFAULT_SHIFT_TYPE,
+  SHIFT_DUTY_TYPES,
   shiftTypeClasses,
   shiftTypeShortLabel,
 } from "@/lib/shifts/shift-types";
@@ -43,7 +57,6 @@ import { ShiftTemplatesPanel } from "@/components/scheduling/shift-templates-pan
 import { ScheduleTimelineGrid } from "@/components/scheduling/schedule-timeline-grid";
 import { ScheduleGanttGrid } from "@/components/scheduling/schedule-gantt-grid";
 import { SchedulePublishDialog } from "@/components/scheduling/schedule-publish-dialog";
-import { RosterBoard } from "@/components/scheduling/roster-board";
 import {
   ShiftConflictBadges,
   ShiftConflictStripe,
@@ -97,10 +110,11 @@ const EMPTY_FORM: ShiftFormValues = {
   locationId: "",
   location: "",
   notes: "",
+  shiftType: DEFAULT_SHIFT_TYPE,
 };
 
-function defaultFormValues(): ShiftFormValues {
-  const start = new Date();
+function defaultFormValues(day?: Date, employeeId?: string | null): ShiftFormValues {
+  const start = day ? new Date(day) : new Date();
   start.setMinutes(0, 0, 0);
   start.setHours(9);
   const end = new Date(start);
@@ -110,6 +124,8 @@ function defaultFormValues(): ShiftFormValues {
     ...EMPTY_FORM,
     startTime: toDateTimeLocalValue(start),
     endTime: toDateTimeLocalValue(end),
+    assignedEmployeeId: employeeId ?? "",
+    shiftType: DEFAULT_SHIFT_TYPE,
   };
 }
 
@@ -175,9 +191,11 @@ export function SchedulingModule({
   const [publishingWeek, setPublishingWeek] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [scheduleView, setScheduleView] = useState<"gantt" | "timeline" | "cards">("gantt");
-  const [boardMode, setBoardMode] = useState<"shifts" | "roster">("shifts");
   const [ganttScope, setGanttScope] = useState<"day" | "week">("week");
+  const [deleting, setDeleting] = useState(false);
   const [dayAnchor, setDayAnchor] = useState(() => new Date(initialWeekAnchor));
+  const [employeeQuery, setEmployeeQuery] = useState("");
+  const [recurringOpen, setRecurringOpen] = useState(false);
   const [draggingShiftId, setDraggingShiftId] = useState<string | null>(null);
   const [dropTargetDay, setDropTargetDay] = useState<string | null>(null);
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
@@ -196,6 +214,15 @@ export function SchedulingModule({
     end.setDate(end.getDate() + 7);
     return end;
   }, [weekStart]);
+
+  const filteredEmployees = useMemo(() => {
+    const query = employeeQuery.trim().toLowerCase();
+    if (!query) return employees;
+    return employees.filter((employee) => {
+      const haystack = `${employee.label} ${employee.employeeCode}`.toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [employeeQuery, employees]);
 
   const weekShifts = useMemo(
     () =>
@@ -313,6 +340,14 @@ export function SchedulingModule({
     setPanelOpen(true);
   }
 
+  function openCreateAtCell(employeeId: string | null, day: Date) {
+    if (!canManage) return;
+    setEditingId(null);
+    setForm(defaultFormValues(day, employeeId));
+    setError("");
+    setPanelOpen(true);
+  }
+
   function openEdit(shift: ShiftRecord) {
     const latest = shifts.find((row) => row.id === shift.id) ?? shift;
     setEditingId(latest.id);
@@ -329,6 +364,7 @@ export function SchedulingModule({
       locationId: form.locationId || null,
       location: form.location.trim() || undefined,
       notes: form.notes.trim() || undefined,
+      shiftType: form.shiftType,
     };
   }
 
@@ -337,6 +373,27 @@ export function SchedulingModule({
     setEditingId(null);
     setForm(EMPTY_FORM);
     setError("");
+    setDeleting(false);
+  }
+
+  async function deleteShift() {
+    if (!editingId || !canManage) return;
+    const confirmed = window.confirm(
+      "Delete this shift? It will be cancelled and removed from the schedule."
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setDeleting(true);
+    try {
+      await apiClient(`/api/v1/shifts/${editingId}`, { method: "DELETE" });
+      await refreshShifts();
+      closePanel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete shift.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function saveShift(
@@ -634,8 +691,7 @@ export function SchedulingModule({
           <button
             type="button"
             onClick={openCreate}
-            disabled={boardMode === "roster"}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground transition-colors hover:bg-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground transition-colors hover:bg-orange-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2"
           >
             <Plus className="h-4 w-4" />
             Create Shift
@@ -643,84 +699,134 @@ export function SchedulingModule({
         )}
       </div>
 
-      <div className="inline-flex rounded-lg border border-border p-0.5">
-        <button
-          type="button"
-          onClick={() => setBoardMode("shifts")}
-          className={cn(
-            "rounded-md px-4 py-2 text-sm font-medium",
-            boardMode === "shifts"
-              ? "bg-navy text-white"
-              : "text-muted-foreground hover:bg-muted"
-          )}
-        >
-          Shift schedule
-        </button>
-        <button
-          type="button"
-          onClick={() => setBoardMode("roster")}
-          className={cn(
-            "rounded-md px-4 py-2 text-sm font-medium",
-            boardMode === "roster"
-              ? "bg-navy text-white"
-              : "text-muted-foreground hover:bg-muted"
-          )}
-        >
-          Roster board
-        </button>
+      <p className="text-xs text-muted-foreground">
+        {canManage
+          ? "One schedule for the week — click a day/employee cell to add a shift, set duty type (Parcel, Training, Off, etc.), then publish when ready."
+          : "Team schedule for the selected week."}
+      </p>
+
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={employeeQuery}
+          onChange={(e) => setEmployeeQuery(e.target.value)}
+          placeholder="Filter employees…"
+          className="w-full rounded-lg border border-border bg-white py-2 pl-9 pr-3 text-sm text-navy placeholder:text-muted-foreground focus:border-orange focus:outline-none focus:ring-1 focus:ring-orange"
+        />
       </div>
-
-      {boardMode === "roster" ? (
-        <RosterBoard
-          employees={employees}
-          canManage={canManage}
-          initialWeekAnchor={weekAnchor.toISOString()}
-        />
-      ) : (
-        <>
-      {canManage && (
-        <WorkSchedulesPanel
-          initialSchedules={initialWorkSchedules}
-          employees={employees}
-          onSchedulesChange={refreshShifts}
-        />
-      )}
-
-      {canManage && (
-        <ShiftTemplatesPanel
-          initialTemplates={initialShiftTemplates}
-          locations={locations}
-          employees={employees}
-          weekAnchor={weekAnchor.toISOString()}
-          onShiftCreated={() => void refreshShifts()}
-        />
-      )}
+      {employeeQuery.trim() ? (
+        <p className="text-xs text-muted-foreground">
+          Showing {filteredEmployees.length} of {employees.length} employees
+        </p>
+      ) : null}
 
       <div className="rounded-xl border border-border bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-orange" />
-            <div>
-              <h3 className="text-lg font-semibold text-navy">Weekly Schedule</h3>
+        <div className="flex flex-col gap-3 border-b border-border p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-orange" />
+              <div>
+                <h3 className="text-lg font-semibold text-navy">Weekly Schedule</h3>
+                {canManage && (
+                  <p className="text-xs text-muted-foreground">
+                    Scheduled labor: ${weekLaborCost.toFixed(2)}
+                  </p>
+                )}
+                {canManage && requireSchedulePublish && weekDraftCount > 0 && (
+                  <p className="text-xs text-amber-700">
+                    {weekDraftCount} draft shift{weekDraftCount === 1 ? "" : "s"} — not visible to employees until published.
+                  </p>
+                )}
+                {canManage && weekConflictCount > 0 && (
+                  <p className="text-xs text-red-700">
+                    {weekConflictCount} shift{weekConflictCount === 1 ? "" : "s"} conflict with leave or unavailability.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canManage && requireSchedulePublish && (
+                <button
+                  type="button"
+                  onClick={() => setPublishDialogOpen(true)}
+                  disabled={publishingWeek || weekDraftCount === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {publishingWeek
+                    ? "Publishing…"
+                    : `Publish week${weekDraftCount > 0 ? ` (${weekDraftCount})` : ""}`}
+                </button>
+              )}
               {canManage && (
-                <p className="text-xs text-muted-foreground">
-                  Scheduled labor: ${weekLaborCost.toFixed(2)}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => void copyPreviousWeek()}
+                  disabled={copyingWeek}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-navy hover:bg-muted disabled:opacity-60"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copyingWeek ? "Copying…" : "Copy prev week"}
+                </button>
               )}
-              {canManage && requireSchedulePublish && weekDraftCount > 0 && (
-                <p className="text-xs text-amber-700">
-                  {weekDraftCount} draft shift{weekDraftCount === 1 ? "" : "s"} — not visible to employees until published.
-                </p>
-              )}
-              {canManage && weekConflictCount > 0 && (
-                <p className="text-xs text-red-700">
-                  {weekConflictCount} shift{weekConflictCount === 1 ? "" : "s"} conflict with leave or unavailability.
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (scheduleView === "gantt" && ganttScope === "day") {
+                    const prev = new Date(dayAnchor);
+                    prev.setDate(prev.getDate() - 1);
+                    setDayAnchor(prev);
+                    return;
+                  }
+                  const prev = new Date(weekAnchor);
+                  prev.setDate(prev.getDate() - 7);
+                  setWeekAnchor(prev);
+                }}
+                className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
+                aria-label="Previous period"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="min-w-[10rem] text-center text-sm font-medium text-navy">
+                {scheduleView === "gantt" && ganttScope === "day"
+                  ? formatAppDateRange(dayAnchor, dayAnchor)
+                  : weekLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (scheduleView === "gantt" && ganttScope === "day") {
+                    const next = new Date(dayAnchor);
+                    next.setDate(next.getDate() + 1);
+                    setDayAnchor(next);
+                    return;
+                  }
+                  const next = new Date(weekAnchor);
+                  next.setDate(next.getDate() + 7);
+                  setWeekAnchor(next);
+                }}
+                className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
+                aria-label="Next period"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const today = new Date();
+                  setWeekAnchor(today);
+                  setDayAnchor(today);
+                }}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-navy hover:bg-muted"
+              >
+                Today
+              </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {canManage && (
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <span className="text-xs font-medium text-muted-foreground">View</span>
               <div className="inline-flex rounded-lg border border-border p-0.5">
                 <button
                   type="button"
@@ -732,7 +838,7 @@ export function SchedulingModule({
                       : "text-muted-foreground hover:bg-muted"
                   )}
                 >
-                  Gantt
+                  Board
                 </button>
                 <button
                   type="button"
@@ -759,112 +865,36 @@ export function SchedulingModule({
                   Cards
                 </button>
               </div>
-            )}
-            {canManage && scheduleView === "gantt" && (
-              <div className="inline-flex rounded-lg border border-border p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setGanttScope("week")}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium",
-                    ganttScope === "week"
-                      ? "bg-orange text-white"
-                      : "text-muted-foreground hover:bg-muted"
-                  )}
-                >
-                  Week
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGanttScope("day")}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium",
-                    ganttScope === "day"
-                      ? "bg-orange text-white"
-                      : "text-muted-foreground hover:bg-muted"
-                  )}
-                >
-                  Day
-                </button>
-              </div>
-            )}
-            {canManage && requireSchedulePublish && (
-              <button
-                type="button"
-                onClick={() => setPublishDialogOpen(true)}
-                disabled={publishingWeek || weekDraftCount === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {publishingWeek
-                  ? "Publishing…"
-                  : `Push updates${weekDraftCount > 0 ? ` (${weekDraftCount})` : ""}`}
-              </button>
-            )}
-            {canManage && (
-              <button
-                type="button"
-                onClick={() => void copyPreviousWeek()}
-                disabled={copyingWeek}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-navy hover:bg-muted disabled:opacity-60"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copyingWeek ? "Copying…" : "Copy prev week"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (scheduleView === "gantt" && ganttScope === "day") {
-                  const prev = new Date(dayAnchor);
-                  prev.setDate(prev.getDate() - 1);
-                  setDayAnchor(prev);
-                  return;
-                }
-                const prev = new Date(weekAnchor);
-                prev.setDate(prev.getDate() - 7);
-                setWeekAnchor(prev);
-              }}
-              className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
-              aria-label="Previous period"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-[10rem] text-center text-sm font-medium text-navy">
-              {scheduleView === "gantt" && ganttScope === "day"
-                ? formatAppDateRange(dayAnchor, dayAnchor)
-                : weekLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                if (scheduleView === "gantt" && ganttScope === "day") {
-                  const next = new Date(dayAnchor);
-                  next.setDate(next.getDate() + 1);
-                  setDayAnchor(next);
-                  return;
-                }
-                const next = new Date(weekAnchor);
-                next.setDate(next.getDate() + 7);
-                setWeekAnchor(next);
-              }}
-              className="rounded-lg border border-border p-2 text-muted-foreground hover:bg-muted"
-              aria-label="Next period"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const today = new Date();
-                setWeekAnchor(today);
-                setDayAnchor(today);
-              }}
-              className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-navy hover:bg-muted"
-            >
-              Today
-            </button>
-          </div>
+              {scheduleView === "gantt" && (
+                <div className="inline-flex rounded-lg border border-border p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setGanttScope("week")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium",
+                      ganttScope === "week"
+                        ? "bg-orange text-white"
+                        : "text-muted-foreground hover:bg-muted"
+                    )}
+                  >
+                    Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGanttScope("day")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium",
+                      ganttScope === "day"
+                        ? "bg-orange text-white"
+                        : "text-muted-foreground hover:bg-muted"
+                    )}
+                  >
+                    Day
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {scheduleView === "gantt" ? (
@@ -872,70 +902,29 @@ export function SchedulingModule({
             scope={ganttScope}
             weekDays={weekDays}
             dayAnchor={dayAnchor}
-            employees={employees}
+            employees={filteredEmployees}
             shifts={weekShifts}
             hoursByEmployeeId={hoursByEmployeeId}
             conflictByShiftId={conflictByShiftId}
             canManage={canManage}
             hydrated={hydrated}
             onEditShift={openEdit}
+            onCreateAtCell={canManage ? openCreateAtCell : undefined}
           />
         ) : scheduleView === "timeline" ? (
-          <>
-            {canManage && employees.length > 0 && (
-              <div className="border-b border-border bg-canvas/40 px-4 py-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  Worked / assigned hours (current week & last 7 days)
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {employees.map((employee) => (
-                    <div
-                      key={employee.id}
-                      className="rounded-lg border border-border bg-white px-3 py-2"
-                    >
-                      <p className="truncate text-xs font-semibold text-navy">
-                        {employee.label}
-                      </p>
-                      <EmployeeHoursMeta summary={hoursByEmployeeId[employee.id]} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <ScheduleTimelineGrid
-              weekDays={weekDays}
-              shifts={weekShifts}
-              overlayBlocks={weekOverlayBlocks}
-              conflictByShiftId={conflictByShiftId}
-              canManage={canManage}
-              hydrated={hydrated}
-              savingShiftId={reschedulingId}
-              onReschedule={rescheduleShift}
-              onEditShift={openEdit}
-            />
-          </>
+          <ScheduleTimelineGrid
+            weekDays={weekDays}
+            shifts={weekShifts}
+            overlayBlocks={weekOverlayBlocks}
+            conflictByShiftId={conflictByShiftId}
+            canManage={canManage}
+            hydrated={hydrated}
+            savingShiftId={reschedulingId}
+            onReschedule={rescheduleShift}
+            onEditShift={openEdit}
+          />
         ) : (
         <div className="grid gap-4 p-4 lg:grid-cols-7">
-          {canManage && employees.length > 0 && (
-            <div className="lg:col-span-7 rounded-lg border border-border bg-white p-3">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                Worked / assigned hours (current week & last 7 days)
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {employees.map((employee) => (
-                  <div
-                    key={employee.id}
-                    className="rounded-md border border-border bg-canvas/40 px-3 py-2"
-                  >
-                    <p className="truncate text-xs font-semibold text-navy">
-                      {employee.label}
-                    </p>
-                    <EmployeeHoursMeta summary={hoursByEmployeeId[employee.id]} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
           {canManage && (
             <p className="lg:col-span-7 text-xs text-muted-foreground">
               Drag a shift card onto another day to move it (time of day is preserved).
@@ -982,12 +971,26 @@ export function SchedulingModule({
                 )}
               >
                 <div className="mb-3 border-b border-border pb-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {formatAppWeekday(day)}
-                  </p>
-                  <p className={cn("text-sm font-semibold", isToday ? "text-orange" : "text-navy")}>
-                    {formatAppMonthDay(day)}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {formatAppWeekday(day)}
+                      </p>
+                      <p className={cn("text-sm font-semibold", isToday ? "text-orange" : "text-navy")}>
+                        {formatAppMonthDay(day)}
+                      </p>
+                    </div>
+                    {canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => openCreateAtCell(null, day)}
+                        className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold text-navy hover:bg-white"
+                        title="Add shift on this day"
+                      >
+                        + Add
+                      </button>
+                    ) : null}
+                  </div>
                   {canManage && leaveCount > 0 && (
                     <p className="mt-0.5 text-[10px] font-medium text-violet-700">
                       {leaveCount} on leave
@@ -1250,6 +1253,47 @@ export function SchedulingModule({
         </div>
       </div>
 
+      {canManage && (
+        <div className="rounded-xl border border-border bg-white shadow-sm">
+          <button
+            type="button"
+            onClick={() => setRecurringOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+          >
+            <div>
+              <h3 className="text-sm font-semibold text-navy">
+                Recurring schedules & templates
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Permanent weekly patterns and quick-apply shift templates
+              </p>
+            </div>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                recurringOpen && "rotate-180"
+              )}
+            />
+          </button>
+          {recurringOpen && (
+            <div className="space-y-4 border-t border-border p-4">
+              <ShiftTemplatesPanel
+                initialTemplates={initialShiftTemplates}
+                locations={locations}
+                employees={filteredEmployees}
+                weekAnchor={weekAnchor.toISOString()}
+                onShiftCreated={() => void refreshShifts()}
+              />
+              <WorkSchedulesPanel
+                initialSchedules={initialWorkSchedules}
+                employees={filteredEmployees}
+                onSchedulesChange={refreshShifts}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {panelOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <button
@@ -1300,6 +1344,32 @@ export function SchedulingModule({
                     onChange={(e) => setForm({ ...form, endTime: e.target.value })}
                     className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="shiftType" className="mb-1.5 block text-sm font-medium text-navy">
+                    Duty type
+                  </label>
+                  <select
+                    id="shiftType"
+                    value={form.shiftType}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        shiftType: e.target.value as ShiftFormValues["shiftType"],
+                      })
+                    }
+                    className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  >
+                    {SHIFT_DUTY_TYPES.map((type) => (
+                      <option key={type.value} value={type.value}>
+                        {type.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Same duty labels as the former roster board (Parcel, Training, Off, etc.).
+                  </p>
                 </div>
 
                 <div>
@@ -1436,21 +1506,34 @@ export function SchedulingModule({
                 {error && <p className="text-sm text-destructive">{error}</p>}
               </div>
 
-              <div className="mt-auto flex gap-3 border-t border-border p-5">
-                <button
-                  type="button"
-                  onClick={closePanel}
-                  className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-navy hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground hover:bg-orange-hover disabled:opacity-60"
-                >
-                  {saving ? "Saving…" : editingId ? "Save Shift" : "Create Shift"}
-                </button>
+              <div className="mt-auto space-y-3 border-t border-border p-5">
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={closePanel}
+                    className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-navy hover:bg-muted"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving || deleting}
+                    className="flex-1 rounded-lg bg-orange px-4 py-2.5 text-sm font-semibold text-orange-foreground hover:bg-orange-hover disabled:opacity-60"
+                  >
+                    {saving ? "Saving…" : editingId ? "Save Shift" : "Create Shift"}
+                  </button>
+                </div>
+                {editingId && canManage ? (
+                  <button
+                    type="button"
+                    onClick={() => void deleteShift()}
+                    disabled={saving || deleting}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    {deleting ? "Deleting…" : "Delete shift"}
+                  </button>
+                ) : null}
               </div>
             </form>
           </div>
@@ -1526,8 +1609,6 @@ export function SchedulingModule({
         onClose={() => setPublishDialogOpen(false)}
         onPublish={(employeeIds) => void publishScheduleUpdates(employeeIds)}
       />
-        </>
-      )}
     </div>
   );
 }

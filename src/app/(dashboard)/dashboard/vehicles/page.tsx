@@ -1,6 +1,7 @@
 import { VehiclesModule } from "@/components/vehicles/vehicles-module";
 import { enforceRoles } from "@/lib/auth/guards";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
+import { ensureVehicleSchema } from "@/lib/db/ensure-vehicle-schema";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { serializeVehicle } from "@/lib/vehicles/types";
 
@@ -21,6 +22,7 @@ export default async function FleetVehiclesPage() {
   }
 
   await ensureTenantExists(tenantId);
+  await ensureVehicleSchema();
 
   const vehicles = await withPrismaRetry(() =>
     prisma.vehicle.findMany({

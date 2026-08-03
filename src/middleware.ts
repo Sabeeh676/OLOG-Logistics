@@ -21,7 +21,7 @@ import {
   isTenantExemptApi,
   isValidUuid,
 } from "@/lib/auth/middleware-utils";
-import { CSRF_COOKIE } from "@/lib/auth/constants";
+import { CSRF_COOKIE, TENANT_COOKIE } from "@/lib/auth/constants";
 import {
   applySessionCookiesToResponse,
   clearSessionOnResponse,
@@ -53,6 +53,16 @@ async function withRefreshedSession(
 ): Promise<NextResponse> {
   const tokens = await touchSession(session, request.cookies.get(CSRF_COOKIE)?.value);
   if (!tokens) {
+    // API clients must receive JSON — never an HTML login redirect (breaks response.json()).
+    if (request.nextUrl.pathname.startsWith("/api/")) {
+      const unauthorized = NextResponse.json(
+        { error: "Session expired. Please sign in again." },
+        { status: 401 }
+      );
+      clearSessionOnResponse(unauthorized);
+      return applySecurityHeaders(unauthorized);
+    }
+
     const expired = applySecurityHeaders(
       NextResponse.redirect(new URL("/login", request.url))
     );
@@ -60,7 +70,12 @@ async function withRefreshedSession(
     return expired;
   }
 
-  applySessionCookiesToResponse(response, tokens);
+  // Prefer JWT tenant; fall back to selected-company cookie (system admin).
+  const tenantToRefresh =
+    session.user.tenantId ??
+    request.cookies.get(TENANT_COOKIE)?.value ??
+    null;
+  applySessionCookiesToResponse(response, tokens, tenantToRefresh);
   return response;
 }
 
@@ -142,10 +157,23 @@ export async function middleware(request: NextRequest) {
     const effectiveTenantId = headerTenantId ?? tenantId;
 
     if (!effectiveTenantId) {
+      if (!session) {
+        return finalizeApiResponse(
+          request,
+          NextResponse.json(
+            { error: "Session expired. Please sign in again." },
+            { status: 401 }
+          )
+        );
+      }
+
       return finalizeApiResponse(
         request,
         NextResponse.json(
-          { error: "Missing x-tenant-id header or tenant session" },
+          {
+            error:
+              "No company context on this session. Sign out and sign back in, or pick a company if you are a system admin.",
+          },
           { status: 400 }
         )
       );

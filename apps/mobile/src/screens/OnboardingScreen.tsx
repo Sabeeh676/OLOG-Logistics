@@ -92,7 +92,17 @@ export function OnboardingScreen({ token, tenantId, user }: OnboardingScreenProp
             title: requirementTitle,
             category:
               category &&
-              ["TAX", "ID", "CONTRACT", "CERTIFICATION", "POLICY", "OTHER"].includes(category)
+              [
+                "TAX",
+                "ID",
+                "CONTRACT",
+                "CERTIFICATION",
+                "POLICY",
+                "DRIVER_LICENSE_FRONT",
+                "DRIVER_LICENSE_BACK",
+                "SSN_CARD",
+                "OTHER",
+              ].includes(category)
                 ? category
                 : "OTHER",
             fileName: asset.fileName ?? "document.jpg",

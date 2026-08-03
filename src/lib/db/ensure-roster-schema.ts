@@ -39,6 +39,9 @@ async function ensureRosterBlockTypeValues(): Promise<void> {
     "STANDARD_PARCEL",
     "BACKUP",
     "TRAINING",
+    "TRAINEE_OR",
+    "TRAINER_OR",
+    "TRAINING_CL",
     "OFF",
     "UNAVAILABLE",
     "DISPATCH",
@@ -53,6 +56,9 @@ async function ensureRosterBlockTypeValues(): Promise<void> {
           'STANDARD_PARCEL',
           'BACKUP',
           'TRAINING',
+          'TRAINEE_OR',
+          'TRAINER_OR',
+          'TRAINING_CL',
           'OFF',
           'UNAVAILABLE',
           'DISPATCH'
@@ -75,12 +81,13 @@ async function ensureRosterBlockTypeValues(): Promise<void> {
 
 /** Idempotent DDL for dispatcher roster board (Netlify-safe). */
 export async function ensureRosterSchema(): Promise<void> {
-  if (rosterSchemaReady) {
-    return;
-  }
-
   try {
+    // Always refresh enum values so new schedule reasons deploy safely.
     await ensureRosterBlockTypeValues();
+
+    if (rosterSchemaReady) {
+      return;
+    }
 
     const hasWeekStatus = await enumValueExists("RosterWeekStatus", "DRAFT");
     if (!hasWeekStatus) {
@@ -144,8 +151,13 @@ export async function ensureRosterSchema(): Promise<void> {
         ON roster_assignments (tenant_id, roster_week_id);
     `);
 
+    if (!(await tableExists("roster_weeks"))) {
+      throw new Error("Failed to create roster_weeks table.");
+    }
+
     rosterSchemaReady = true;
   } catch (error) {
     console.error("[ensure-roster-schema]", error);
+    throw error;
   }
 }

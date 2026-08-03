@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { FileText, Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { DriverLicenseUploads } from "@/components/employees/driver-license-uploads";
 import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
+import { formatEmployeeDocumentCategory } from "@/lib/hr/document-categories";
 import {
   formatOnboardingStatus,
   getOnboardingStatusBadge,
@@ -157,6 +159,10 @@ export function EmployeeHrPanel({ employee, onClose }: EmployeeHrPanelProps) {
               </section>
 
               <section>
+                <DriverLicenseUploads employeeId={employee.id} />
+              </section>
+
+              <section>
                 <h4 className="text-sm font-semibold text-navy">Document vault</h4>
                 {documents.length === 0 ? (
                   <p className="mt-2 text-sm text-muted-foreground">No documents on file.</p>
@@ -170,7 +176,8 @@ export function EmployeeHrPanel({ employee, onClose }: EmployeeHrPanelProps) {
                         <div>
                           <p className="font-medium text-navy">{doc.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {doc.category} · {(doc.fileSize / 1024).toFixed(0)} KB
+                            {formatEmployeeDocumentCategory(doc.category)} ·{" "}
+                            {(doc.fileSize / 1024).toFixed(0)} KB
                           </p>
                         </div>
                         <a

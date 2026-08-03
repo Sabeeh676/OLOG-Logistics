@@ -51,3 +51,30 @@ export function applyNavOrder<T extends { href: string }>(
     })
     .map(({ item }) => item);
 }
+
+/**
+ * Applies a new order for the items currently visible in the sidebar
+ * while preserving relative positions of hidden (role/module-gated) hrefs.
+ */
+export function mergeVisibleNavOrder(
+  fullOrder: string[],
+  visibleOrdered: string[]
+): string[] {
+  const configurable = new Set(fullOrder);
+  const visibleConfigurable = visibleOrdered.filter((href) =>
+    configurable.has(href)
+  );
+  const visibleSet = new Set(visibleConfigurable);
+  const result: string[] = [];
+  let visibleIndex = 0;
+
+  for (const href of fullOrder) {
+    if (visibleSet.has(href)) {
+      result.push(visibleConfigurable[visibleIndex++]!);
+    } else {
+      result.push(href);
+    }
+  }
+
+  return result;
+}

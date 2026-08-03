@@ -11,12 +11,15 @@ import {
   isInsuranceExpired,
   isInsuranceExpiringSoon,
   serializeVehicle,
+  statusNeedsReason,
   VEHICLE_STATUS_LABELS,
+  VEHICLE_STATUS_OPTIONS,
   vehicleToFormValues,
   type VehicleFormValues,
   type VehicleRecord,
   type VehicleStatus,
 } from "@/lib/vehicles/types";
+import type { VehicleStatusHistoryRecord } from "@/lib/vehicles/status-history";
 import { cn } from "@/lib/utils";
 import { isValidVin, normalizeVin } from "@/lib/vehicles/scan";
 import { downloadVehicleImportTemplate } from "@/lib/import/download-template";
@@ -34,13 +37,18 @@ const EMPTY_FORM: VehicleFormValues = {
   year: "",
   licensePlate: "",
   status: "ACTIVE",
+  statusReason: "",
+  statusStartAt: "",
+  statusEndAt: "",
+  onboardedAt: "",
+  offboardedAt: "",
+  inServiceAt: "",
+  vendorName: "",
   insuranceExpiration: "",
   vin: "",
   maintenanceProfileId: "",
   miles: "",
 };
-
-const STATUS_OPTIONS: VehicleStatus[] = ["ACTIVE", "OUT_OF_SERVICE", "MAINTENANCE"];
 
 function normalizeVehicle(raw: Record<string, unknown>): VehicleRecord {
   return serializeVehicle({
@@ -51,8 +59,14 @@ function normalizeVehicle(raw: Record<string, unknown>): VehicleRecord {
     model: (raw.model as string | null) ?? null,
     year: (raw.year as number | null) ?? null,
     licensePlate: (raw.licensePlate as string | null) ?? null,
-    vin: (raw.vin as string | null) ?? null,
+    vin: (raw.vin as string) || "",
     status: raw.status as VehicleStatus,
+    statusReason: (raw.statusReason as string | null) ?? null,
+    statusStartAt: raw.statusStartAt ? new Date(raw.statusStartAt as string) : null,
+    statusEndAt: raw.statusEndAt ? new Date(raw.statusEndAt as string) : null,
+    onboardedAt: raw.onboardedAt ? new Date(raw.onboardedAt as string) : null,
+    offboardedAt: raw.offboardedAt ? new Date(raw.offboardedAt as string) : null,
+    vendorName: (raw.vendorName as string | null) ?? null,
     insuranceExpiration: raw.insuranceExpiration
       ? new Date(raw.insuranceExpiration as string)
       : null,
@@ -85,6 +99,9 @@ export function VehiclesModule({
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [statusHistory, setStatusHistory] = useState<VehicleStatusHistoryRecord[]>(
+    []
+  );
   const csvInputRef = useRef<HTMLInputElement>(null);
   const [vehicleQr, setVehicleQr] = useState<{
     dataUrl: string;
@@ -115,6 +132,8 @@ export function VehiclesModule({
         vehicle.model ?? "",
         vehicle.licensePlate ?? "",
         vehicle.vin ?? "",
+        vehicle.vendorName ?? "",
+        vehicle.statusReason ?? "",
         VEHICLE_STATUS_LABELS[vehicle.status],
       ]
         .join(" ")
@@ -156,6 +175,7 @@ export function VehiclesModule({
     void loadMaintenanceProfiles();
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setStatusHistory([]);
     setVehicleQr(null);
     setError("");
     setPanelOpen(true);
@@ -165,6 +185,7 @@ export function VehiclesModule({
     void loadMaintenanceProfiles();
     setEditingId(vehicle.id);
     setForm(vehicleToFormValues(vehicle));
+    setStatusHistory([]);
     setVehicleQr(null);
     setError("");
     setPanelOpen(true);
@@ -173,12 +194,18 @@ export function VehiclesModule({
     )
       .then((data) => setVehicleQr(data))
       .catch(() => setVehicleQr(null));
+    void apiClient<VehicleStatusHistoryRecord[]>(
+      `/api/v1/vehicles/${vehicle.id}/status-history`
+    )
+      .then((rows) => setStatusHistory(rows))
+      .catch(() => setStatusHistory([]));
   }
 
   function closePanel() {
     setPanelOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setStatusHistory([]);
     setVehicleQr(null);
     setSaveNotice("");
     setError("");
@@ -272,6 +299,16 @@ export function VehiclesModule({
       return;
     }
 
+    if (!form.statusReason.trim()) {
+      setError("Enter a note explaining this vehicle state.");
+      return;
+    }
+
+    if (statusNeedsReason(form.status) && !form.statusStartAt) {
+      setError("Enter the status start date.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -282,6 +319,13 @@ export function VehiclesModule({
         year: Number(form.year),
         licensePlate: form.licensePlate,
         status: form.status,
+        statusReason: form.statusReason.trim(),
+        statusStartAt: form.statusStartAt || "",
+        statusEndAt: form.statusEndAt || "",
+        onboardedAt: form.onboardedAt || "",
+        offboardedAt: form.offboardedAt || "",
+        inServiceAt: form.inServiceAt || "",
+        vendorName: form.vendorName.trim() || "",
         insuranceExpiration: form.insuranceExpiration || undefined,
         vin: normalizedVin,
         maintenanceProfileId: form.maintenanceProfileId || null,
@@ -316,12 +360,21 @@ export function VehiclesModule({
   }
 
   async function handleDeactivate(id: string) {
-    if (!confirm("Deactivate this vehicle? It will be marked out of service.")) {
+    const note = window.prompt(
+      "Enter a note for deactivating this vehicle (out of service):",
+      "Vehicle deactivated / sold / returned"
+    );
+    if (note == null) return;
+    if (!note.trim()) {
+      alert("A note is required when deactivating a vehicle.");
       return;
     }
 
     try {
-      await apiClient(`/api/v1/vehicles/${id}`, { method: "DELETE" });
+      await apiClient(`/api/v1/vehicles/${id}`, {
+        method: "DELETE",
+        body: JSON.stringify({ note: note.trim() }),
+      });
       await refreshVehicles();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to deactivate vehicle");
@@ -528,7 +581,7 @@ export function VehiclesModule({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-sm">
+          <table className="w-full min-w-[1100px] text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-canvas/80 text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-3 font-semibold">Vehicle ID</th>
@@ -538,6 +591,7 @@ export function VehiclesModule({
                 <th className="px-4 py-3 font-semibold">VIN</th>
                 <th className="px-4 py-3 font-semibold">Inspection</th>
                 <th className="px-4 py-3 font-semibold">Insurance Exp.</th>
+                <th className="px-4 py-3 font-semibold">Vendor</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 {canManage && (
                   <th className="px-4 py-3 font-semibold text-right">Actions</th>
@@ -548,7 +602,7 @@ export function VehiclesModule({
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canManage ? 9 : 8}
+                    colSpan={canManage ? 10 : 9}
                     className="px-4 py-12 text-center text-muted-foreground"
                   >
                     {vehicles.length === 0 ? (
@@ -612,6 +666,9 @@ export function VehiclesModule({
                           {formatDate(vehicle.insuranceExpiration)}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {vehicle.vendorName || "—"}
+                      </td>
                       <td className="px-4 py-3">
                         <span
                           className={cn(
@@ -621,6 +678,22 @@ export function VehiclesModule({
                         >
                           {compliance.label}
                         </span>
+                        {vehicle.statusReason ? (
+                          <p className="mt-1 max-w-[12rem] truncate text-xs text-muted-foreground">
+                            {vehicle.statusReason}
+                          </p>
+                        ) : null}
+                        {(vehicle.onboardedAt || vehicle.offboardedAt) && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {vehicle.onboardedAt
+                              ? `On ${formatDate(vehicle.onboardedAt)}`
+                              : null}
+                            {vehicle.onboardedAt && vehicle.offboardedAt ? " · " : null}
+                            {vehicle.offboardedAt
+                              ? `Off ${formatDate(vehicle.offboardedAt)}`
+                              : null}
+                          </p>
+                        )}
                       </td>
                       {canManage && (
                         <td className="px-4 py-3">
@@ -700,11 +773,12 @@ export function VehiclesModule({
                     placeholder="e.g. OLOG1, OLOG2"
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Up to 6 characters. Letters and numbers allowed
+                    Fleet label (OLOG1…). Can be reused after a vehicle is deactivated or
+                    sold — VIN keeps the old record.
                     {editingVehicle &&
                     !/^[A-Za-z0-9]{1,6}$/i.test(editingVehicle.unitNumber)
-                      ? " — replace the old unit ID with a short one when ready."
-                      : "."}
+                      ? " Replace the old unit ID with a short one when ready."
+                      : ""}
                   </p>
                 </div>
 
@@ -784,12 +858,133 @@ export function VehiclesModule({
                     }
                     className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
                   >
-                    {STATUS_OPTIONS.map((status) => (
+                    {VEHICLE_STATUS_OPTIONS.map((status) => (
                       <option key={status} value={status}>
                         {VEHICLE_STATUS_LABELS[status]}
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label htmlFor="statusReason" className="block text-sm font-medium text-navy">
+                    State change note <span className="text-destructive">*</span>
+                  </label>
+                  <textarea
+                    id="statusReason"
+                    required
+                    rows={2}
+                    value={form.statusReason}
+                    onChange={(e) => setForm({ ...form, statusReason: e.target.value })}
+                    placeholder="Explain this state (new vehicle, operational, grounded, etc.)"
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  />
+                </div>
+
+                {statusNeedsReason(form.status) ? (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="statusStartAt" className="block text-sm font-medium text-navy">
+                        Status start date <span className="text-destructive">*</span>
+                      </label>
+                      <input
+                        id="statusStartAt"
+                        type="date"
+                        required
+                        value={form.statusStartAt}
+                        onChange={(e) => setForm({ ...form, statusStartAt: e.target.value })}
+                        className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="statusEndAt" className="block text-sm font-medium text-navy">
+                        Status end date
+                      </label>
+                      <input
+                        id="statusEndAt"
+                        type="date"
+                        value={form.statusEndAt}
+                        onChange={(e) => setForm({ ...form, statusEndAt: e.target.value })}
+                        className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="onboardedAt" className="block text-sm font-medium text-navy">
+                      Received / onboard date
+                    </label>
+                    <input
+                      id="onboardedAt"
+                      type="date"
+                      value={form.onboardedAt}
+                      onChange={(e) => setForm({ ...form, onboardedAt: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="inServiceAt" className="block text-sm font-medium text-navy">
+                      In-service date
+                    </label>
+                    <input
+                      id="inServiceAt"
+                      type="date"
+                      value={form.inServiceAt}
+                      onChange={(e) => setForm({ ...form, inServiceAt: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="offboardedAt" className="block text-sm font-medium text-navy">
+                    Out-of-service / offboard date
+                  </label>
+                  <input
+                    id="offboardedAt"
+                    type="date"
+                    value={form.offboardedAt}
+                    onChange={(e) => setForm({ ...form, offboardedAt: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  />
+                </div>
+
+                {editingId && statusHistory.length > 0 ? (
+                  <div className="rounded-lg border border-border bg-canvas/40 p-3">
+                    <p className="text-sm font-semibold text-navy">State history</p>
+                    <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
+                      {statusHistory.map((row) => (
+                        <li
+                          key={row.id}
+                          className="rounded-md border border-border bg-white px-2.5 py-2 text-xs"
+                        >
+                          <p className="font-medium text-navy">
+                            {row.statusLabel}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              · {formatDate(row.startedAt)}
+                              {row.endedAt ? ` → ${formatDate(row.endedAt)}` : " → current"}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">{row.note}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                <div>
+                  <label htmlFor="vendorName" className="block text-sm font-medium text-navy">
+                    Vendor name
+                  </label>
+                  <input
+                    id="vendorName"
+                    value={form.vendorName}
+                    onChange={(e) => setForm({ ...form, vendorName: e.target.value })}
+                    placeholder="e.g. Penske, Ryder, Enterprise"
+                    className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  />
                 </div>
 
                 <div>
@@ -807,7 +1002,8 @@ export function VehiclesModule({
                     placeholder="17-character VIN"
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Required for VIN barcode scans during driver inspections.
+                    Permanent fleet key. Required for inspection scans and keeps history when
+                    an OLOG# is reused on a new vehicle.
                   </p>
                 </div>
 

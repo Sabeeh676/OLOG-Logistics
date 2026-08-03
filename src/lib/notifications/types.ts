@@ -21,5 +21,9 @@ export type NotificationItem = {
 
 export type NotificationListResult = {
   unreadCount: number;
+  /** Unread chat messages (for Communications sidebar / chat alerts). */
+  messageUnreadCount: number;
+  /** Unread company announcements. */
+  announcementUnreadCount: number;
   notifications: NotificationItem[];
 };

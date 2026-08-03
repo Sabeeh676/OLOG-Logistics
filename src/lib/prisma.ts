@@ -14,7 +14,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /** Increment when the Prisma schema changes (new models/fields/enums). */
-const PRISMA_CLIENT_SCHEMA_REVISION = 38;
+const PRISMA_CLIENT_SCHEMA_REVISION = 42;
 
 const PRISMA_OPERATION_TIMEOUT_MS = 15_000;
 
@@ -190,6 +190,8 @@ function isStalePrismaClient(client: PrismaClient): boolean {
     !("employeeOnboardingItem" in client) ||
     !("employeeDocumentBlob" in client) ||
     !("companySop" in client) ||
+    !("rosterWeek" in client) ||
+    !("rosterAssignment" in client) ||
     !securityProfileModelsReady(client) ||
     !employeeShiftSupportsWorkStatus(client) ||
     !routeSupportsWorkStatus(client) ||
@@ -234,6 +236,12 @@ function recreatePrismaClient(): PrismaClient {
   });
   void import("@/lib/db/ensure-roster-schema").then((mod) => {
     mod.resetRosterSchemaCache();
+  });
+  void import("@/lib/db/ensure-vehicle-schema").then((mod) => {
+    mod.resetVehicleSchemaCache();
+  });
+  void import("@/lib/db/ensure-hr-documents-schema").then((mod) => {
+    mod.resetHrDocumentsSchemaCache();
   });
 
   return client;

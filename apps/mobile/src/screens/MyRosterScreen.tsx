@@ -32,6 +32,21 @@ const BLOCK_STYLES: Record<
   },
   BACKUP: { backgroundColor: "#dbeafe", color: "#1e3a8a", label: "Backup" },
   TRAINING: { backgroundColor: "#ffedd5", color: "#9a3412", label: "Training" },
+  TRAINEE_OR: {
+    backgroundColor: "#fef3c7",
+    color: "#78350f",
+    label: "Trainee OR",
+  },
+  TRAINER_OR: {
+    backgroundColor: "#ffedd5",
+    color: "#7c2d12",
+    label: "Trainer OR",
+  },
+  TRAINING_CL: {
+    backgroundColor: "#ecfccb",
+    color: "#365314",
+    label: "Training CL",
+  },
   DISPATCH: { backgroundColor: "#fce7f3", color: "#831843", label: "Dispatch" },
   OFF: { backgroundColor: "#fee2e2", color: "#991b1b", label: "Off" },
   UNAVAILABLE: {
@@ -40,6 +55,15 @@ const BLOCK_STYLES: Record<
     label: "Unavailable",
   },
 };
+
+function isTrainingBlockType(blockType: string): boolean {
+  return (
+    blockType === "TRAINING" ||
+    blockType === "TRAINEE_OR" ||
+    blockType === "TRAINER_OR" ||
+    blockType === "TRAINING_CL"
+  );
+}
 
 type MyRosterScreenProps = {
   token: string;
@@ -75,10 +99,11 @@ function formatCellLabel(
   blockType: string,
   note: string | null
 ): string {
-  if (blockType === "TRAINING" && note?.trim()) {
-    return `TRAINING/${note.trim()}`;
+  const label = BLOCK_STYLES[blockType]?.label ?? blockType;
+  if (isTrainingBlockType(blockType) && note?.trim()) {
+    return `${label.toUpperCase()}/${note.trim()}`;
   }
-  return BLOCK_STYLES[blockType]?.label.toUpperCase() ?? blockType;
+  return label.toUpperCase();
 }
 
 export function MyRosterScreen({
@@ -220,7 +245,7 @@ export function MyRosterScreen({
                     <Text style={[styles.blockText, { color: blockStyle.color }]}>
                       {formatCellLabel(assignment.blockType, assignment.note)}
                     </Text>
-                    {assignment.blockType === "TRAINING" && assignment.note ? (
+                    {isTrainingBlockType(assignment.blockType) && assignment.note ? (
                       <Text style={[styles.blockNote, { color: blockStyle.color }]}>
                         {assignment.note}
                       </Text>

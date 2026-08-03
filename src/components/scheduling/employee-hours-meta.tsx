@@ -1,7 +1,5 @@
-import {
-  formatWorkedAssignedPair,
-  type EmployeeHoursSummary,
-} from "@/lib/scheduling/employee-hours-summary.shared";
+import { formatMinutesAsHours } from "@/lib/attendance/hours";
+import type { EmployeeHoursSummary } from "@/lib/scheduling/employee-hours-summary.shared";
 import {
   PAYDAY_WEEK_OT_THRESHOLD_HOURS,
   PAYDAY_WEEK_OT_THRESHOLD_MINUTES,
@@ -21,14 +19,8 @@ export function EmployeeHoursMeta({
 }: EmployeeHoursMetaProps) {
   if (!summary) return null;
 
-  const week = formatWorkedAssignedPair(
-    summary.weekWorkedMinutes,
-    summary.weekAssignedMinutes
-  );
-  const last7 = formatWorkedAssignedPair(
-    summary.last7WorkedMinutes,
-    summary.last7AssignedMinutes
-  );
+  const assignedLabel = formatMinutesAsHours(summary.weekAssignedMinutes);
+  const workedLabel = formatMinutesAsHours(summary.weekWorkedMinutes);
 
   const atOrOver40 =
     summary.weekAssignedMinutes >= PAYDAY_WEEK_OT_THRESHOLD_MINUTES;
@@ -42,29 +34,24 @@ export function EmployeeHoursMeta({
           ? "mt-0.5 space-y-0.5 text-[10px] leading-tight"
           : "mt-1 space-y-0.5 text-[11px] leading-tight"
       }
-      title="Worked hours / assigned hours"
+      title={`Worked ${workedLabel} · Assigned ${assignedLabel} this week. Last 7 days assigned: ${formatMinutesAsHours(summary.last7AssignedMinutes)}.`}
     >
-      <p>
-        <span className="text-muted-foreground">Week: </span>
+      <p className="flex flex-wrap items-baseline gap-x-1.5">
         <span
           className={cn(
-            "font-medium",
-            atOrOver40 ? "text-amber-800" : "text-sky-700"
+            "font-semibold",
+            atOrOver60
+              ? "text-red-700"
+              : atOrOver40
+                ? "text-amber-800"
+                : "text-navy"
           )}
         >
-          {week}
+          {assignedLabel}
         </span>
-      </p>
-      <p>
-        <span className="text-muted-foreground">Last 7d: </span>
-        <span
-          className={cn(
-            "font-medium",
-            atOrOver60 ? "text-red-700" : "text-sky-700"
-          )}
-        >
-          {last7}
-        </span>
+        <span className="text-muted-foreground">assigned</span>
+        <span className="text-muted-foreground">·</span>
+        <span className="text-muted-foreground">{workedLabel} worked</span>
       </p>
       {atOrOver40 && (
         <p
@@ -73,7 +60,7 @@ export function EmployeeHoursMeta({
             compact ? "text-[9px]" : "text-[10px]"
           )}
         >
-          ≥{PAYDAY_WEEK_OT_THRESHOLD_HOURS}h scheduled this week
+          ≥{PAYDAY_WEEK_OT_THRESHOLD_HOURS}h this week
         </p>
       )}
       {atOrOver60 && (
@@ -83,7 +70,7 @@ export function EmployeeHoursMeta({
             compact ? "text-[9px]" : "text-[10px]"
           )}
         >
-          {ROLLING_7_DAY_MAX_HOURS}h rolling max reached — no more hours
+          {ROLLING_7_DAY_MAX_HOURS}h rolling max
         </p>
       )}
     </div>

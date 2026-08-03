@@ -30,6 +30,7 @@ import {
   chatAccentDotStyle,
   chatAccentStyles,
 } from "@/lib/communications/chat-colors";
+import { useSharedNotifications } from "@/components/layout/notifications-context";
 import { usePolling } from "@/hooks/use-polling";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +90,7 @@ export function CommunicationsModule({
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const searchParams = useSearchParams();
   const deepLinkHandled = useRef(false);
+  const { refreshUnreadCount } = useSharedNotifications();
 
   const activeContact = useMemo(
     () => contacts.find((contact) => contact.employeeId === activeContactId) ?? null,
@@ -103,6 +105,15 @@ export function CommunicationsModule({
   const messageableContacts = useMemo(
     () => contacts.filter((contact) => contact.canMessage && contact.userId),
     [contacts]
+  );
+
+  const totalChatUnread = useMemo(
+    () =>
+      conversations.reduce(
+        (sum, conversation) => sum + (conversation.unreadCount ?? 0),
+        0
+      ),
+    [conversations]
   );
 
   const refreshAnnouncements = useCallback(async () => {
@@ -120,18 +131,31 @@ export function CommunicationsModule({
     setConversations(data);
   }, []);
 
-  const markUnreadMessagesRead = useCallback(async (loaded: MessageRecord[]) => {
-    const unread = loaded.filter(
-      (message) => !message.isMine && !message.readByMe && !message.id.startsWith("temp-")
-    );
-    await Promise.all(
-      unread.map((message) =>
-        apiClient(`/api/v1/communications/messages/${message.id}/read`, {
-          method: "POST",
-        }).catch(() => undefined)
-      )
-    );
-  }, []);
+  const markUnreadMessagesRead = useCallback(
+    async (conversationId: string, loaded: MessageRecord[]) => {
+      const unread = loaded.filter(
+        (message) =>
+          !message.isMine && !message.readByMe && !message.id.startsWith("temp-")
+      );
+      if (unread.length === 0) return;
+
+      await Promise.all(
+        unread.map((message) =>
+          apiClient(`/api/v1/communications/messages/${message.id}/read`, {
+            method: "POST",
+          }).catch(() => undefined)
+        )
+      );
+
+      setConversations((prev) =>
+        prev.map((row) =>
+          row.id === conversationId ? { ...row, unreadCount: 0 } : row
+        )
+      );
+      void refreshUnreadCount();
+    },
+    [refreshUnreadCount]
+  );
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
@@ -139,7 +163,7 @@ export function CommunicationsModule({
         `/api/v1/communications/messages?conversationId=${conversationId}`
       );
       setMessages(data);
-      void markUnreadMessagesRead(data);
+      void markUnreadMessagesRead(conversationId, data);
     },
     [markUnreadMessagesRead]
   );
@@ -365,10 +389,17 @@ export function CommunicationsModule({
 
     const tabParam = searchParams.get("tab");
     const userIdParam = searchParams.get("userId");
+    const conversationIdParam = searchParams.get("conversationId");
 
     if (tabParam === "announcements") {
       setTab("announcements");
       deepLinkHandled.current = true;
+      return;
+    }
+
+    if (tabParam === "chat" && conversationIdParam) {
+      deepLinkHandled.current = true;
+      void openConversation(conversationIdParam);
       return;
     }
 
@@ -379,7 +410,7 @@ export function CommunicationsModule({
         void openContact(contact);
       }
     }
-  }, [contacts, searchParams]);
+  }, [contacts, openConversation, searchParams]);
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
@@ -578,6 +609,19 @@ export function CommunicationsModule({
         >
           <MessageSquare className="h-4 w-4" />
           Team Chat
+          {totalChatUnread > 0 ? (
+            <span
+              className={cn(
+                "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold",
+                tab === "chat"
+                  ? "bg-orange text-orange-foreground"
+                  : "bg-orange text-orange-foreground"
+              )}
+              aria-label={`${totalChatUnread} unread messages`}
+            >
+              {totalChatUnread > 99 ? "99+" : totalChatUnread}
+            </span>
+          ) : null}
         </button>
       </div>
 
@@ -753,13 +797,18 @@ export function CommunicationsModule({
                   type="button"
                   onClick={() => setChatSidebar(view)}
                   className={cn(
-                    "flex-1 px-2 py-2.5 text-xs font-medium capitalize transition-colors",
+                    "flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-medium capitalize transition-colors",
                     chatSidebar === view
                       ? "border-b-2 border-orange text-navy"
                       : "text-muted-foreground hover:bg-slate-50"
                   )}
                 >
                   {view}
+                  {view === "inbox" && totalChatUnread > 0 ? (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange px-1 text-[10px] font-bold text-orange-foreground">
+                      {totalChatUnread > 99 ? "99+" : totalChatUnread}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -785,6 +834,7 @@ export function CommunicationsModule({
                   ) : (
                     conversations.map((conversation) => {
                       const accent = chatAccentStyles(conversation.accentColor);
+                      const unread = conversation.unreadCount ?? 0;
                       return (
                       <button
                         key={conversation.id}
@@ -794,8 +844,9 @@ export function CommunicationsModule({
                           "flex w-full items-start gap-2 border-b border-border px-4 py-3 text-left transition-colors",
                           accent.bgClass,
                           accent.borderClass !== "border-border" && "border-l-4",
+                          unread > 0 && "bg-orange/5",
                           activeConversationId === conversation.id
-                            ? "bg-orange/5"
+                            ? "bg-orange/10"
                             : "hover:bg-slate-50"
                         )}
                         style={
@@ -808,11 +859,18 @@ export function CommunicationsModule({
                           className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{
                             backgroundColor:
-                              chatAccentDotStyle(conversation.accentColor) ?? "#cbd5e1",
+                              unread > 0
+                                ? "#FF6B00"
+                                : chatAccentDotStyle(conversation.accentColor) ?? "#cbd5e1",
                           }}
                         />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-sm font-medium text-navy">
+                        <span
+                          className={cn(
+                            "text-sm text-navy",
+                            unread > 0 ? "font-semibold" : "font-medium"
+                          )}
+                        >
                           {conversation.displayName}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -832,6 +890,11 @@ export function CommunicationsModule({
                             : ""}
                         </span>
                         </span>
+                        {unread > 0 ? (
+                          <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-orange px-1.5 text-[10px] font-bold text-orange-foreground">
+                            {unread > 99 ? "99+" : unread}
+                          </span>
+                        ) : null}
                       </button>
                     );
                     })

@@ -1,13 +1,7 @@
 import { z } from "zod";
+import { EMPLOYEE_DOCUMENT_CATEGORIES } from "@/lib/hr/document-categories";
 
-const documentCategorySchema = z.enum([
-  "TAX",
-  "ID",
-  "CONTRACT",
-  "CERTIFICATION",
-  "POLICY",
-  "OTHER",
-]);
+const documentCategorySchema = z.enum(EMPLOYEE_DOCUMENT_CATEGORIES);
 
 export const createEmployeeDocumentSchema = z.object({
   title: z.string().trim().min(1).max(200),

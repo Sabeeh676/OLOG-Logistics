@@ -15,6 +15,7 @@ import { apiClient } from "@/lib/api/client";
 import { formatFullName } from "@/lib/employees/types";
 import type { HrReviewQueueItem } from "@/lib/hr/reconcile-document-reviews";
 import { SopsPanel } from "@/components/hr/sops-panel";
+import { formatEmployeeDocumentCategory } from "@/lib/hr/document-categories";
 import { cn } from "@/lib/utils";
 
 type OnboardingRequirement = {
@@ -728,7 +729,8 @@ export function HrModule({
                           <div>
                             <p className="font-medium text-navy">{doc.title}</p>
                             <p className="text-xs text-muted-foreground">
-                              {doc.category} · {(doc.fileSize / 1024).toFixed(0)} KB
+                              {formatEmployeeDocumentCategory(doc.category)} ·{" "}
+                              {(doc.fileSize / 1024).toFixed(0)} KB
                               {doc.expiresAt
                                 ? ` · Expires ${new Date(doc.expiresAt).toLocaleDateString()}`
                                 : ""}

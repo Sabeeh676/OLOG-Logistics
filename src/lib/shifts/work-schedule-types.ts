@@ -5,7 +5,34 @@ import {
 } from "@/lib/shifts/shift-types";
 
 /** How many weeks ahead to auto-generate shift instances. */
-export const DEFAULT_WEEKS_AHEAD = 8;
+export const FOREVER_WEEKS_AHEAD = 52;
+export const DEFAULT_WEEKS_AHEAD = 4;
+
+export const WEEKS_AHEAD_OPTIONS = [
+  { value: 1, label: "1 week" },
+  { value: 2, label: "2 weeks" },
+  { value: 3, label: "3 weeks" },
+  { value: 4, label: "4 weeks" },
+  { value: FOREVER_WEEKS_AHEAD, label: "Forever (1 year)" },
+] as const;
+
+export type WeeksAheadOption = (typeof WEEKS_AHEAD_OPTIONS)[number]["value"];
+
+export function formatWeeksAheadLabel(weeks: number): string {
+  const option = WEEKS_AHEAD_OPTIONS.find((entry) => entry.value === weeks);
+  if (option) return option.label;
+  if (weeks >= FOREVER_WEEKS_AHEAD) return "Forever (1 year)";
+  return `${weeks} week${weeks === 1 ? "" : "s"}`;
+}
+
+/** Map legacy / custom values onto the supported publish-duration options. */
+export function normalizeWeeksAhead(weeks: number): WeeksAheadOption {
+  if (weeks >= FOREVER_WEEKS_AHEAD) return FOREVER_WEEKS_AHEAD;
+  if (weeks >= 4) return 4;
+  if (weeks === 3) return 3;
+  if (weeks === 2) return 2;
+  return 1;
+}
 
 export const WEEKDAY_OPTIONS = [
   { value: 1, label: "Mon", short: "M" },

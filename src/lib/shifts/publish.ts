@@ -111,11 +111,17 @@ export type WeekPublishSummary = {
 };
 
 function parseWeekStart(value: string): Date {
+  // Prefer absolute ISO from the client (local week start via toISOString()).
+  // Do not call setHours() — that rewrites the instant into the server's timezone.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year!, month! - 1, day!, 0, 0, 0, 0);
+  }
+
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new ApiError(400, "Invalid week start date.");
   }
-  date.setHours(0, 0, 0, 0);
   return date;
 }
 

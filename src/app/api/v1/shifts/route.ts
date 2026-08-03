@@ -119,6 +119,7 @@ export async function POST(request: Request) {
         endTime,
         locationName: body.location,
         notes: body.notes,
+        shiftType: body.shiftType,
         breakMinutes: body.breakMinutes ?? 0,
         isOpen: body.isOpen ?? !assignedEmployeeId,
         status,

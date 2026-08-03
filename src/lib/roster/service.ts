@@ -141,6 +141,39 @@ export async function upsertRosterAssignment(input: {
     });
   }
 
+  const existingAssignment = await prisma.rosterAssignment.findUnique({
+    where: {
+      rosterWeekId_employeeId_dayOfWeek: {
+        rosterWeekId: week.id,
+        employeeId: input.employeeId,
+        dayOfWeek: input.dayOfWeek,
+      },
+    },
+  });
+
+  const nextNote = input.note?.trim() || null;
+  const clearingCell = !input.blockType;
+  const unchanged = clearingCell
+    ? !existingAssignment
+    : Boolean(
+        existingAssignment &&
+          existingAssignment.blockType === input.blockType &&
+          (existingAssignment.note ?? null) === nextNote
+      );
+
+  // No-op saves must not flip a published week back to draft (e.g. blur after Publish).
+  if (unchanged) {
+    const refreshed = await prisma.rosterWeek.findUniqueOrThrow({
+      where: { id: week.id },
+      include: {
+        assignments: {
+          orderBy: [{ employeeId: "asc" }, { dayOfWeek: "asc" }],
+        },
+      },
+    });
+    return serializeWeek(refreshed, true);
+  }
+
   if (week.status === "PUBLISHED") {
     week = await prisma.rosterWeek.update({
       where: { id: week.id },
@@ -175,11 +208,11 @@ export async function upsertRosterAssignment(input: {
         employeeId: input.employeeId,
         dayOfWeek: input.dayOfWeek,
         blockType: input.blockType,
-        note: input.note?.trim() || null,
+        note: nextNote,
       },
       update: {
         blockType: input.blockType,
-        note: input.note?.trim() || null,
+        note: nextNote,
       },
     });
   }

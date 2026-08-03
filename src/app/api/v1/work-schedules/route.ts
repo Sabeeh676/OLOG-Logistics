@@ -80,7 +80,9 @@ export async function POST(request: Request) {
       include: scheduleInclude,
     });
 
-    const { created } = await syncGeneratedShiftsForSchedule(tenantId, schedule.id);
+    const { created } = await syncGeneratedShiftsForSchedule(tenantId, schedule.id, {
+      replacePublished: true,
+    });
 
     await reconcileUnavailabilityWithWorkSchedules(tenantId, body.employeeId);
 

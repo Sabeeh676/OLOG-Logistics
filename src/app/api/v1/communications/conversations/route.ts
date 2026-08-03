@@ -12,6 +12,7 @@ import {
 } from "@/lib/communications/group-chat";
 import { serializeConversationSummary } from "@/lib/communications/serialize-conversation";
 import { ensureSystemCommunicationChannels } from "@/lib/communications/system-channels";
+import { countUnreadMessagesByConversation } from "@/lib/communications/unread";
 import { ensureCommunicationsSchema } from "@/lib/db/ensure-communications-schema";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { prisma } from "@/lib/prisma";
@@ -65,9 +66,20 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
     });
 
+    const unreadByConversation = await countUnreadMessagesByConversation(
+      tenantId,
+      session.user.id,
+      conversations.map((conversation) => conversation.id)
+    );
+
     return jsonOk(
       conversations.map((conversation) =>
-        serializeConversationSummary(conversation, session.user.id, session.user.role)
+        serializeConversationSummary(
+          conversation,
+          session.user.id,
+          session.user.role,
+          unreadByConversation.get(conversation.id) ?? 0
+        )
       )
     );
   } catch (error) {

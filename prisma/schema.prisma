@@ -29,6 +29,8 @@ enum WorkforceRoleSlug {
 
 enum VehicleStatus {
   ACTIVE
+  GROUNDED_ACTIVE
+  GROUNDED_INACTIVE
   OUT_OF_SERVICE
   MAINTENANCE
 }
@@ -44,6 +46,9 @@ enum RosterBlockType {
   STANDARD_PARCEL
   BACKUP
   TRAINING
+  TRAINEE_OR
+  TRAINER_OR
+  TRAINING_CL
   OFF
   UNAVAILABLE
   DISPATCH
@@ -218,6 +223,9 @@ enum EmployeeDocumentCategory {
   CONTRACT
   CERTIFICATION
   POLICY
+  DRIVER_LICENSE_FRONT
+  DRIVER_LICENSE_BACK
+  SSN_CARD
   OTHER
 }
 
@@ -278,6 +286,7 @@ model Tenant {
   announcementReadReceipts AnnouncementReadReceipt[]
   announcementComments    AnnouncementComment[]
   vehicles                Vehicle[]
+  vehicleStatusHistory    VehicleStatusHistory[]
   vehicleInspections      VehicleInspection[]
   vehicleMaintenanceCompletions VehicleMaintenanceCompletion[]
   maintenanceCatalogItems       MaintenanceCatalogItem[]
@@ -447,6 +456,7 @@ model User {
   waivedOnboardingItems        EmployeeOnboardingItem[] @relation("OnboardingItemWaivedBy")
   publishedRosterWeeks         RosterWeek[]             @relation("RosterWeekPublishedBy")
   workforceRoles               UserWorkforceRole[]
+  vehicleStatusChanges         VehicleStatusHistory[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -786,7 +796,7 @@ model EmployeeWorkSchedule {
   locationName String?         @map("location_name")
   notes        String?
   shiftType    RosterBlockType @default(STANDARD_PARCEL) @map("shift_type")
-  weeksAhead   Int             @default(8) @map("weeks_ahead")
+  weeksAhead   Int             @default(4) @map("weeks_ahead")
   isActive     Boolean         @default(true) @map("is_active")
   createdAt    DateTime        @default(now()) @map("created_at")
   updatedAt    DateTime        @updatedAt @map("updated_at")
@@ -1429,8 +1439,14 @@ model Vehicle {
   model               String?
   year                Int?
   licensePlate        String?       @map("license_plate")
-  vin                 String?
+  vin                 String
   status              VehicleStatus @default(ACTIVE)
+  statusReason        String?       @map("status_reason")
+  statusStartAt       DateTime?     @map("status_start_at") @db.Date
+  statusEndAt         DateTime?     @map("status_end_at") @db.Date
+  onboardedAt         DateTime?     @map("onboarded_at") @db.Date
+  offboardedAt        DateTime?     @map("offboarded_at") @db.Date
+  vendorName          String?       @map("vendor_name")
   insuranceExpiration DateTime?     @map("insurance_expiration")
   currentMileage      Int?          @map("current_mileage")
   baselineMileage     Int?          @map("baseline_mileage")
@@ -1447,13 +1463,38 @@ model Vehicle {
   inspections             VehicleInspection[]
   routes                  Route[]
   maintenanceCompletions  VehicleMaintenanceCompletion[]
+  statusHistory           VehicleStatusHistory[]
 
-  @@unique([tenantId, unitNumber])
+  // VIN is the durable fleet identity. Unit numbers (OLOG1…) may be reused
+  // after a vehicle is deactivated; active uniqueness is enforced in DDL.
+  @@unique([tenantId, vin])
   @@index([tenantId])
+  @@index([tenantId, unitNumber])
   @@index([tenantId, licensePlate])
   @@index([tenantId, insuranceExpiration])
   @@index([tenantId, maintenanceProfileId])
   @@map("vehicles")
+}
+
+/** Append-only log of vehicle operational state changes (with notes). */
+model VehicleStatusHistory {
+  id          String        @id @default(uuid()) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  vehicleId   String        @map("vehicle_id") @db.Uuid
+  status      VehicleStatus
+  note        String
+  startedAt   DateTime      @map("started_at") @db.Date
+  endedAt     DateTime?     @map("ended_at") @db.Date
+  createdById String?       @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, vehicleId, startedAt])
+  @@index([tenantId, status])
+  @@map("vehicle_status_history")
 }
 
 model VehicleInspection {

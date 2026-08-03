@@ -39,6 +39,27 @@ export const ROSTER_BLOCK_TYPES: RosterBlockConfig[] = [
     textClass: "text-yellow-950",
   },
   {
+    value: "TRAINEE_OR",
+    label: "Trainee OR",
+    shortLabel: "Trainee OR",
+    bgClass: "bg-amber-100",
+    textClass: "text-amber-950",
+  },
+  {
+    value: "TRAINER_OR",
+    label: "Trainer OR",
+    shortLabel: "Trainer OR",
+    bgClass: "bg-orange-100",
+    textClass: "text-orange-950",
+  },
+  {
+    value: "TRAINING_CL",
+    label: "Training CL",
+    shortLabel: "Training CL",
+    bgClass: "bg-lime-100",
+    textClass: "text-lime-950",
+  },
+  {
     value: "DISPATCH",
     label: "Dispatch",
     shortLabel: "Dispatch",
@@ -67,6 +88,19 @@ export const ROSTER_BLOCK_TYPES: RosterBlockConfig[] = [
 export const ROSTER_BLOCK_BY_TYPE = Object.fromEntries(
   ROSTER_BLOCK_TYPES.map((block) => [block.value, block])
 ) as Record<RosterBlockType, RosterBlockConfig>;
+
+const TRAINING_BLOCK_TYPES = new Set<RosterBlockType>([
+  "TRAINING",
+  "TRAINEE_OR",
+  "TRAINER_OR",
+  "TRAINING_CL",
+]);
+
+export function isTrainingBlockType(
+  value: RosterBlockType | string | null | undefined
+): boolean {
+  return typeof value === "string" && TRAINING_BLOCK_TYPES.has(value as RosterBlockType);
+}
 
 export const ROSTER_SUMMARY_ROWS: Array<{
   key: RosterSummaryRowKey;
@@ -106,6 +140,11 @@ export type RosterWeekRecord = {
 };
 
 export function normalizeRosterWeekStart(value: string | Date): Date {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split("-").map(Number);
+    return getWeekStart(new Date(year!, month! - 1, day!, 12, 0, 0, 0));
+  }
+
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new Error("Invalid week start date.");
@@ -125,8 +164,8 @@ export function formatRosterCellLabel(
   note: string | null
 ): string {
   const config = ROSTER_BLOCK_BY_TYPE[blockType];
-  if (blockType === "TRAINING" && note?.trim()) {
-    return `TRAINING/${note.trim()}`;
+  if (isTrainingBlockType(blockType) && note?.trim()) {
+    return `${config.shortLabel.toUpperCase()}/${note.trim()}`;
   }
   return config.label.toUpperCase();
 }
@@ -159,7 +198,7 @@ export function computeRosterSummary(
       summary.backups[assignment.dayOfWeek] += 1;
     }
 
-    if (assignment.blockType === "TRAINING") {
+    if (isTrainingBlockType(assignment.blockType)) {
       summary.training[assignment.dayOfWeek] += 1;
     }
   }

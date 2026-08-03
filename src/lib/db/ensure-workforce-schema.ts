@@ -188,6 +188,9 @@ export async function ensureWorkforceSchedulingSchema(): Promise<void> {
           'STANDARD_PARCEL',
           'BACKUP',
           'TRAINING',
+          'TRAINEE_OR',
+          'TRAINER_OR',
+          'TRAINING_CL',
           'OFF',
           'UNAVAILABLE',
           'DISPATCH'

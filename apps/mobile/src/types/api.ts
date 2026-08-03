@@ -451,6 +451,7 @@ export type Conversation = {
   lastMessageAt: string | null;
   updatedAt: string;
   accentColor: string | null;
+  unreadCount?: number;
 };
 
 export type ChatMessage = {

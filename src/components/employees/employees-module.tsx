@@ -3,6 +3,7 @@
 import { Download, Mail, Pencil, Plus, Search, Upload, UserX, X, FolderOpen } from "lucide-react";
 import { downloadEmployeeImportTemplate } from "@/lib/import/download-template";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { DriverLicenseUploads } from "@/components/employees/driver-license-uploads";
 import { apiClient } from "@/lib/api/client";
 import { activationUrlForBrowser } from "@/lib/http/activation-url-client";
 import { ROLE_LABELS } from "@/lib/auth/types";
@@ -917,6 +918,21 @@ export function EmployeesModule({
                         className="mt-1 w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
                       />
                     </div>
+
+                    {editingId ? (
+                      <div className="border-t border-border pt-4">
+                        <DriverLicenseUploads
+                          employeeId={editingId}
+                          licenseExpiration={form.licenseExpiration || undefined}
+                          compact
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        Save the employee first, then upload driver&apos;s license front and back
+                        images.
+                      </p>
+                    )}
                   </div>
                 </div>
 

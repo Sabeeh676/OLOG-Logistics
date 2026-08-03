@@ -31,6 +31,7 @@ type SettingsModuleProps = {
   initialWebhooks: WebhookEndpointRecord[];
   initialPayrollExportLogs: PayrollExportLogRecord[];
   tenantName: string | null;
+  initialTab?: string | null;
 };
 
 type TabId =
@@ -42,6 +43,24 @@ type TabId =
   | "webhooks"
   | "locations"
   | "security";
+
+const SETTINGS_TABS: TabId[] = [
+  "modules",
+  "navigation",
+  "policies",
+  "holidays",
+  "payroll",
+  "webhooks",
+  "locations",
+  "security",
+];
+
+function resolveSettingsTab(value: string | null): TabId {
+  if (value && SETTINGS_TABS.includes(value as TabId)) {
+    return value as TabId;
+  }
+  return "policies";
+}
 
 const EMPTY_LOCATION: LocationFormValues = {
   name: "",
@@ -74,8 +93,9 @@ export function SettingsModule({
   initialWebhooks,
   initialPayrollExportLogs,
   tenantName,
+  initialTab,
 }: SettingsModuleProps) {
-  const [tab, setTab] = useState<TabId>("policies");
+  const [tab, setTab] = useState<TabId>(() => resolveSettingsTab(initialTab ?? null));
   const [settings, setSettings] = useState(initialSettings);
   const [locations, setLocations] = useState(initialLocations);
   const [clockInRadius, setClockInRadius] = useState(settings.clockInRadius);
@@ -258,12 +278,12 @@ export function SettingsModule({
         </p>
       </div>
 
-      <div className="flex gap-2 border-b border-border">
+      <div className="-mx-1 flex gap-2 overflow-x-auto border-b border-border px-1">
         <button
           type="button"
           onClick={() => setTab("modules")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "modules"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -276,7 +296,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("navigation")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "navigation"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -289,7 +309,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("policies")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "policies"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -302,7 +322,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("holidays")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "holidays"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -315,7 +335,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("payroll")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "payroll"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -328,7 +348,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("webhooks")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "webhooks"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -341,7 +361,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("locations")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "locations"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"
@@ -354,7 +374,7 @@ export function SettingsModule({
           type="button"
           onClick={() => setTab("security")}
           className={cn(
-            "inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
             tab === "security"
               ? "border-orange text-navy"
               : "border-transparent text-muted-foreground hover:text-navy"

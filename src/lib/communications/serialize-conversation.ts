@@ -55,7 +55,8 @@ function resolveDisplayName(conversation: ConversationRow, currentUserId: string
 export function serializeConversationSummary(
   conversation: ConversationRow,
   currentUserId: string,
-  currentUserRole: UserRole
+  currentUserRole: UserRole,
+  unreadCount = 0
 ) {
   const others = conversation.members
     .filter((member) => member.userId !== currentUserId)
@@ -85,18 +86,21 @@ export function serializeConversationSummary(
     lastMessageAt: last?.createdAt.toISOString() ?? null,
     updatedAt: conversation.updatedAt.toISOString(),
     accentColor: currentMember?.accentColor ?? null,
+    unreadCount: Math.max(0, unreadCount),
   };
 }
 
 export function serializeConversationDetail(
   conversation: ConversationRow,
   currentUserId: string,
-  currentUserRole: UserRole
+  currentUserRole: UserRole,
+  unreadCount = 0
 ) {
   const summary = serializeConversationSummary(
     conversation,
     currentUserId,
-    currentUserRole
+    currentUserRole,
+    unreadCount
   );
 
   return {

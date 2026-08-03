@@ -234,7 +234,12 @@ export function MessagesHubScreen({
       />
 
       <View style={styles.tabs}>
-        {(["news", "chat"] as HubTab[]).map((key) => (
+        {(["news", "chat"] as HubTab[]).map((key) => {
+          const chatUnread =
+            key === "chat"
+              ? conversations.reduce((sum, row) => sum + (row.unreadCount ?? 0), 0)
+              : 0;
+          return (
           <Pressable
             key={key}
             style={[styles.tab, hubTab === key && styles.tabActive]}
@@ -243,8 +248,16 @@ export function MessagesHubScreen({
             <Text style={[styles.tabText, hubTab === key && styles.tabTextActive]}>
               {key === "news" ? "News Feed" : "Team Chat"}
             </Text>
+            {chatUnread > 0 ? (
+              <View style={styles.tabBadge}>
+                <Text style={styles.tabBadgeText}>
+                  {chatUnread > 99 ? "99+" : chatUnread}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
-        ))}
+          );
+        })}
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -324,10 +337,12 @@ export function MessagesHubScreen({
               }
               renderItem={({ item }) => {
                 const accentHex = chatAccentHex(item.accentColor);
+                const unread = item.unreadCount ?? 0;
                 return (
                 <Pressable
                   style={[
                     styles.card,
+                    unread > 0 ? styles.cardUnread : null,
                     accentHex
                       ? { borderLeftWidth: 4, borderLeftColor: accentHex }
                       : null,
@@ -338,10 +353,27 @@ export function MessagesHubScreen({
                     <View
                       style={[
                         styles.colorDot,
-                        { backgroundColor: accentHex ?? colors.border },
+                        {
+                          backgroundColor:
+                            unread > 0 ? colors.orange : accentHex ?? colors.border,
+                        },
                       ]}
                     />
-                    <Text style={styles.cardTitle}>{item.displayName}</Text>
+                    <Text
+                      style={[
+                        styles.cardTitle,
+                        unread > 0 ? styles.cardTitleUnread : null,
+                      ]}
+                    >
+                      {item.displayName}
+                    </Text>
+                    {unread > 0 ? (
+                      <View style={styles.newBadge}>
+                        <Text style={styles.newBadgeText}>
+                          {unread > 99 ? "99+" : unread}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <Text style={styles.cardMeta}>{conversationSubtitle(item)}</Text>
                   {item.lastMessage ? (
@@ -478,9 +510,12 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    flexDirection: "row",
     paddingVertical: 8,
     borderRadius: 8,
     alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
   tabActive: {
     backgroundColor: colors.navy,
@@ -492,6 +527,20 @@ const styles = StyleSheet.create({
   },
   tabTextActive: {
     color: colors.white,
+  },
+  tabBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.orange,
+  },
+  tabBadgeText: {
+    color: colors.white,
+    fontSize: 10,
+    fontWeight: "700",
   },
   subTabs: {
     flexDirection: "row",
@@ -582,6 +631,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: colors.navy,
+  },
+  cardTitleUnread: {
+    fontWeight: "700",
   },
   newBadge: {
     backgroundColor: "#fff0e6",

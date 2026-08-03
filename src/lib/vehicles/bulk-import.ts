@@ -12,6 +12,7 @@ import {
   isValidVehicleUnitNumber,
   normalizeVehicleUnitNumber,
 } from "@/lib/vehicles/codes";
+import { isValidVin, normalizeVin } from "@/lib/vehicles/scan";
 import type { VehicleStatus } from "@/lib/vehicles/types";
 
 export type BulkImportResult = {
@@ -59,6 +60,10 @@ function mapStatus(value: string): VehicleStatus | null {
 
   const direct: Record<string, VehicleStatus> = {
     active: "ACTIVE",
+    operational: "ACTIVE",
+    grounded_active: "GROUNDED_ACTIVE",
+    grounded: "GROUNDED_ACTIVE",
+    grounded_inactive: "GROUNDED_INACTIVE",
     maintenance: "MAINTENANCE",
     out_of_service: "OUT_OF_SERVICE",
     oos: "OUT_OF_SERVICE",
@@ -186,6 +191,16 @@ export function prepareVehicleImportRows(
       unitNumber = normalized;
     }
 
+    const vin = normalizeVin(row.vin || "");
+    if (!isValidVin(vin)) {
+      errors.push({
+        rowNumber,
+        message: "VIN is required and must be a valid 17-character VIN (fleet permanent key).",
+        raw: row,
+      });
+      return;
+    }
+
     prepared.push({
       rowNumber,
       make: row.make,
@@ -193,7 +208,7 @@ export function prepareVehicleImportRows(
       year,
       licensePlate: normalizeLicensePlate(row.licensePlate),
       insuranceExpiration,
-      vin: row.vin || undefined,
+      vin,
       status,
       unitNumber,
     });
@@ -217,7 +232,7 @@ export async function bulkInsertVehicles(
 
   const existingVehicles = await prisma.vehicle.findMany({
     where: { tenantId },
-    select: { licensePlate: true, unitNumber: true },
+    select: { licensePlate: true, unitNumber: true, vin: true, isActive: true },
   });
 
   const existingPlates = new Set(
@@ -225,26 +240,40 @@ export async function bulkInsertVehicles(
       .map((vehicle) => vehicle.licensePlate?.trim().toUpperCase())
       .filter((plate): plate is string => Boolean(plate))
   );
-  const existingUnitNumbers = new Set(
-    existingVehicles.map((vehicle) => normalizeVehicleUnitNumber(vehicle.unitNumber))
+  const existingActiveUnitNumbers = new Set(
+    existingVehicles
+      .filter((vehicle) => vehicle.isActive)
+      .map((vehicle) => normalizeVehicleUnitNumber(vehicle.unitNumber))
+  );
+  const existingVins = new Set(
+    existingVehicles
+      .map((vehicle) => vehicle.vin?.trim().toUpperCase())
+      .filter((vin): vin is string => Boolean(vin))
   );
 
   const seenPlates = new Set<string>();
   const seenUnitNumbers = new Set<string>();
+  const seenVins = new Set<string>();
   const toInsert: PreparedVehicleImport[] = [];
   const skippedLicensePlates: string[] = [];
 
   for (const row of prepared) {
     const plateKey = row.licensePlate;
+    const vinKey = row.vin?.trim().toUpperCase() ?? "";
 
     if (existingPlates.has(plateKey) || seenPlates.has(plateKey)) {
       skippedLicensePlates.push(row.licensePlate);
       continue;
     }
 
+    if (!vinKey || existingVins.has(vinKey) || seenVins.has(vinKey)) {
+      skippedLicensePlates.push(row.licensePlate);
+      continue;
+    }
+
     if (row.unitNumber) {
       const unitKey = normalizeVehicleUnitNumber(row.unitNumber);
-      if (existingUnitNumbers.has(unitKey) || seenUnitNumbers.has(unitKey)) {
+      if (existingActiveUnitNumbers.has(unitKey) || seenUnitNumbers.has(unitKey)) {
         skippedLicensePlates.push(row.licensePlate);
         continue;
       }
@@ -252,6 +281,7 @@ export async function bulkInsertVehicles(
     }
 
     seenPlates.add(plateKey);
+    seenVins.add(vinKey);
     toInsert.push(row);
   }
 
@@ -264,7 +294,7 @@ export async function bulkInsertVehicles(
           ? normalizeVehicleUnitNumber(row.unitNumber)
           : await allocateNextVehicleUnitNumber(tenantId, tx);
 
-        await tx.vehicle.create({
+        const createdVehicle = await tx.vehicle.create({
           data: withTenant(tenantId, {
             unitNumber,
             make: row.make,
@@ -273,9 +303,21 @@ export async function bulkInsertVehicles(
             licensePlate: row.licensePlate,
             vin: row.vin,
             status: row.status,
+            statusReason: "Imported via CSV",
+            statusStartAt: new Date(),
+            inServiceAt: new Date(),
+            onboardedAt: new Date(),
             insuranceExpiration: row.insuranceExpiration
               ? new Date(`${row.insuranceExpiration}T00:00:00.000Z`)
               : undefined,
+          }),
+        });
+        await tx.vehicleStatusHistory.create({
+          data: withTenant(tenantId, {
+            vehicleId: createdVehicle.id,
+            status: createdVehicle.status,
+            note: "Imported via CSV",
+            startedAt: new Date(),
           }),
         });
         created += 1;

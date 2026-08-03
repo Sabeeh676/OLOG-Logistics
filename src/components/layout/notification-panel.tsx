@@ -370,6 +370,7 @@ function NotificationDetail({
 export function useNotifications() {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [messageUnreadCount, setMessageUnreadCount] = useState(0);
 
   const refreshUnreadCount = useCallback(async () => {
     try {
@@ -383,6 +384,7 @@ export function useNotifications() {
 
       if (response.ok && "success" in body) {
         setUnreadCount(body.data.unreadCount);
+        setMessageUnreadCount(body.data.messageUnreadCount ?? 0);
       }
     } catch {
       // badge is best-effort
@@ -391,7 +393,7 @@ export function useNotifications() {
 
   useEffect(() => {
     void refreshUnreadCount();
-    const interval = window.setInterval(() => void refreshUnreadCount(), 60_000);
+    const interval = window.setInterval(() => void refreshUnreadCount(), 20_000);
     return () => window.clearInterval(interval);
   }, [refreshUnreadCount]);
 
@@ -399,6 +401,7 @@ export function useNotifications() {
     open,
     setOpen,
     unreadCount,
+    messageUnreadCount,
     refreshUnreadCount,
   };
 }

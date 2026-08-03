@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/prisma";
+import { normalizeVin } from "@/lib/vehicles/scan";
 
 /** Vehicle IDs: up to 6 letters/numbers (e.g. OLOG1, OLOG2). */
 export const VEHICLE_UNIT_MAX_LENGTH = 6;
@@ -45,8 +46,70 @@ function parseOlogSequence(code: string): number | null {
 }
 
 /**
+ * Ensures a fleet label (OLOG1…) is free among *active* vehicles.
+ * Inactive / sold vehicles keep historical labels so OLOG1 can be reused.
+ */
+export async function assertActiveVehicleUnitNumberAvailable(
+  tenantId: string,
+  unitNumber: string,
+  options?: { excludeVehicleId?: string; tx?: VehicleCodeClient }
+): Promise<string> {
+  const normalized = assertValidVehicleUnitNumber(unitNumber);
+  const db = options?.tx ?? prisma;
+
+  const conflict = await db.vehicle.findFirst({
+    where: {
+      tenantId,
+      isActive: true,
+      unitNumber: { equals: normalized, mode: "insensitive" },
+      ...(options?.excludeVehicleId ? { id: { not: options.excludeVehicleId } } : {}),
+    },
+    select: { id: true, unitNumber: true },
+  });
+
+  if (conflict) {
+    throw new ApiError(
+      409,
+      `Vehicle ID ${normalized} is already assigned to an active vehicle. Deactivate or offboard that vehicle first, or choose another ID.`
+    );
+  }
+
+  return normalized;
+}
+
+/** VIN uniquely identifies a vehicle record forever (active or inactive). */
+export async function assertVehicleVinAvailable(
+  tenantId: string,
+  vin: string,
+  options?: { excludeVehicleId?: string; tx?: VehicleCodeClient }
+): Promise<string> {
+  const normalized = normalizeVin(vin);
+  const db = options?.tx ?? prisma;
+
+  const conflict = await db.vehicle.findFirst({
+    where: {
+      tenantId,
+      vin: { equals: normalized, mode: "insensitive" },
+      ...(options?.excludeVehicleId ? { id: { not: options.excludeVehicleId } } : {}),
+    },
+    select: { id: true, unitNumber: true, isActive: true },
+  });
+
+  if (conflict) {
+    throw new ApiError(
+      409,
+      `VIN ${normalized} already exists on vehicle ${conflict.unitNumber}${
+        conflict.isActive ? "" : " (inactive)"
+      }. VINs cannot be reused — they keep the full vehicle history.`
+    );
+  }
+
+  return normalized;
+}
+
+/**
  * Next free Vehicle ID for a tenant (OLOG1, OLOG2…), max 6 characters.
- * Skips legacy codes that don't match the OLOG*n pattern.
+ * Only active vehicles block a label — sold/returned units free their OLOG#.
  */
 export async function allocateNextVehicleUnitNumber(
   tenantId: string,
@@ -55,7 +118,7 @@ export async function allocateNextVehicleUnitNumber(
   await lockTenantVehicleUnitAllocation(tenantId, tx);
 
   const rows = await tx.vehicle.findMany({
-    where: { tenantId },
+    where: { tenantId, isActive: true },
     select: { unitNumber: true },
   });
 
@@ -81,7 +144,6 @@ export async function allocateNextVehicleUnitNumber(
     next += 1;
   }
 
-  // Fallback: any free 1–6 alphanumeric numeric-only id
   for (let n = 1; n <= 999_999; n += 1) {
     const candidate = String(n);
     if (candidate.length > VEHICLE_UNIT_MAX_LENGTH) break;

@@ -6,6 +6,7 @@ import { apiClient, ApiClientError } from "@/lib/api/client";
 import { formatAppMonthDay, formatAppWeekday } from "@/lib/format/date";
 import {
   formatRosterCellLabel,
+  isTrainingBlockType,
   ROSTER_BLOCK_BY_TYPE,
   ROSTER_BLOCK_TYPES,
   ROSTER_SUMMARY_ROWS,
@@ -153,8 +154,8 @@ export function RosterBoard({
       }>("/api/v1/roster/week/copy", {
         method: "POST",
         body: JSON.stringify({
-          sourceWeekStart: sourceWeekStart.toISOString(),
-          targetWeekStart: weekStart.toISOString(),
+          sourceWeekStart: toRosterWeekStartKey(sourceWeekStart),
+          targetWeekStart: weekStartKey,
         }),
       });
 
@@ -326,7 +327,7 @@ export function RosterBoard({
                                 <div className="font-semibold">
                                   {formatRosterCellLabel(blockType as RosterBlockType, note)}
                                 </div>
-                                {blockType === "TRAINING" && note && (
+                                {isTrainingBlockType(blockType) && note && (
                                   <div className="truncate">{note}</div>
                                 )}
                               </>
@@ -411,22 +412,7 @@ function RosterEditableCell({
           </option>
         ))}
       </select>
-      {blockType === "TRAINING" && (
-        <input
-          type="text"
-          value={localNote}
-          disabled={disabled}
-          placeholder="Trainee name"
-          onChange={(event) => setLocalNote(event.target.value)}
-          onBlur={() => {
-            if (localNote !== note) {
-              onChange(blockType, localNote);
-            }
-          }}
-          className="w-full rounded border border-border/60 bg-white/80 px-1 py-0.5 text-xs"
-        />
-      )}
-      {blockType && blockType !== "TRAINING" && (
+      {blockType ? (
         <input
           type="text"
           value={localNote}
@@ -440,7 +426,7 @@ function RosterEditableCell({
           }}
           className="w-full rounded border border-border/60 bg-white/80 px-1 py-0.5 text-xs"
         />
-      )}
+      ) : null}
     </div>
   );
 }

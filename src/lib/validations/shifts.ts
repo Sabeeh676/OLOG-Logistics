@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SHIFT_DUTY_TYPE_VALUES } from "@/lib/shifts/shift-types";
 
 const uuid = z.string().uuid();
 
@@ -16,6 +17,7 @@ export const createShiftSchema = z.object({
   locationId: uuid.optional().nullable(),
   location: z.string().optional(),
   notes: z.string().optional(),
+  shiftType: z.enum(SHIFT_DUTY_TYPE_VALUES).optional(),
   status: shiftStatusEnum.optional(),
   isOpen: z.boolean().optional(),
   breakMinutes: z.number().int().min(0).optional(),

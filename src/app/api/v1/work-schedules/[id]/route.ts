@@ -70,7 +70,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       include: scheduleInclude,
     });
 
-    const { created } = await syncGeneratedShiftsForSchedule(tenantId, schedule.id);
+    const { created } = await syncGeneratedShiftsForSchedule(tenantId, schedule.id, {
+      replacePublished: true,
+    });
 
     await reconcileUnavailabilityWithWorkSchedules(tenantId, schedule.employeeId);
 

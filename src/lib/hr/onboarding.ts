@@ -65,12 +65,12 @@ const DEFAULT_REQUIREMENTS: Array<{
   isRequired: boolean;
 }> = [
   {
-    title: "W-4 tax withholding form",
-    description: "Upload a completed federal W-4 (or state equivalent).",
+    title: "Other document",
+    description: "Upload any other required onboarding document.",
     sortOrder: 10,
     requiresUpload: true,
     requiresSignature: false,
-    documentCategory: "TAX",
+    documentCategory: "OTHER",
     isRequired: true,
   },
   {
@@ -83,6 +83,33 @@ const DEFAULT_REQUIREMENTS: Array<{
     isRequired: true,
   },
   {
+    title: "Driver's license (front)",
+    description: "Upload a clear photo or scan of the front of the driver's license.",
+    sortOrder: 22,
+    requiresUpload: true,
+    requiresSignature: false,
+    documentCategory: "DRIVER_LICENSE_FRONT",
+    isRequired: true,
+  },
+  {
+    title: "Driver's license (back)",
+    description: "Upload a clear photo or scan of the back of the driver's license.",
+    sortOrder: 24,
+    requiresUpload: true,
+    requiresSignature: false,
+    documentCategory: "DRIVER_LICENSE_BACK",
+    isRequired: true,
+  },
+  {
+    title: "SSN card",
+    description: "Upload a clear photo or scan of your Social Security card.",
+    sortOrder: 25,
+    requiresUpload: true,
+    requiresSignature: false,
+    documentCategory: "SSN_CARD",
+    isRequired: true,
+  },
+  {
     title: "Employee handbook acknowledgment",
     description: "Type your full legal name to acknowledge company policies.",
     sortOrder: 30,
@@ -92,6 +119,24 @@ const DEFAULT_REQUIREMENTS: Array<{
     isRequired: true,
   },
 ];
+
+const SSN_CARD_REQUIREMENT = DEFAULT_REQUIREMENTS.find(
+  (req) => req.documentCategory === "SSN_CARD"
+)!;
+
+const OTHER_DOCUMENT_REQUIREMENT = DEFAULT_REQUIREMENTS.find(
+  (req) => req.title === "Other document"
+)!;
+
+function isLegacyW4Title(title: string): boolean {
+  const normalized = title.trim().toLowerCase();
+  return (
+    normalized.includes("w-4") ||
+    normalized.includes("w4") ||
+    normalized === "tax withholding form" ||
+    normalized.includes("tax withholding")
+  );
+}
 
 function serializeRequirement(row: {
   id: string;
@@ -166,6 +211,11 @@ function serializeItem(row: {
 export async function ensureDefaultOnboardingRequirements(
   tenantId: string
 ): Promise<OnboardingRequirementRecord[]> {
+  const { ensureHrDocumentsSchema } = await import(
+    "@/lib/db/ensure-hr-documents-schema"
+  );
+  await ensureHrDocumentsSchema();
+
   const count = await prisma.onboardingRequirement.count({ where: { tenantId } });
 
   if (count === 0) {
@@ -182,6 +232,64 @@ export async function ensureDefaultOnboardingRequirements(
         })
       ),
     });
+    return listOnboardingRequirements(tenantId);
+  }
+
+  // Existing tenants: rename legacy W-4 steps and add SSN card if missing.
+  const existing = await prisma.onboardingRequirement.findMany({
+    where: { tenantId },
+    select: {
+      id: true,
+      title: true,
+      documentCategory: true,
+      isActive: true,
+    },
+  });
+
+  let changed = false;
+
+  for (const req of existing) {
+    if (!isLegacyW4Title(req.title)) {
+      continue;
+    }
+
+    await prisma.onboardingRequirement.update({
+      where: { id: req.id },
+      data: {
+        title: OTHER_DOCUMENT_REQUIREMENT.title,
+        description: OTHER_DOCUMENT_REQUIREMENT.description,
+        documentCategory: OTHER_DOCUMENT_REQUIREMENT.documentCategory,
+        requiresUpload: true,
+        sortOrder: OTHER_DOCUMENT_REQUIREMENT.sortOrder,
+      },
+    });
+    changed = true;
+  }
+
+  const hasSsnCard = existing.some(
+    (req) =>
+      req.documentCategory === "SSN_CARD" ||
+      req.title.trim().toLowerCase().includes("ssn") ||
+      req.title.trim().toLowerCase().includes("social security")
+  );
+
+  if (!hasSsnCard) {
+    await prisma.onboardingRequirement.create({
+      data: withTenant(tenantId, {
+        title: SSN_CARD_REQUIREMENT.title,
+        description: SSN_CARD_REQUIREMENT.description,
+        sortOrder: SSN_CARD_REQUIREMENT.sortOrder,
+        requiresUpload: SSN_CARD_REQUIREMENT.requiresUpload,
+        requiresSignature: SSN_CARD_REQUIREMENT.requiresSignature,
+        documentCategory: SSN_CARD_REQUIREMENT.documentCategory,
+        isRequired: SSN_CARD_REQUIREMENT.isRequired,
+      }),
+    });
+    changed = true;
+  }
+
+  if (changed) {
+    await syncAllEmployeesOnboardingItems(tenantId);
   }
 
   return listOnboardingRequirements(tenantId);

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Settings2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import {
@@ -35,6 +36,7 @@ export function NavigationSettingsPanel({
   initialSettings,
   onSettingsChange,
 }: NavigationSettingsPanelProps) {
+  const router = useRouter();
   const [items, setItems] = useState<ConfigurableNavItem[]>(() =>
     getConfigurableNavItems(initialSettings.navOrder)
   );
@@ -61,7 +63,8 @@ export function NavigationSettingsPanel({
 
       setItems(getConfigurableNavItems(updated.navOrder));
       onSettingsChange(updated);
-      setMessage("Menu order saved. Sidebar updates on next page load.");
+      router.refresh();
+      setMessage("Menu order saved. The sidebar updates immediately.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save menu order.");
     } finally {
@@ -88,7 +91,9 @@ export function NavigationSettingsPanel({
           <h2 className="text-lg font-semibold text-navy">Sidebar menu order</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Move menu items up or down. This order applies company-wide for
-            everyone who can see each item.
+            everyone who can see each item. You can also use{" "}
+            <span className="font-medium text-navy">Reorder menu</span> at the
+            bottom of the left sidebar.
           </p>
         </div>
       </div>

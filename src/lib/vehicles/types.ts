@@ -1,4 +1,9 @@
-export type VehicleStatus = "ACTIVE" | "OUT_OF_SERVICE" | "MAINTENANCE";
+export type VehicleStatus =
+  | "ACTIVE"
+  | "GROUNDED_ACTIVE"
+  | "GROUNDED_INACTIVE"
+  | "OUT_OF_SERVICE"
+  | "MAINTENANCE";
 
 export type VehicleRecord = {
   id: string;
@@ -8,8 +13,14 @@ export type VehicleRecord = {
   model: string | null;
   year: number | null;
   licensePlate: string | null;
-  vin: string | null;
+  vin: string;
   status: VehicleStatus;
+  statusReason: string | null;
+  statusStartAt: string | null;
+  statusEndAt: string | null;
+  onboardedAt: string | null;
+  offboardedAt: string | null;
+  vendorName: string | null;
   insuranceExpiration: string | null;
   currentMileage: number | null;
   baselineMileage: number | null;
@@ -29,6 +40,13 @@ export type VehicleFormValues = {
   year: string;
   licensePlate: string;
   status: VehicleStatus;
+  statusReason: string;
+  statusStartAt: string;
+  statusEndAt: string;
+  onboardedAt: string;
+  offboardedAt: string;
+  inServiceAt: string;
+  vendorName: string;
   insuranceExpiration: string;
   vin: string;
   maintenanceProfileId: string;
@@ -36,10 +54,34 @@ export type VehicleFormValues = {
 };
 
 export const VEHICLE_STATUS_LABELS: Record<VehicleStatus, string> = {
-  ACTIVE: "Active",
+  ACTIVE: "Operational",
+  GROUNDED_ACTIVE: "Grounded (active)",
+  GROUNDED_INACTIVE: "Grounded (inactive)",
   OUT_OF_SERVICE: "Out of Service",
   MAINTENANCE: "Maintenance",
 };
+
+export const VEHICLE_STATUS_OPTIONS: VehicleStatus[] = [
+  "ACTIVE",
+  "GROUNDED_ACTIVE",
+  "GROUNDED_INACTIVE",
+  "OUT_OF_SERVICE",
+  "MAINTENANCE",
+];
+
+export function statusNeedsReason(status: VehicleStatus): boolean {
+  return (
+    status === "GROUNDED_ACTIVE" ||
+    status === "GROUNDED_INACTIVE" ||
+    status === "OUT_OF_SERVICE" ||
+    status === "MAINTENANCE"
+  );
+}
+
+/** Every state change should include an explanatory note. */
+export function statusNeedsNote(_status: VehicleStatus): boolean {
+  return true;
+}
 
 import { formatAppDate } from "@/lib/format/date";
 
@@ -113,6 +155,16 @@ export function getVehicleComplianceStatus(vehicle: {
   }
 
   switch (vehicle.status) {
+    case "GROUNDED_ACTIVE":
+      return {
+        label: VEHICLE_STATUS_LABELS.GROUNDED_ACTIVE,
+        className: "bg-amber-100 text-amber-900",
+      };
+    case "GROUNDED_INACTIVE":
+      return {
+        label: VEHICLE_STATUS_LABELS.GROUNDED_INACTIVE,
+        className: "bg-orange-100 text-orange-900",
+      };
     case "OUT_OF_SERVICE":
       return {
         label: VEHICLE_STATUS_LABELS.OUT_OF_SERVICE,
@@ -139,8 +191,14 @@ export function serializeVehicle(vehicle: {
   model: string | null;
   year: number | null;
   licensePlate: string | null;
-  vin: string | null;
+  vin: string;
   status: VehicleStatus;
+  statusReason?: string | null;
+  statusStartAt?: Date | null;
+  statusEndAt?: Date | null;
+  onboardedAt?: Date | null;
+  offboardedAt?: Date | null;
+  vendorName?: string | null;
   insuranceExpiration: Date | null;
   currentMileage?: number | null;
   baselineMileage?: number | null;
@@ -162,6 +220,12 @@ export function serializeVehicle(vehicle: {
     licensePlate: vehicle.licensePlate,
     vin: vehicle.vin,
     status: vehicle.status,
+    statusReason: vehicle.statusReason ?? null,
+    statusStartAt: vehicle.statusStartAt?.toISOString() ?? null,
+    statusEndAt: vehicle.statusEndAt?.toISOString() ?? null,
+    onboardedAt: vehicle.onboardedAt?.toISOString() ?? null,
+    offboardedAt: vehicle.offboardedAt?.toISOString() ?? null,
+    vendorName: vehicle.vendorName ?? null,
     insuranceExpiration: vehicle.insuranceExpiration?.toISOString() ?? null,
     currentMileage: vehicle.currentMileage ?? null,
     baselineMileage: vehicle.baselineMileage ?? null,
@@ -186,8 +250,15 @@ export function vehicleToFormValues(vehicle: VehicleRecord): VehicleFormValues {
     year: vehicle.year ? String(vehicle.year) : "",
     licensePlate: vehicle.licensePlate ?? "",
     status: vehicle.status,
+    statusReason: vehicle.statusReason ?? "",
+    statusStartAt: toDateInputValue(vehicle.statusStartAt),
+    statusEndAt: toDateInputValue(vehicle.statusEndAt),
+    onboardedAt: toDateInputValue(vehicle.onboardedAt),
+    offboardedAt: toDateInputValue(vehicle.offboardedAt),
+    inServiceAt: toDateInputValue(vehicle.inServiceAt ?? null),
+    vendorName: vehicle.vendorName ?? "",
     insuranceExpiration: toDateInputValue(vehicle.insuranceExpiration),
-    vin: vehicle.vin ?? "",
+    vin: vehicle.vin,
     maintenanceProfileId: vehicle.maintenanceProfileId ?? "",
     miles: miles != null ? String(miles) : "",
   };

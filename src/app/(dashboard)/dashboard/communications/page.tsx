@@ -13,6 +13,7 @@ import {
 import { findDirectConversation } from "@/lib/communications/direct-chat";
 import { serializeConversationSummary } from "@/lib/communications/serialize-conversation";
 import { ensureSystemCommunicationChannels } from "@/lib/communications/system-channels";
+import { countUnreadMessagesByConversation } from "@/lib/communications/unread";
 import { ensureCommunicationsSchema } from "@/lib/db/ensure-communications-schema";
 import { formatFullName } from "@/lib/employees/types";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -119,8 +120,19 @@ export default async function DashboardCommunicationsPage() {
     include: authorInclude,
   });
 
+  const unreadByConversation = await countUnreadMessagesByConversation(
+    tenantId,
+    session.user.id,
+    initialConversations.map((conversation) => conversation.id)
+  );
+
   const conversations = initialConversations.map((conversation) =>
-    serializeConversationSummary(conversation, session.user.id, session.user.role)
+    serializeConversationSummary(
+      conversation,
+      session.user.id,
+      session.user.role,
+      unreadByConversation.get(conversation.id) ?? 0
+    )
   );
 
   return (

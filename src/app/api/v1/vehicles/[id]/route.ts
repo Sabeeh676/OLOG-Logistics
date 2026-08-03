@@ -4,14 +4,21 @@ import { requireApiSession } from "@/lib/auth/api-auth";
 import { enrichSessionUser } from "@/lib/auth/dispatcher-auth";
 import { buildInitialVehicleMileageData } from "@/lib/fleet/mileage";
 import {
-  assertValidVehicleUnitNumber,
+  assertActiveVehicleUnitNumberAvailable,
+  assertVehicleVinAvailable,
   isValidVehicleUnitNumber,
   normalizeVehicleUnitNumber,
 } from "@/lib/vehicles/codes";
 import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { requirePermission } from "@/lib/security/require-permission";
-import { updateVehicleSchema } from "@/lib/validations/vehicles";
+import {
+  deactivateVehicleSchema,
+  updateVehicleSchema,
+  parseOptionalDateInput,
+} from "@/lib/validations/vehicles";
+import { ensureVehicleSchema } from "@/lib/db/ensure-vehicle-schema";
+import { appendVehicleStatusHistory } from "@/lib/vehicles/status-history";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -21,6 +28,7 @@ export async function GET(_request: Request, context: RouteContext) {
     const user = await enrichSessionUser(session.user);
     await requirePermission("vehicles.view", user);
     const tenantId = await resolveTenantId();
+    await ensureVehicleSchema();
     const { id } = await context.params;
 
     const vehicle = await withPrismaRetry(() =>
@@ -45,6 +53,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const user = await enrichSessionUser(session.user);
     await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
+    await ensureVehicleSchema();
     const { id } = await context.params;
     const body = updateVehicleSchema.parse(await request.json());
 
@@ -71,7 +80,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       const normalized = normalizeVehicleUnitNumber(body.unitNumber);
       const current = normalizeVehicleUnitNumber(existing.unitNumber);
       if (normalized !== current) {
-        nextUnitNumber = assertValidVehicleUnitNumber(normalized);
+        nextUnitNumber = await assertActiveVehicleUnitNumberAvailable(
+          tenantId,
+          normalized,
+          { excludeVehicleId: id }
+        );
       } else if (!isValidVehicleUnitNumber(existing.unitNumber)) {
         nextUnitNumber = existing.unitNumber;
       } else {
@@ -79,10 +92,29 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
 
+    let nextVin: string | undefined;
+    if (body.vin !== undefined) {
+      nextVin = await assertVehicleVinAvailable(tenantId, body.vin, {
+        excludeVehicleId: id,
+      });
+    }
+
     const mileageData =
       body.baselineMileage != null && existing.baselineMileage == null
         ? buildInitialVehicleMileageData(body.baselineMileage)
         : {};
+
+    const nextStatus = body.status ?? existing.status;
+    const statusChanged = body.status !== undefined && body.status !== existing.status;
+    const statusNote = body.statusReason?.trim() || "";
+
+    if (statusChanged && !statusNote) {
+      throw new ApiError(400, "Enter a note explaining this vehicle state change.");
+    }
+
+    const statusStartAt =
+      parseOptionalDateInput(body.statusStartAt) ??
+      (statusChanged ? new Date() : undefined);
 
     const vehicle = await withPrismaRetry(() =>
       prisma.vehicle.update({
@@ -93,8 +125,21 @@ export async function PATCH(request: Request, context: RouteContext) {
           model: body.model,
           year: body.year,
           licensePlate: body.licensePlate,
-          vin: body.vin,
+          vin: nextVin,
           status: body.status,
+          statusReason:
+            body.statusReason === undefined
+              ? undefined
+              : body.statusReason.trim() || null,
+          statusStartAt,
+          statusEndAt: parseOptionalDateInput(body.statusEndAt),
+          onboardedAt: parseOptionalDateInput(body.onboardedAt),
+          offboardedAt: parseOptionalDateInput(body.offboardedAt),
+          inServiceAt: parseOptionalDateInput(body.inServiceAt),
+          vendorName:
+            body.vendorName === undefined
+              ? undefined
+              : body.vendorName.trim() || null,
           insuranceExpiration: body.insuranceExpiration
             ? new Date(`${body.insuranceExpiration}T00:00:00.000Z`)
             : body.insuranceExpiration === ""
@@ -109,19 +154,41 @@ export async function PATCH(request: Request, context: RouteContext) {
       })
     );
 
+    if (statusChanged) {
+      await appendVehicleStatusHistory({
+        tenantId,
+        vehicleId: id,
+        status: nextStatus,
+        note: statusNote,
+        startedAt: statusStartAt instanceof Date ? statusStartAt : new Date(),
+        endedAt: parseOptionalDateInput(body.statusEndAt) ?? null,
+        createdById: session.user.id,
+      });
+    }
+
     return jsonOk(vehicle);
   } catch (error) {
     return handleApiError(error);
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
   try {
     const session = await requireApiSession();
     const user = await enrichSessionUser(session.user);
     await requirePermission("vehicles.manage", user);
     const tenantId = await resolveTenantId();
+    await ensureVehicleSchema();
     const { id } = await context.params;
+
+    let note = "Vehicle deactivated / out of service";
+    let offboardedAt: Date | null = new Date();
+    const rawText = await request.text();
+    if (rawText.trim()) {
+      const body = deactivateVehicleSchema.parse(JSON.parse(rawText));
+      note = body.note.trim();
+      offboardedAt = parseOptionalDateInput(body.offboardedAt) ?? offboardedAt;
+    }
 
     const existing = await withPrismaRetry(() =>
       prisma.vehicle.findFirst({ where: { id, tenantId } })
@@ -133,9 +200,24 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await withPrismaRetry(() =>
       prisma.vehicle.update({
         where: { id },
-        data: { isActive: false },
+        data: {
+          isActive: false,
+          status: "OUT_OF_SERVICE",
+          statusReason: note,
+          statusStartAt: offboardedAt,
+          offboardedAt,
+        },
       })
     );
+
+    await appendVehicleStatusHistory({
+      tenantId,
+      vehicleId: id,
+      status: "OUT_OF_SERVICE",
+      note,
+      startedAt: offboardedAt ?? new Date(),
+      createdById: session.user.id,
+    });
 
     return jsonOk({ id, deactivated: true });
   } catch (error) {

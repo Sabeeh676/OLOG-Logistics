@@ -8,9 +8,16 @@ import { prisma, withPrismaRetry } from "@/lib/prisma";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 import { getTenantSettings } from "@/lib/tenant-settings/service";
 
-export default async function CompanySettingsPage() {
+type CompanySettingsPageProps = {
+  searchParams: Promise<{ tab?: string }>;
+};
+
+export default async function CompanySettingsPage({
+  searchParams,
+}: CompanySettingsPageProps) {
   const session = await enforceRoles(["COMPANY_ADMIN"]);
   const tenantId = session.user.tenantId;
+  const { tab } = await searchParams;
 
   if (!tenantId) {
     return (
@@ -46,6 +53,7 @@ export default async function CompanySettingsPage() {
       initialWebhooks={webhooks}
       initialPayrollExportLogs={payrollExportLogs}
       tenantName={session.user.tenantName}
+      initialTab={tab}
     />
   );
 }

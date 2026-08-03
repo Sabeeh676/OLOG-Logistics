@@ -26,13 +26,24 @@ const scheduleInclude = {
   },
 } as const;
 
+type SyncGeneratedShiftsOptions = {
+  tx?: Prisma.TransactionClient;
+  /**
+   * When true (schedule create/update), replace future generated shifts including
+   * published ones — they come back as drafts and need Push updates again.
+   * When false (page-load fill), only regenerate unpublished drafts so publishing sticks.
+   */
+  replacePublished?: boolean;
+};
+
 /** Generates upcoming shift rows from a permanent weekly schedule. */
 export async function syncGeneratedShiftsForSchedule(
   tenantId: string,
   scheduleId: string,
-  tx?: Prisma.TransactionClient
+  options: SyncGeneratedShiftsOptions = {}
 ) {
-  const db = tx ?? prisma;
+  const db = options.tx ?? prisma;
+  const replacePublished = options.replacePublished ?? false;
 
   const schedule = await db.employeeWorkSchedule.findFirst({
     where: { id: scheduleId, tenantId, isActive: true },
@@ -59,12 +70,14 @@ export async function syncGeneratedShiftsForSchedule(
   const todayKey = dateKeyInTimeZone(now, timeZone);
   const finalDayOffset = schedule.weeksAhead * 7;
 
+  // Page-load sync must not wipe published shifts back to draft.
   await db.shift.deleteMany({
     where: {
       tenantId,
       workScheduleId: scheduleId,
       startTime: { gt: now },
       status: { in: ["ASSIGNED", "UNASSIGNED"] },
+      ...(replacePublished ? {} : { publishedAt: null }),
     },
   });
 

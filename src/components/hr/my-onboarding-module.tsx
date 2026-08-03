@@ -66,9 +66,17 @@ export function MyOnboardingModule({
       const contentBase64 = await readFileAsDataUrl(file);
       const category =
         item.requirement.documentCategory &&
-        ["TAX", "ID", "CONTRACT", "CERTIFICATION", "POLICY", "OTHER"].includes(
-          item.requirement.documentCategory
-        )
+        [
+          "TAX",
+          "ID",
+          "CONTRACT",
+          "CERTIFICATION",
+          "POLICY",
+          "DRIVER_LICENSE_FRONT",
+          "DRIVER_LICENSE_BACK",
+          "SSN_CARD",
+          "OTHER",
+        ].includes(item.requirement.documentCategory)
           ? item.requirement.documentCategory
           : "OTHER";
 

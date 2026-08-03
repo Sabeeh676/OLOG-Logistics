@@ -6,10 +6,8 @@ import { useState } from "react";
 import { MOCK_TENANTS } from "@/lib/auth/constants";
 import { isClientProductionDeploy } from "@/lib/env/client-production";
 import { ROLE_LABELS, type SessionUser } from "@/lib/auth/types";
-import {
-  NotificationPanel,
-  useNotifications,
-} from "@/components/layout/notification-panel";
+import { NotificationPanel } from "@/components/layout/notification-panel";
+import { useSharedNotifications } from "@/components/layout/notifications-context";
 import { useLogout } from "@/hooks/use-logout";
 import { cn } from "@/lib/utils";
 
@@ -22,8 +20,12 @@ export function DashboardHeader({ user, onMenuClick }: DashboardHeaderProps) {
   const { logout, isLoggingOut } = useLogout();
   const [profileOpen, setProfileOpen] = useState(false);
   const [tenantOpen, setTenantOpen] = useState(false);
-  const { open: notificationsOpen, setOpen: setNotificationsOpen, unreadCount, refreshUnreadCount } =
-    useNotifications();
+  const {
+    open: notificationsOpen,
+    setOpen: setNotificationsOpen,
+    unreadCount,
+    refreshUnreadCount,
+  } = useSharedNotifications();
 
   const activeTenant =
     user.tenantName ??

@@ -7,7 +7,10 @@ import { formatFullName } from "@/lib/employees/types";
 import { formatAppClockTimeRange } from "@/lib/format/date";
 import {
   formatDaysOfWeek,
+  formatWeeksAheadLabel,
+  normalizeWeeksAhead,
   WEEKDAY_OPTIONS,
+  WEEKS_AHEAD_OPTIONS,
   type WorkScheduleFormValues,
   type WorkScheduleRecord,
 } from "@/lib/shifts/work-schedule-types";
@@ -33,7 +36,7 @@ const EMPTY_FORM: WorkScheduleFormValues = {
   location: "",
   notes: "",
   shiftType: DEFAULT_SHIFT_TYPE,
-  weeksAhead: 8,
+  weeksAhead: 4,
 };
 
 function browserTimeZone(): string {
@@ -84,7 +87,7 @@ export function WorkSchedulesPanel({
       location: schedule.location ?? "",
       notes: schedule.notes ?? "",
       shiftType: schedule.shiftType ?? DEFAULT_SHIFT_TYPE,
-      weeksAhead: schedule.weeksAhead,
+      weeksAhead: normalizeWeeksAhead(schedule.weeksAhead),
     });
     setError("");
     setPanelOpen(true);
@@ -129,7 +132,7 @@ export function WorkSchedulesPanel({
         location: form.location || undefined,
         notes: form.notes || undefined,
         shiftType: form.shiftType,
-        weeksAhead: form.weeksAhead,
+        weeksAhead: normalizeWeeksAhead(form.weeksAhead),
       };
 
       const result = editingId
@@ -182,8 +185,7 @@ export function WorkSchedulesPanel({
             <h3 className="text-sm font-semibold text-navy">Permanent Schedules</h3>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Set weekly time slots once — shifts auto-generate for the next {EMPTY_FORM.weeksAhead}{" "}
-            weeks.
+            Set weekly time slots once — choose how far ahead to publish (1–4 weeks or forever).
           </p>
         </div>
         <button
@@ -232,6 +234,8 @@ export function WorkSchedulesPanel({
                   </p>
                   <p className="mt-1 text-xs font-medium text-sky-800">
                     {shiftTypeShortLabel(schedule.shiftType)}
+                    {" · "}
+                    {formatWeeksAheadLabel(schedule.weeksAhead)}
                   </p>
                   {schedule.location && (
                     <p className="mt-1 text-xs text-muted-foreground">{schedule.location}</p>
@@ -388,6 +392,34 @@ export function WorkSchedulesPanel({
                 </div>
 
                 <div>
+                  <label htmlFor="ws-publish-for" className="mb-1.5 block text-sm font-medium text-navy">
+                    Publish for
+                  </label>
+                  <select
+                    id="ws-publish-for"
+                    required
+                    value={form.weeksAhead}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        weeksAhead: Number(e.target.value),
+                      })
+                    }
+                    className="w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-orange focus:ring-2 focus:ring-orange/20"
+                  >
+                    {WEEKS_AHEAD_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    How far ahead shifts are auto-created from this permanent schedule.
+                    Forever generates up to 1 year.
+                  </p>
+                </div>
+
+                <div>
                   <label htmlFor="ws-location" className="mb-1.5 block text-sm font-medium text-navy">
                     Location
                   </label>
@@ -414,8 +446,9 @@ export function WorkSchedulesPanel({
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  Shifts will be auto-created for the next {form.weeksAhead} weeks on the selected
-                  days. Use one-off shifts for exceptions.
+                  Shifts will be auto-created for the next{" "}
+                  {formatWeeksAheadLabel(form.weeksAhead).toLowerCase()} on the selected days.
+                  Use one-off shifts for exceptions.
                 </p>
 
                 {error && <p className="text-sm text-destructive">{error}</p>}

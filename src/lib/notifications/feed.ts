@@ -1,5 +1,6 @@
 import type { UserRole } from "@/lib/auth/types";
 import { resolveUserDisplayName } from "@/lib/communications/types";
+import { countUnreadMessagesForUser } from "@/lib/communications/unread";
 import type { NotificationItem, NotificationListResult } from "@/lib/notifications/types";
 import { prisma } from "@/lib/prisma";
 
@@ -140,9 +141,9 @@ async function listUnreadMessageNotifications(
     const senderName = resolveUserDisplayName(message.sender);
     return {
       id: `${MESSAGE_NOTIFICATION_PREFIX}${message.id}`,
-      title: "New direct message",
+      title: "New message",
       message: `${senderName}: ${truncate(message.content, 280)}`,
-      href: `/dashboard/communications?tab=chat&userId=${message.senderId}`,
+      href: `/dashboard/communications?tab=chat&conversationId=${message.conversationId}`,
       category: "MESSAGE",
       senderName,
       createdAt: message.createdAt.toISOString(),
@@ -156,10 +157,11 @@ export async function getUnifiedNotificationFeed(input: {
   userId: string;
   role: UserRole;
 }): Promise<NotificationListResult> {
-  const [inApp, announcements, messages] = await Promise.all([
+  const [inApp, announcements, messages, messageUnreadCount] = await Promise.all([
     listInAppNotifications(input.tenantId, input.userId, input.role),
     listUnreadAnnouncementNotifications(input.tenantId, input.userId),
     listUnreadMessageNotifications(input.tenantId, input.userId),
+    countUnreadMessagesForUser(input.tenantId, input.userId),
   ]);
 
   const notifications = [...inApp, ...announcements, ...messages]
@@ -169,12 +171,20 @@ export async function getUnifiedNotificationFeed(input: {
     )
     .slice(0, 40);
 
-  const unreadCount = notifications.reduce(
+  const inAppUnread = inApp.reduce(
     (count, item) => count + (item.readAt ? 0 : 1),
     0
   );
+  const announcementUnreadCount = announcements.length;
+  const unreadCount =
+    inAppUnread + announcementUnreadCount + messageUnreadCount;
 
-  return { unreadCount, notifications };
+  return {
+    unreadCount,
+    messageUnreadCount,
+    announcementUnreadCount,
+    notifications,
+  };
 }
 
 export function parseCompositeNotificationId(id: string):
