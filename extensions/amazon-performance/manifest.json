@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "OLOG Amazon Performance",
+  "version": "1.0.0",
+  "description": "Import Amazon Logistics Performance into OLOG while you are signed in to Amazon.",
+  "action": {
+    "default_title": "OLOG Amazon Performance",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "content_scripts": [
+    {
+      "matches": ["https://logistics.amazon.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "https://logistics.amazon.com/*",
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ]
+}

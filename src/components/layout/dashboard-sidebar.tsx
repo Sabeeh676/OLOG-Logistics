@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Award,
   BarChart3,
   Calendar,
   CalendarCheck,
@@ -57,6 +58,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   "map-pin": MapPin,
   navigation: Navigation,
   "bar-chart": BarChart3,
+  award: Award,
   "scroll-text": ScrollText,
   calendar: Calendar,
   "calendar-check": CalendarCheck,

@@ -13,6 +13,7 @@ const MOBILE_FEATURE_MODULES: Record<string, TenantModuleSlug> = {
   onboarding: "hr",
   inspections: "inspections",
   tasks: "tasks",
+  performance: "performance",
 };
 
 export function isMobileFeatureEnabled(

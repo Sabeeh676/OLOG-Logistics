@@ -94,7 +94,8 @@ export function canUseMobileTab(
           moduleAllows(user, "tasks") ||
           moduleAllows(user, "inspections") ||
           moduleAllows(user, "dispatchBoard") ||
-          moduleAllows(user, "teamSchedule"));
+          moduleAllows(user, "teamSchedule") ||
+          moduleAllows(user, "performance"));
     default:
       return false;
   }
@@ -131,6 +132,13 @@ export function canUseTasks(user: SessionUser): boolean {
   return (
     moduleAllows(user, "tasks") &&
     hasAnyPermission(user.permissions, ["field.schedule", "tasks.manage"])
+  );
+}
+
+export function canUsePerformance(user: SessionUser): boolean {
+  return (
+    moduleAllows(user, "performance") &&
+    hasPermission(user.permissions, "field.schedule")
   );
 }
 

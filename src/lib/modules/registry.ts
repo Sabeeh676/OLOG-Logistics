@@ -17,6 +17,7 @@ export const TENANT_MODULE_SLUGS = [
   "tasks",
   "reports",
   "audit",
+  "performance",
 ] as const;
 
 export type TenantModuleSlug = (typeof TENANT_MODULE_SLUGS)[number];
@@ -142,6 +143,13 @@ export const TENANT_MODULE_DEFINITIONS: TenantModuleDefinition[] = [
     label: "Audit Log",
     description: "Security and change audit history.",
     routes: ["/dashboard/audit"],
+  },
+  {
+    slug: "performance",
+    label: "Amazon Performance",
+    description: "Weekly Amazon standing imported from the Chrome plugin.",
+    routes: ["/dashboard/performance"],
+    mobileFeatures: ["performance"],
   },
 ];
 

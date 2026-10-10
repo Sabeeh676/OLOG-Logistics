@@ -40,7 +40,8 @@ export type TenantModuleSlug =
   | "inspections"
   | "tasks"
   | "reports"
-  | "audit";
+  | "audit"
+  | "performance";
 
 export type TenantModuleMap = Record<TenantModuleSlug, boolean>;
 
@@ -59,6 +60,17 @@ export type SessionUser = {
 };
 
 export type SchedulableJobRole = "DRIVER" | "LEAD_DRIVER" | "DISPATCHER";
+
+export type AmazonPerformanceSnapshot = {
+  id: string;
+  weekKey: string;
+  weekLabel: string | null;
+  overallScore: number | null;
+  overallStanding: string | null;
+  safetyStanding: string | null;
+  qualityStanding: string | null;
+  reliabilityStanding: string | null;
+};
 
 export type LoginResponse =
   | {

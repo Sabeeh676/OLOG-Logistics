@@ -14,6 +14,7 @@ import {
   ListChecks,
   MessageCircle,
   Palmtree,
+  Trophy,
   Truck,
 } from "lucide-react-native";
 
@@ -46,6 +47,7 @@ export const MORE_MENU_ICONS = {
   onboarding: ClipboardList,
   tasks: ListChecks,
   inspections: ClipboardCheck,
+  performance: Trophy,
 } as const satisfies Record<string, LucideIcon>;
 
 export const CHEVRON_ICON = ChevronRight;

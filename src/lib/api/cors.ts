@@ -2,8 +2,13 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 const DEV_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+const CHROME_EXTENSION_ORIGIN = /^chrome-extension:\/\//i;
 
-function isAllowedMobileDevOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string): boolean {
+  if (CHROME_EXTENSION_ORIGIN.test(origin)) {
+    return true;
+  }
+
   if (process.env.NODE_ENV === "production") {
     return false;
   }
@@ -16,7 +21,7 @@ export function applyApiCors(
   response: NextResponse
 ): NextResponse {
   const origin = request.headers.get("origin");
-  if (!origin || !isAllowedMobileDevOrigin(origin)) {
+  if (!origin || !isAllowedOrigin(origin)) {
     return response;
   }
 

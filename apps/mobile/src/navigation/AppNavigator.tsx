@@ -22,6 +22,7 @@ import { AvailabilityScreen } from "@/screens/AvailabilityScreen";
 import { OnboardingScreen } from "@/screens/OnboardingScreen";
 import { DispatchBoardScreen } from "@/screens/DispatchBoardScreen";
 import { TeamScheduleScreen } from "@/screens/TeamScheduleScreen";
+import { PerformanceScreen } from "@/screens/PerformanceScreen";
 import { usePunchQueueSync } from "@/hooks/usePunchQueueSync";
 import { canUseMobileTab } from "@/auth/permissions";
 import { colors, spacing } from "@/theme";
@@ -60,6 +61,7 @@ export type MoreStackParamList = {
   NewInspection: undefined;
   TeamSchedule: undefined;
   DispatchBoard: undefined;
+  Performance: undefined;
 };
 
 export type MainTabParamList = {
@@ -260,6 +262,7 @@ function MoreStackNavigator({
             onOpenOnboarding={() => navigation.navigate("Onboarding")}
             onOpenTasks={() => navigation.navigate("Tasks")}
             onOpenInspections={() => navigation.navigate("Inspections")}
+            onOpenPerformance={() => navigation.navigate("Performance")}
             onLogout={onLogout}
           />
         )}
@@ -316,6 +319,9 @@ function MoreStackNavigator({
             onBack={() => navigation.goBack()}
           />
         )}
+      </MoreStack.Screen>
+      <MoreStack.Screen name="Performance" options={{ headerShown: false }}>
+        {() => <PerformanceScreen token={token} tenantId={tenantId} />}
       </MoreStack.Screen>
     </MoreStack.Navigator>
   );

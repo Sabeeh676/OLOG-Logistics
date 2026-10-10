@@ -114,6 +114,12 @@ export const DASHBOARD_NAV: NavItem[] = [
     roles: ["COMPANY_ADMIN", "SUPERVISOR"],
   },
   {
+    label: "Performance",
+    href: "/dashboard/performance",
+    icon: "award",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR", "EMPLOYEE"],
+  },
+  {
     label: "Audit Log",
     href: "/dashboard/audit",
     icon: "scroll-text",
@@ -192,6 +198,7 @@ const NAV_LABEL_OVERRIDES: Partial<Record<UserRole, Record<string, string>>> = {
     "/dashboard/communications": "Messages",
     "/dashboard/my-onboarding": "Onboarding",
     "/dashboard/hr": "SOPs",
+    "/dashboard/performance": "My Performance",
     "/dashboard/dispatch": "Dispatch Board",
     "/dashboard/scheduling": "Team Scheduling",
   },
@@ -408,6 +415,7 @@ const ROUTE_PERMISSION_OPTIONS: Record<string, SecurityPermission[]> = {
   "/dashboard/timesheets": ["timesheets.approve"],
   "/dashboard/payroll": ["payroll.export"],
   "/dashboard/reports": ["reports.view"],
+  "/dashboard/performance": ["reports.view", "employees.view", "field.schedule"],
   "/dashboard/audit": ["audit.view"],
   "/dashboard/marketplace": ["marketplace.manage", "field.marketplace"],
   "/dashboard/communications": ["communications.participate", "communications.post"],

@@ -324,6 +324,7 @@ model Tenant {
   userWorkforceRoles      UserWorkforceRole[]
   rosterWeeks             RosterWeek[]
   rosterAssignments       RosterAssignment[]
+  amazonPerformanceSnapshots AmazonPerformanceSnapshot[]
 
   @@map("tenants")
 }
@@ -457,6 +458,7 @@ model User {
   publishedRosterWeeks         RosterWeek[]             @relation("RosterWeekPublishedBy")
   workforceRoles               UserWorkforceRole[]
   vehicleStatusChanges         VehicleStatusHistory[]
+  amazonPerformanceImports     AmazonPerformanceSnapshot[] @relation("AmazonPerformanceImportedBy")
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -1738,4 +1740,34 @@ model MobilePushToken {
 
   @@index([tenantId, userId])
   @@map("mobile_push_tokens")
+}
+
+// ─── Amazon DSP Performance (Chrome plugin import) ───────────────────────────
+
+model AmazonPerformanceSnapshot {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  weekKey               String    @map("week_key")
+  weekLabel             String?   @map("week_label")
+  weekStart             DateTime? @map("week_start") @db.Date
+  weekEnd               DateTime? @map("week_end") @db.Date
+  overallScore          Float?    @map("overall_score")
+  overallStanding       String?   @map("overall_standing")
+  safetyStanding        String?   @map("safety_standing")
+  qualityStanding       String?   @map("quality_standing")
+  reliabilityStanding   String?   @map("reliability_standing")
+  metrics               Json
+  sourceUrl             String    @map("source_url")
+  pageTitle             String?   @map("page_title")
+  rawText               String?   @map("raw_text") @db.Text
+  importedByUserId      String    @map("imported_by_user_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  importedBy User   @relation("AmazonPerformanceImportedBy", fields: [importedByUserId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, weekKey])
+  @@index([tenantId, createdAt])
+  @@map("amazon_performance_snapshots")
 }

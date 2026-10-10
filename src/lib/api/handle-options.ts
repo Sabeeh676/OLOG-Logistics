@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
 
 const DEV_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+const CHROME_EXTENSION_ORIGIN = /^chrome-extension:\/\//i;
 
-/** Shared OPTIONS handler for mobile/web cross-origin API calls in development. */
+function isAllowedOrigin(origin: string): boolean {
+  if (CHROME_EXTENSION_ORIGIN.test(origin)) {
+    return true;
+  }
+  return process.env.NODE_ENV !== "production" && DEV_ORIGIN_PATTERN.test(origin);
+}
+
+/** Shared OPTIONS handler for mobile/web/extension cross-origin API calls. */
 export function handleOptionsRequest(request: Request): NextResponse {
   const origin = request.headers.get("origin");
   const headers = new Headers();
 
-  if (
-    process.env.NODE_ENV !== "production" &&
-    origin &&
-    DEV_ORIGIN_PATTERN.test(origin)
-  ) {
+  if (origin && isAllowedOrigin(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set(
       "Access-Control-Allow-Methods",

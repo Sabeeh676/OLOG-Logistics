@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OLOG Amazon Performance</title>
+    <style>
+      body {
+        font-family: Segoe UI, sans-serif;
+        width: 320px;
+        margin: 0;
+        padding: 16px;
+        color: #0f1c3f;
+        background: #fff;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        margin: 8px 0 4px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px;
+        border: 1px solid #d7dce5;
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      button {
+        width: 100%;
+        margin-top: 10px;
+        padding: 9px;
+        border: 0;
+        border-radius: 8px;
+        background: #f97316;
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #0f1c3f;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      p {
+        font-size: 12px;
+        line-height: 1.4;
+        margin: 8px 0 0;
+      }
+      .muted {
+        color: #64748b;
+      }
+      .error {
+        color: #b91c1c;
+      }
+      .ok {
+        color: #047857;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>OLOG Amazon import</h1>
+    <div id="login-form">
+      <label for="apiUrl">OLOG website URL</label>
+      <input id="apiUrl" placeholder="https://your-olog-site.com" />
+      <label for="email">OLOG email</label>
+      <input id="email" type="email" autocomplete="username" />
+      <label for="password">OLOG password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <button id="login-btn" type="button">Sign in to OLOG</button>
+    </div>
+    <div id="import-form" hidden>
+      <p class="muted" id="signed-in"></p>
+      <button id="import-btn" type="button">Import this Amazon page</button>
+      <button id="logout-btn" class="secondary" type="button">Sign out</button>
+    </div>
+    <p id="status" class="muted">Open Amazon Performance, then import.</p>
+    <script src="popup.js"></script>
+  </body>
+</html>

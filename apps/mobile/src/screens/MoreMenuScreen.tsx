@@ -8,6 +8,7 @@ import {
   canUseInspections,
   canUseLeave,
   canUseOnboarding,
+  canUsePerformance,
   canUseTasks,
   canUseTimecard,
 } from "@/auth/permissions";
@@ -22,6 +23,7 @@ type MoreMenuScreenProps = {
   onOpenOnboarding: () => void;
   onOpenTasks: () => void;
   onOpenInspections: () => void;
+  onOpenPerformance: () => void;
   onLogout: () => void;
 };
 
@@ -33,6 +35,7 @@ export function MoreMenuScreen({
   onOpenOnboarding,
   onOpenTasks,
   onOpenInspections,
+  onOpenPerformance,
   onLogout,
 }: MoreMenuScreenProps) {
   const items = [
@@ -88,6 +91,15 @@ export function MoreMenuScreen({
           subtitle: "Pre/post trip vehicle DVIR",
           icon: MORE_MENU_ICONS.inspections,
           onPress: onOpenInspections,
+        }
+      : null,
+    canUsePerformance(user)
+      ? {
+          key: "performance",
+          title: "My Performance",
+          subtitle: "Amazon weekly standing",
+          icon: MORE_MENU_ICONS.performance,
+          onPress: onOpenPerformance,
         }
       : null,
   ].filter(Boolean) as Array<{
