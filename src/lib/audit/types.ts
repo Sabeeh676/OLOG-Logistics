@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = {
   TASK_COMPLETED: "TASK_COMPLETED",
   TASK_CANCELLED: "TASK_CANCELLED",
   AMAZON_PERFORMANCE_IMPORTED: "AMAZON_PERFORMANCE_IMPORTED",
+  AMAZON_PAGE_IMPORTED: "AMAZON_PAGE_IMPORTED",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -25,6 +26,7 @@ export const AUDIT_ENTITY_TYPES = {
   PAYROLL_EXPORT: "PayrollExport",
   TASK: "Task",
   AMAZON_PERFORMANCE: "AmazonPerformanceSnapshot",
+  AMAZON_IMPORT: "AmazonImportCapture",
 } as const;
 
 export type AuditEntityType =
@@ -45,6 +47,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   TASK_COMPLETED: "Task completed",
   TASK_CANCELLED: "Task cancelled",
   AMAZON_PERFORMANCE_IMPORTED: "Amazon performance imported",
+  AMAZON_PAGE_IMPORTED: "Amazon page imported",
 };
 
 export type AuditLogRecord = {

@@ -1,16 +1,21 @@
-# OLOG Amazon Performance plugin
+# OLOG Amazon importer
 
-Chrome extension for the Performance test phase. A manager signs into OLOG in the plugin, opens Amazon Logistics Performance, and imports that week into OLOG.
+Chrome extension. A manager signs into OLOG in the plugin, opens an Amazon Logistics page, and imports it.
+
+It accepts these pages:
+
+- Performance (weekly score)
+- Routes / capacity
+- Vans
+- DVIC inspection times
+- Lunch clock-in and clock-out
 
 ## Install (unpacked)
 
 1. Open Chrome → `chrome://extensions`
 2. Turn on **Developer mode**
 3. **Load unpacked** → choose this folder (`extensions/amazon-performance`)
-4. Pin the extension
-5. In the popup, enter the live OLOG URL, sign in with an **admin/supervisor** account
-6. Open `https://logistics.amazon.com/performance`
-7. Click **Import this Amazon page**
-8. Confirm the week on OLOG → **Performance**
-
-The phone app shows the same latest week under **More → My Performance**.
+4. If this plugin was already installed, click **Reload** on its card
+5. In the popup, enter the OLOG URL and sign in with an **admin or supervisor** account
+6. Open the Amazon page and click **Import this Amazon page**
+7. Confirm it on OLOG → **Performance**, under Amazon imports

@@ -23,7 +23,9 @@ import {
   formatAppWeekday,
   formatAppDateRange,
 } from "@/lib/format/date";
+import { AmazonRouteDemand } from "@/components/scheduling/amazon-route-demand";
 import { useHydrated } from "@/hooks/use-hydrated";
+import type { RouteBoard } from "@/lib/amazon-imports/operations";
 import {
   getWeekDays,
   getWeekStart,
@@ -101,6 +103,7 @@ type SchedulingModuleProps = {
   initialWorkedDayKeys: string[];
   tenantName: string | null;
   initialWeekAnchor: string;
+  amazonRoutes: RouteBoard | null;
 };
 
 const EMPTY_FORM: ShiftFormValues = {
@@ -177,6 +180,7 @@ export function SchedulingModule({
   initialWorkedDayKeys,
   tenantName,
   initialWeekAnchor,
+  amazonRoutes,
 }: SchedulingModuleProps) {
   const hydrated = useHydrated();
   const [shifts, setShifts] = useState(initialShifts);
@@ -896,6 +900,14 @@ export function SchedulingModule({
             </div>
           )}
         </div>
+
+        <AmazonRouteDemand
+          weekDays={
+            scheduleView === "gantt" && ganttScope === "day" ? [dayAnchor] : weekDays
+          }
+          routes={amazonRoutes}
+          canManage={canManage}
+        />
 
         {scheduleView === "gantt" ? (
           <ScheduleGanttGrid

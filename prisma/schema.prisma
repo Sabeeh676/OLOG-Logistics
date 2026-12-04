@@ -325,6 +325,7 @@ model Tenant {
   rosterWeeks             RosterWeek[]
   rosterAssignments       RosterAssignment[]
   amazonPerformanceSnapshots AmazonPerformanceSnapshot[]
+  amazonImportCaptures       AmazonImportCapture[]
 
   @@map("tenants")
 }
@@ -459,6 +460,7 @@ model User {
   workforceRoles               UserWorkforceRole[]
   vehicleStatusChanges         VehicleStatusHistory[]
   amazonPerformanceImports     AmazonPerformanceSnapshot[] @relation("AmazonPerformanceImportedBy")
+  amazonImportCaptures         AmazonImportCapture[]       @relation("AmazonImportCapturedBy")
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -1770,4 +1772,28 @@ model AmazonPerformanceSnapshot {
   @@unique([tenantId, weekKey])
   @@index([tenantId, createdAt])
   @@map("amazon_performance_snapshots")
+}
+
+// Raw Amazon Logistics page captured by the Chrome importer.
+// Later screens turn these into routes, vans, DVIC times, and lunch breaks.
+model AmazonImportCapture {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  kind             String
+  sourceUrl        String   @map("source_url")
+  pageTitle        String?  @map("page_title")
+  summary          String
+  itemCount        Int      @default(0) @map("item_count")
+  items            Json     @default("[]")
+  rawText          String?  @map("raw_text") @db.Text
+  importedByUserId String   @map("imported_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  importedBy User   @relation("AmazonImportCapturedBy", fields: [importedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, kind, createdAt])
+  @@map("amazon_import_captures")
 }

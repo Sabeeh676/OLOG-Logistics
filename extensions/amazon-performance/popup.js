@@ -83,7 +83,7 @@ async function login() {
     });
     passwordInput.value = "";
     await loadSession();
-    setStatus("Signed in. Open Amazon Performance, then Import.", "ok");
+    setStatus("Signed in. Open the Amazon page, then Import.", "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Login failed.", "error");
   } finally {
@@ -100,7 +100,7 @@ async function importPage() {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url || !tab.url.includes("logistics.amazon.com")) {
-    setStatus("Open a logistics.amazon.com Performance page first.", "error");
+    setStatus("Open a logistics.amazon.com page first.", "error");
     return;
   }
 
@@ -110,7 +110,7 @@ async function importPage() {
     let response;
     try {
       response = await chrome.tabs.sendMessage(tab.id, {
-        type: "OLOG_COLLECT_AMAZON_PERFORMANCE",
+        type: "OLOG_COLLECT_AMAZON_PAGE",
       });
     } catch {
       await chrome.scripting.executeScript({
@@ -118,7 +118,7 @@ async function importPage() {
         files: ["content.js"],
       });
       response = await chrome.tabs.sendMessage(tab.id, {
-        type: "OLOG_COLLECT_AMAZON_PERFORMANCE",
+        type: "OLOG_COLLECT_AMAZON_PAGE",
       });
     }
 
@@ -127,7 +127,7 @@ async function importPage() {
     }
 
     setStatus("Sending to OLOG…");
-    const save = await fetch(`${stored.apiUrl}/api/v1/amazon-performance`, {
+    const save = await fetch(`${stored.apiUrl}/api/v1/amazon-imports`, {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -142,9 +142,9 @@ async function importPage() {
       throw new Error(body.error || body.message || "Import failed.");
     }
 
-    const week = body.weekLabel || "this week";
-    const standing = body.overallStanding ? ` · ${body.overallStanding}` : "";
-    setStatus(`Imported ${week}${standing}. Check OLOG → Performance.`, "ok");
+    const label = body.label || "Amazon page";
+    const summary = body.summary ? ` ${body.summary}` : "";
+    setStatus(`Imported ${label}.${summary}`, "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Import failed.", "error");
   } finally {

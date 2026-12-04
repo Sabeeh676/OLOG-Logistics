@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "OLOG Amazon Performance",
-  "version": "1.0.0",
-  "description": "Import Amazon Logistics Performance into OLOG while you are signed in to Amazon.",
+  "name": "OLOG Amazon Import",
+  "version": "1.1.0",
+  "description": "Import Amazon Logistics routes, vans, DVIC, lunch breaks, and Performance into OLOG.",
   "action": {
-    "default_title": "OLOG Amazon Performance",
+    "default_title": "OLOG Amazon Import",
     "default_popup": "popup.html"
   },
   "permissions": ["storage", "activeTab", "scripting"],

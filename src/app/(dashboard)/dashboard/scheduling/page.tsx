@@ -16,6 +16,9 @@ import { loadSchedulingCalendarContext } from "@/lib/scheduling/calendar-context
 import { publishDraftShiftsWithClockIns } from "@/lib/scheduling/work-overrides";
 import { listSchedulingEmployees } from "@/lib/scheduling/scheduling-employees";
 import { loadEmployeeHoursSummaries } from "@/lib/scheduling/employee-hours-summary";
+import type { RouteBoard } from "@/lib/amazon-imports/operations";
+import { loadAmazonOperations } from "@/lib/amazon-imports/operations-service";
+import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
 import { ensureWorkforceSchedulingSchema } from "@/lib/db/ensure-workforce-schema";
 import { ensureRosterSchema } from "@/lib/db/ensure-roster-schema";
 import { withPrismaRetry } from "@/lib/prisma";
@@ -102,6 +105,14 @@ export default async function SchedulingPage() {
     )
   );
 
+  let amazonRoutes: RouteBoard | null = null;
+  try {
+    await ensureAmazonImportSchema();
+    amazonRoutes = (await loadAmazonOperations(tenantId)).routes;
+  } catch (error) {
+    console.error("[scheduling] amazon route count", error);
+  }
+
   return (
     <SchedulingModule
       initialShifts={shifts.map(serializeShift)}
@@ -119,6 +130,7 @@ export default async function SchedulingPage() {
       initialWorkedDayKeys={calendarContext.workedDayKeys}
       tenantName={session.user.tenantName}
       initialWeekAnchor={new Date().toISOString()}
+      amazonRoutes={amazonRoutes}
     />
   );
 }

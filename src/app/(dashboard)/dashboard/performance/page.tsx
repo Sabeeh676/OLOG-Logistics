@@ -29,6 +29,9 @@ export default async function PerformancePage() {
   return (
     <PerformanceModule
       canManage={canManage}
+      canOpenDvic={
+        session.user.role === "COMPANY_ADMIN" || session.user.role === "SUPERVISOR"
+      }
       tenantName={session.user.tenantName}
     />
   );

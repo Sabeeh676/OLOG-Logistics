@@ -1,4 +1,4 @@
-function collectAmazonPerformancePayload() {
+function collectAmazonPagePayload() {
   const main = document.querySelector("main") ?? document.body;
   const rawText = (main.innerText || document.body.innerText || "")
     .replace(/\u00a0/g, " ")
@@ -6,18 +6,19 @@ function collectAmazonPerformancePayload() {
 
   return {
     sourceUrl: location.href,
-    pageTitle: document.title || "Amazon Performance",
+    pageTitle: document.title || "Amazon Logistics",
     rawText,
   };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "OLOG_COLLECT_AMAZON_PERFORMANCE") {
+  const type = message?.type;
+  if (type !== "OLOG_COLLECT_AMAZON_PAGE" && type !== "OLOG_COLLECT_AMAZON_PERFORMANCE") {
     return;
   }
 
   try {
-    sendResponse({ ok: true, payload: collectAmazonPerformancePayload() });
+    sendResponse({ ok: true, payload: collectAmazonPagePayload() });
   } catch (error) {
     sendResponse({
       ok: false,

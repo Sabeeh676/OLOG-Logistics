@@ -120,6 +120,24 @@ export const DASHBOARD_NAV: NavItem[] = [
     roles: ["COMPANY_ADMIN", "SUPERVISOR", "EMPLOYEE"],
   },
   {
+    label: "DVIC Times",
+    href: "/dashboard/dvic",
+    icon: "clipboard-check",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
+    label: "Lunch Breaks",
+    href: "/dashboard/lunch",
+    icon: "clock",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
+    label: "Routes & Vans",
+    href: "/dashboard/routes",
+    icon: "car",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
     label: "Audit Log",
     href: "/dashboard/audit",
     icon: "scroll-text",

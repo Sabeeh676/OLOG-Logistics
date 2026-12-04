@@ -1,6 +1,7 @@
 "use client";
 
 import { Award, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatAppDate } from "@/lib/format/date";
@@ -9,7 +10,16 @@ import { cn } from "@/lib/utils";
 
 type PerformanceModuleProps = {
   canManage: boolean;
+  canOpenDvic?: boolean;
   tenantName: string | null;
+};
+
+type AmazonImportRow = {
+  id: string;
+  label: string;
+  summary: string;
+  importedAt: string;
+  importedByName: string | null;
 };
 
 function standingClass(standing: string | null): string {
@@ -50,9 +60,14 @@ function MetricCard({
   );
 }
 
-export function PerformanceModule({ canManage, tenantName }: PerformanceModuleProps) {
+export function PerformanceModule({
+  canManage,
+  canOpenDvic = false,
+  tenantName,
+}: PerformanceModuleProps) {
   const [latest, setLatest] = useState<AmazonPerformanceSnapshotRecord | null>(null);
   const [snapshots, setSnapshots] = useState<AmazonPerformanceSnapshotRecord[]>([]);
+  const [imports, setImports] = useState<AmazonImportRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -66,6 +81,10 @@ export function PerformanceModule({ canManage, tenantName }: PerformanceModulePr
         }>("/api/v1/amazon-performance");
         setLatest(data.latest);
         setSnapshots(data.snapshots);
+        const imported = await apiClient<{ imports: AmazonImportRow[] }>(
+          "/api/v1/amazon-imports"
+        );
+        setImports(imported.imports ?? []);
       } else {
         const data = await apiClient<{
           latest: AmazonPerformanceSnapshotRecord | null;
@@ -92,7 +111,7 @@ export function PerformanceModule({ canManage, tenantName }: PerformanceModulePr
           <p className="mt-1 text-sm text-muted-foreground">
             Amazon weekly standing{tenantName ? ` for ${tenantName}` : ""}.
             {canManage
-              ? " Import from the OLOG Chrome plugin while you are on Amazon Performance."
+              ? " Import from the OLOG Chrome plugin while you are on Amazon."
               : " This is the latest week imported by your company."}
           </p>
         </div>
@@ -119,7 +138,7 @@ export function PerformanceModule({ canManage, tenantName }: PerformanceModulePr
           <p className="mt-3 text-sm font-medium text-navy">No Amazon week imported yet</p>
           {canManage ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Install the OLOG Amazon plugin, sign in, open Amazon Performance, then click Import.
+              Install the OLOG Amazon plugin, sign in, open an Amazon page, then click Import.
             </p>
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">
@@ -181,6 +200,41 @@ export function PerformanceModule({ canManage, tenantName }: PerformanceModulePr
           ) : null}
         </>
       )}
+
+      {canManage && imports.length > 0 ? (
+        <div className="rounded-xl border border-border bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <h3 className="text-sm font-semibold text-navy">Amazon imports</h3>
+            {canOpenDvic ? (
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <Link href="/dashboard/dvic" className="text-sm font-medium text-orange">
+                  DVIC times
+                </Link>
+                <Link href="/dashboard/lunch" className="text-sm font-medium text-orange">
+                  Lunch breaks
+                </Link>
+                <Link href="/dashboard/routes" className="text-sm font-medium text-orange">
+                  Routes and vans
+                </Link>
+              </div>
+            ) : null}
+          </div>
+          <div className="divide-y divide-border">
+            {imports.map((row) => (
+              <div key={row.id} className="px-4 py-3 text-sm">
+                <p className="font-medium text-navy">
+                  {row.label}
+                  <span className="ml-2 font-normal text-muted-foreground">
+                    {formatAppDate(row.importedAt)}
+                    {row.importedByName ? ` · ${row.importedByName}` : ""}
+                  </span>
+                </p>
+                <p className="mt-1 text-muted-foreground">{row.summary}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
