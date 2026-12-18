@@ -61,13 +61,11 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
     setError("");
     try {
       const data = await apiClient<{ imports: DvicCapture[] }>(
-        "/api/v1/amazon-imports?kind=dvic"
+        "/api/v1/amazon-imports?kind=dvic",
+        { cache: "no-store" }
       );
       setCaptures(data.imports);
-      setSelectedId((current) => {
-        if (current && data.imports.some((row) => row.id === current)) return current;
-        return data.imports[0]?.id ?? null;
-      });
+      setSelectedId(data.imports[0]?.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load DVIC times.");
     } finally {
@@ -81,7 +79,9 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
     [selected]
   );
   const rushedCount = rows.filter((row) => row.rushed).length;
-  const showPeople = rows.some((row) => row.driver || row.date);
+  const preCount = rows.filter((row) => /pre/i.test(row.trip)).length;
+  const postCount = rows.filter((row) => /post/i.test(row.trip)).length;
+  const showPeople = rows.some((row) => row.driver || row.date || row.van);
 
   return (
     <div className="space-y-6">
@@ -147,6 +147,7 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
             <p className="mt-1 text-sm text-muted-foreground">{selected.summary}</p>
             {rows.length > 0 ? (
               <p className="mt-2 text-sm text-navy">
+                {preCount} pre-trip · {postCount} post-trip.{" "}
                 {rushedCount === 0
                   ? "No rushed inspections in this import."
                   : `${rushedCount} rushed inspection${rushedCount === 1 ? "" : "s"}.`}
@@ -168,6 +169,7 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
                   <tr>
                     {showPeople ? <th className="px-4 py-3 font-semibold">Driver</th> : null}
                     {showPeople ? <th className="px-4 py-3 font-semibold">Date</th> : null}
+                    {showPeople ? <th className="px-4 py-3 font-semibold">Van</th> : null}
                     <th className="px-4 py-3 font-semibold">Inspection</th>
                     <th className="px-4 py-3 font-semibold">Time</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
@@ -181,6 +183,9 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
                       ) : null}
                       {showPeople ? (
                         <td className="px-4 py-3 text-navy">{formatInspectionDate(row.date)}</td>
+                      ) : null}
+                      {showPeople ? (
+                        <td className="px-4 py-3 text-navy">{row.van || "—"}</td>
                       ) : null}
                       <td className="px-4 py-3 font-medium text-navy">{row.trip}</td>
                       <td className="px-4 py-3 text-navy">{row.durationLabel}</td>

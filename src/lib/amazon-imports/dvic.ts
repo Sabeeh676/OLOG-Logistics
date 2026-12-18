@@ -10,6 +10,7 @@ export type DvicTimeRow = {
   trip: string;
   driver: string | null;
   date: string | null;
+  van: string | null;
   durationLabel: string;
   seconds: number | null;
   rushed: boolean;
@@ -67,6 +68,7 @@ export function buildDvicTimeRows(items: AmazonImportItem[]): DvicTimeRow[] {
       trip: item.label.trim() || "DVIC",
       driver: item.driver?.trim() || null,
       date: item.date?.trim() || null,
+      van: item.van?.trim() || null,
       durationLabel: seconds != null ? formatDvicDuration(seconds) : raw || "—",
       seconds,
       rushed: seconds != null && seconds < dvicRushedUnderSeconds(item.fleetType),

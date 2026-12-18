@@ -80,6 +80,9 @@ export function RoutesVansModule({ tenantName, initialOperations }: RoutesVansMo
               {routes.importedByName ? ` by ${routes.importedByName}` : ""}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{routes.summary}</p>
+            {routes.laterRoutesNote ? (
+              <p className="mt-2 text-sm text-navy">{routes.laterRoutesNote}</p>
+            ) : null}
             {routes.authorizedVans != null ? (
               <p className="mt-2 text-sm text-navy">{routes.authorizedVans} authorized vans</p>
             ) : null}

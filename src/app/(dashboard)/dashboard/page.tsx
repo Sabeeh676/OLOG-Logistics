@@ -1,4 +1,7 @@
 import { RoleDashboard } from "@/components/dashboard/role-dashboard";
+import { loadStationCards } from "@/lib/amazon-imports/station-board";
+import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
+import { ensureAmazonPerformanceSchema } from "@/lib/db/ensure-amazon-performance-schema";
 import {
   getDashboardStats,
   getOperationsDashboardDetails,
@@ -50,9 +53,11 @@ export default async function DashboardPage() {
         ? await resolveTeamEmployeeIds(user.tenantId, user.id)
         : undefined;
 
-    const [operationsDetails, operationsMetrics] =
-      user.tenantId &&
-      (user.role === "COMPANY_ADMIN" || user.role === "SUPERVISOR")
+    const isOperationsRole =
+      user.role === "COMPANY_ADMIN" || user.role === "SUPERVISOR";
+
+    const [operationsDetails, operationsMetrics, stationCards] =
+      user.tenantId && isOperationsRole
         ? await Promise.all([
             getOperationsDashboardDetails(user.tenantId, {
               scopeEmployeeIds: operationsScope,
@@ -60,8 +65,11 @@ export default async function DashboardPage() {
             getOperationsDashboardMetrics(user.tenantId, {
               scopeEmployeeIds: operationsScope,
             }),
+            ensureAmazonImportSchema()
+              .then(() => ensureAmazonPerformanceSchema())
+              .then(() => loadStationCards(user.tenantId!)),
           ])
-        : [null, null];
+        : [null, null, null];
 
     const incompleteOnboarding =
       onboardingAlert && isOnboardingIncomplete(onboardingAlert.onboardingStatus)
@@ -90,6 +98,7 @@ export default async function DashboardPage() {
               }
             : null
         }
+        stationCards={stationCards}
       />
     );
   });

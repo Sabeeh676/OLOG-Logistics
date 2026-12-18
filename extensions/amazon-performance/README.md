@@ -1,13 +1,13 @@
 # OLOG Amazon importer
 
-Chrome extension. A manager signs into OLOG in the plugin, opens an Amazon Logistics page, and imports it.
+Chrome extension. A manager signs into OLOG in the plugin. While Amazon Logistics stays signed in, the plugin updates Performance, routes, vans, and inspection times about every 15 minutes. Sync now runs that pass immediately. Import this Amazon page still reads whichever Amazon page is open.
 
 It accepts these pages:
 
 - Performance (weekly score)
 - Routes / capacity
 - Vans
-- DVIC inspection times
+- DVIC inspection times. On the Amazon report list, Import downloads the newest DVIC Excel and sends it to OLOG.
 - Lunch clock-in and clock-out
 
 ## Install (unpacked)

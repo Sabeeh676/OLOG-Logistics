@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "OLOG Amazon Import",
-  "version": "1.1.0",
-  "description": "Import Amazon Logistics routes, vans, DVIC, lunch breaks, and Performance into OLOG.",
+  "version": "1.4.4",
+  "description": "Keep Amazon station numbers updated in OLOG.",
   "action": {
     "default_title": "OLOG Amazon Import",
     "default_popup": "popup.html"
   },
-  "permissions": ["storage", "activeTab", "scripting"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "activeTab", "scripting", "alarms", "tabs"],
   "content_scripts": [
     {
       "matches": ["https://logistics.amazon.com/*"],

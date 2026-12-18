@@ -106,6 +106,15 @@ export async function readDvicWorkbook(data: Buffer): Promise<DvicWorkbookRead> 
   const dateCol = columns.get("start_date") ?? columns.get("date");
   const fleetCol = columns.get("fleet_type");
   const typeCol = columns.get("inspection_type") ?? columns.get("type");
+  const vanCol =
+    columns.get("vin") ??
+    columns.get("vehicle_id") ??
+    columns.get("vehicle_name") ??
+    columns.get("van") ??
+    columns.get("van_name") ??
+    columns.get("asset_id") ??
+    columns.get("dsp_vehicle_id") ??
+    columns.get("vehicle");
   const lastRow = Math.min(sheet.rowCount || 0, headerRowNumber + MAX_ROWS);
   const items: AmazonImportItem[] = [];
 
@@ -118,6 +127,7 @@ export async function readDvicWorkbook(data: Buffer): Promise<DvicWorkbookRead> 
     const driver = driverCol ? cellText(row.getCell(driverCol).value) : "";
     const date = dateCol ? dateOnly(row.getCell(dateCol).value) : "";
     const fleetType = fleetCol ? cellText(row.getCell(fleetCol).value) : "";
+    const van = vanCol ? cellText(row.getCell(vanCol).value) : "";
 
     items.push({
       label: inspectionLabel(typeRaw),
@@ -126,6 +136,7 @@ export async function readDvicWorkbook(data: Buffer): Promise<DvicWorkbookRead> 
       date: date || null,
       fleetType: fleetType || null,
       seconds: Math.round(seconds),
+      van: van || null,
     });
   }
 

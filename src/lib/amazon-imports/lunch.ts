@@ -1,3 +1,4 @@
+import { formatMealMinutes } from "@/lib/amazon-imports/meal-gap";
 import type { AmazonImportItem } from "@/lib/amazon-imports/read";
 
 /** A lunch punch pair shorter than this is marked short. */
@@ -20,6 +21,8 @@ export type LunchBreakRow = {
   clockIn: string | null;
   clockOut: string | null;
   lengthLabel: string | null;
+  mealGapLabel: string | null;
+  amazonMealLabel: string | null;
   status: LunchBreakStatus;
 };
 
@@ -55,7 +58,8 @@ function clockMinutes(token: string): number | null {
 function lunchSubject(detail: string | null): string {
   const cleaned = (detail ?? "")
     .replace(clockPattern(), " ")
-    .replace(/\b(meals?|lunch|breaks?|clock[-\s]?in|clock[-\s]?out|clock)\b/gi, " ")
+    .replace(/\b(meals?|lunch|breaks?|clock[-\s]?in|clock[-\s]?out|clock|amazon|scan|gap|longest)\b/gi, " ")
+    .replace(/\b\d+\s*(?:min|minutes)\b/gi, " ")
     .replace(/[–—\-|,:/]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -76,8 +80,31 @@ export function buildLunchBreakRows(items: AmazonImportItem[]): LunchBreakRow[] 
     const clockOut = times[1] ? normalizeClock(times[1]) : null;
     const subject = lunchSubject(item.detail);
 
+    const mealGapLabel = formatMealMinutes(item.mealGapMinutes);
+    const amazonMealLabel = formatMealMinutes(item.amazonMealMinutes);
+    const scoredMinutes = item.mealGapMinutes ?? item.amazonMealMinutes ?? null;
+
     if (!clockIn && !clockOut) {
-      return { subject, clockIn: null, clockOut: null, lengthLabel: null, status: "missing_times" };
+      if (scoredMinutes == null) {
+        return {
+          subject,
+          clockIn: null,
+          clockOut: null,
+          lengthLabel: null,
+          mealGapLabel,
+          amazonMealLabel,
+          status: "missing_times",
+        };
+      }
+      return {
+        subject,
+        clockIn: null,
+        clockOut: null,
+        lengthLabel: lengthLabel(scoredMinutes),
+        mealGapLabel,
+        amazonMealLabel,
+        status: scoredMinutes < LUNCH_SHORT_UNDER_MINUTES ? "short" : "ok",
+      };
     }
 
     if (clockIn && !clockOut) {
@@ -86,7 +113,9 @@ export function buildLunchBreakRows(items: AmazonImportItem[]): LunchBreakRow[] 
         subject,
         clockIn: onlyOut ? null : clockIn,
         clockOut: onlyOut ? clockIn : null,
-        lengthLabel: null,
+        lengthLabel: scoredMinutes == null ? null : lengthLabel(scoredMinutes),
+        mealGapLabel,
+        amazonMealLabel,
         status: onlyOut ? "missing_clock_in" : "missing_clock_out",
       };
     }
@@ -94,7 +123,15 @@ export function buildLunchBreakRows(items: AmazonImportItem[]): LunchBreakRow[] 
     const start = clockMinutes(clockIn!);
     const end = clockMinutes(clockOut!);
     if (start == null || end == null || end < start) {
-      return { subject, clockIn, clockOut, lengthLabel: null, status: "check_times" };
+      return {
+        subject,
+        clockIn,
+        clockOut,
+        lengthLabel: scoredMinutes == null ? null : lengthLabel(scoredMinutes),
+        mealGapLabel,
+        amazonMealLabel,
+        status: "check_times",
+      };
     }
 
     const minutes = end - start;
@@ -103,6 +140,8 @@ export function buildLunchBreakRows(items: AmazonImportItem[]): LunchBreakRow[] 
       clockIn,
       clockOut,
       lengthLabel: lengthLabel(minutes),
+      mealGapLabel,
+      amazonMealLabel,
       status: minutes < LUNCH_SHORT_UNDER_MINUTES ? "short" : "ok",
     };
   });

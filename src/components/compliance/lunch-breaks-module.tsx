@@ -15,7 +15,12 @@ import { cn } from "@/lib/utils";
 type LunchCapture = {
   id: string;
   summary: string;
-  items: { label: string; detail: string | null }[];
+  items: {
+    label: string;
+    detail: string | null;
+    mealGapMinutes?: number | null;
+    amazonMealMinutes?: number | null;
+  }[];
   importedAt: string;
   importedByName: string | null;
 };
@@ -69,8 +74,9 @@ export function LunchBreaksModule({ tenantName, initialCaptures }: LunchBreaksMo
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-navy">Lunch breaks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Amazon lunch clock-in and clock-out{tenantName ? ` for ${tenantName}` : ""}. A break
-            under {LUNCH_SHORT_UNDER_MINUTES} minutes is marked short.
+            Meal break is the long gap when a driver is not scanning. Amazon meal break is the
+            break Amazon recorded{tenantName ? ` for ${tenantName}` : ""}. Under{" "}
+            {LUNCH_SHORT_UNDER_MINUTES} minutes is marked short.
           </p>
         </div>
         <button
@@ -93,7 +99,7 @@ export function LunchBreaksModule({ tenantName, initialCaptures }: LunchBreaksMo
           <Clock className="mx-auto h-8 w-8 text-orange" />
           <p className="mt-3 text-sm font-medium text-navy">No lunch import yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Open the Amazon lunch page, then import it with the OLOG Chrome plugin.
+            Open the Amazon page that shows meal breaks, then import it with the OLOG Chrome plugin.
           </p>
         </div>
       ) : (
@@ -107,25 +113,29 @@ export function LunchBreaksModule({ tenantName, initialCaptures }: LunchBreaksMo
             {rows.length > 0 ? (
               <p className="mt-2 text-sm text-navy">
                 {issueCount === 0
-                  ? "Every lunch in this import has a clock-in and clock-out."
+                  ? "Every lunch in this import has a time."
                   : `${issueCount} lunch break${issueCount === 1 ? "" : "s"} to check.`}
               </p>
             ) : null}
           </div>
 
           {rows.length === 0 ? (
+            /Breaks:/i.test(selected.summary) ? null : (
             <div className="rounded-xl border border-dashed border-border bg-white p-8 text-center">
               <p className="text-sm font-medium text-navy">Clock times were not readable yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 The page was saved. Import it again after the lunch table is on screen.
               </p>
             </div>
+            )
           ) : (
             <div className="overflow-x-auto rounded-xl border border-border bg-white shadow-sm">
-              <table className="w-full min-w-[640px] text-left text-sm">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Driver</th>
+                    <th className="px-4 py-3 font-semibold">Meal break</th>
+                    <th className="px-4 py-3 font-semibold">Amazon meal break</th>
                     <th className="px-4 py-3 font-semibold">Clock in</th>
                     <th className="px-4 py-3 font-semibold">Clock out</th>
                     <th className="px-4 py-3 font-semibold">Length</th>
@@ -136,6 +146,8 @@ export function LunchBreaksModule({ tenantName, initialCaptures }: LunchBreaksMo
                   {rows.map((row, index) => (
                     <tr key={`${row.subject}-${row.clockIn ?? ""}-${row.clockOut ?? ""}-${index}`}>
                       <td className="px-4 py-3 font-medium text-navy">{row.subject}</td>
+                      <td className="px-4 py-3 text-navy">{row.mealGapLabel ?? "—"}</td>
+                      <td className="px-4 py-3 text-navy">{row.amazonMealLabel ?? "—"}</td>
                       <td className="px-4 py-3 text-navy">{row.clockIn ?? "—"}</td>
                       <td className="px-4 py-3 text-navy">{row.clockOut ?? "—"}</td>
                       <td className="px-4 py-3 text-navy">{row.lengthLabel ?? "—"}</td>

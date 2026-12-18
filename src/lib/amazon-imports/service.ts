@@ -25,7 +25,7 @@ export type AmazonImportCaptureRecord = {
   importedByName: string | null;
 };
 
-function asItems(value: unknown): AmazonImportItem[] {
+export function asItemsFromUnknown(value: unknown): AmazonImportItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
@@ -38,6 +38,15 @@ function asItems(value: unknown): AmazonImportItem[] {
       date: typeof row.date === "string" ? row.date : null,
       fleetType: typeof row.fleetType === "string" ? row.fleetType : null,
       seconds: typeof row.seconds === "number" && Number.isFinite(row.seconds) ? row.seconds : null,
+      van: typeof row.van === "string" && row.van.trim() ? row.van.trim() : null,
+      mealGapMinutes:
+        typeof row.mealGapMinutes === "number" && Number.isFinite(row.mealGapMinutes)
+          ? row.mealGapMinutes
+          : null,
+      amazonMealMinutes:
+        typeof row.amazonMealMinutes === "number" && Number.isFinite(row.amazonMealMinutes)
+          ? row.amazonMealMinutes
+          : null,
     }];
   });
 }
@@ -64,7 +73,7 @@ function serialize(row: {
     label: row.kind,
     summary: row.summary,
     itemCount: row.itemCount,
-    items: asItems(row.items),
+    items: asItemsFromUnknown(row.items),
     sourceUrl: row.sourceUrl,
     pageTitle: row.pageTitle,
     importedAt: row.createdAt.toISOString(),
@@ -96,7 +105,7 @@ export async function importAmazonPage(input: {
   if (!read) {
     throw new ApiError(
       400,
-      "Open an Amazon routes, vans, DVIC, lunch, or Performance page, then import again."
+      "Open an Amazon station page, then import again."
     );
   }
 
@@ -145,10 +154,14 @@ export async function importDvicWorkbook(input: {
     throw new ApiError(400, message);
   }
 
-  const rushed = buildDvicTimeRows(parsed.items).filter((row) => row.rushed).length;
+  const dvicRows = buildDvicTimeRows(parsed.items);
+  const rushed = dvicRows.filter((row) => row.rushed).length;
+  const pre = dvicRows.filter((row) => /pre/i.test(row.trip)).length;
+  const post = dvicRows.filter((row) => /post/i.test(row.trip)).length;
+  const withVan = dvicRows.filter((row) => row.van).length;
   const count = parsed.items.length;
   const pageTitle = input.fileName.replace(/[\\/]/g, " ").trim().slice(0, 180) || "DVIC spreadsheet";
-  const summary = `Uploaded ${count} inspection time${count === 1 ? "" : "s"}. ${rushed} rushed.`;
+  const summary = `Uploaded ${count} inspection time${count === 1 ? "" : "s"}. ${pre} pre-trip, ${post} post-trip, ${withVan} tied to a van. ${rushed} rushed.`;
 
   const capture = await prisma.amazonImportCapture.create({
     data: withTenant(input.tenantId, {
@@ -195,7 +208,9 @@ export async function listAmazonImportCaptures(
 function labelForKind(kind: string): string {
   switch (kind) {
     case "performance":
-      return "Performance";
+      return "Weekly performance";
+    case "daily":
+      return "Daily performance";
     case "routes":
       return "Routes";
     case "fleet":
@@ -204,6 +219,12 @@ function labelForKind(kind: string): string {
       return "DVIC";
     case "meal_break":
       return "Lunch breaks";
+    case "report":
+      return "Amazon report";
+    case "invoice":
+      return "Invoices";
+    case "rate_card":
+      return "Rate card";
     default:
       return kind;
   }

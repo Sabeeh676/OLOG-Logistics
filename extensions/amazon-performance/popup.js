@@ -3,11 +3,13 @@ const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const loginBtn = document.getElementById("login-btn");
 const importBtn = document.getElementById("import-btn");
+const syncBtn = document.getElementById("sync-btn");
 const logoutBtn = document.getElementById("logout-btn");
 const loginForm = document.getElementById("login-form");
 const importForm = document.getElementById("import-form");
 const signedIn = document.getElementById("signed-in");
 const statusEl = document.getElementById("status");
+const syncStatusEl = document.getElementById("sync-status");
 
 function setStatus(message, kind) {
   statusEl.textContent = message;
@@ -42,6 +44,14 @@ async function loadSession() {
   if (signedInReady) {
     signedIn.textContent = `Signed in as ${stored.email || "OLOG user"}`;
   }
+}
+
+async function showSyncStatus() {
+  if (!syncStatusEl) return;
+  const stored = await chrome.storage.local.get("syncStatus");
+  const status = stored.syncStatus;
+  const lines = Array.isArray(status?.lines) ? status.lines.filter(Boolean) : [];
+  syncStatusEl.textContent = lines.join("\n");
 }
 
 async function login() {
@@ -83,7 +93,7 @@ async function login() {
     });
     passwordInput.value = "";
     await loadSession();
-    setStatus("Signed in. Open the Amazon page, then Import.", "ok");
+    setStatus("Signed in. Leave Amazon open, then press Sync now.", "ok");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Login failed.", "error");
   } finally {
@@ -152,8 +162,22 @@ async function importPage() {
   }
 }
 
+async function syncNow() {
+  if (syncBtn) syncBtn.disabled = true;
+  setStatus("Sync started. Leave Amazon signed in.", "ok");
+  try {
+    await chrome.runtime.sendMessage({ type: "OLOG_SYNC_NOW" });
+    await showSyncStatus();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Sync failed.", "error");
+  } finally {
+    if (syncBtn) syncBtn.disabled = false;
+  }
+}
+
 loginBtn.addEventListener("click", () => void login());
 importBtn.addEventListener("click", () => void importPage());
+if (syncBtn) syncBtn.addEventListener("click", () => void syncNow());
 logoutBtn.addEventListener("click", () => {
   void chrome.storage.local.remove(["token", "tenantId"]).then(() => {
     void loadSession();
@@ -161,4 +185,11 @@ logoutBtn.addEventListener("click", () => {
   });
 });
 
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.syncStatus) {
+    void showSyncStatus();
+  }
+});
+
 void loadSession();
+void showSyncStatus();

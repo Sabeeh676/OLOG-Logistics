@@ -138,6 +138,12 @@ export const DASHBOARD_NAV: NavItem[] = [
     roles: ["COMPANY_ADMIN", "SUPERVISOR"],
   },
   {
+    label: "Amazon station",
+    href: "/dashboard/amazon",
+    icon: "truck",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
     label: "Audit Log",
     href: "/dashboard/audit",
     icon: "scroll-text",

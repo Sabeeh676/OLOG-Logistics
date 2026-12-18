@@ -148,7 +148,13 @@ export const TENANT_MODULE_DEFINITIONS: TenantModuleDefinition[] = [
     slug: "performance",
     label: "Amazon Performance",
     description: "Weekly Amazon standing imported from the Chrome plugin.",
-    routes: ["/dashboard/performance", "/dashboard/dvic", "/dashboard/lunch", "/dashboard/routes"],
+    routes: [
+      "/dashboard/performance",
+      "/dashboard/dvic",
+      "/dashboard/lunch",
+      "/dashboard/routes",
+      "/dashboard/amazon",
+    ],
     mobileFeatures: ["performance"],
   },
 ];

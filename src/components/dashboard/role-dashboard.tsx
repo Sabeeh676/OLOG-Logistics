@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/permissions";
 import { ROLE_LABELS, type SessionUser } from "@/lib/auth/types";
 import { OnboardingAlertBanner } from "@/components/hr/onboarding-alert-banner";
+import type { StationCard } from "@/lib/amazon-imports/station-board";
 import type { OperationsDashboardDetails } from "@/lib/dashboard/metrics";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ type RoleDashboardProps = {
     openShifts: number;
     pendingLeaveRequests: number;
   } | null;
+  stationCards?: StationCard[] | null;
 };
 
 export function RoleDashboard({
@@ -35,6 +37,7 @@ export function RoleDashboard({
   onboardingAlert,
   operationsDetails,
   operationsMetrics,
+  stationCards,
 }: RoleDashboardProps) {
   const actions = DASHBOARD_ACTIONS[user.role];
   const subtitle = DASHBOARD_SUBTITLES[user.role];
@@ -112,6 +115,33 @@ export function RoleDashboard({
           );
         })}
       </div>
+
+      {isOperationsRole && stationCards && stationCards.length > 0 && (
+        <section className="rounded-xl border border-border bg-white p-6 shadow-sm">
+          <h3 className="text-lg font-semibold text-navy">Amazon station</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The numbers pulled from Amazon, in one place.{" "}
+            <Link href="/dashboard/amazon" className="font-medium text-orange">
+              All Amazon numbers
+            </Link>
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {stationCards.map((card) => (
+              <Link
+                key={card.title}
+                href={card.href}
+                className="rounded-xl border border-border p-4 transition-colors hover:border-orange/40 hover:bg-orange/5"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {card.title}
+                </p>
+                <p className="mt-2 text-xl font-bold text-navy">{card.value}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{card.hint}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {isOperationsRole && operationsDetails && operationsMetrics && (
         <OperationsDashboardPanel

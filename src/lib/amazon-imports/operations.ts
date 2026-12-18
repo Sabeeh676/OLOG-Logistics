@@ -17,6 +17,7 @@ export type RouteBoard = {
   dated: boolean;
   days: RouteDayView[];
   countsByDate: Record<string, number | null>;
+  laterRoutesNote: string | null;
 };
 
 export type VanMatchRow = {
@@ -181,6 +182,7 @@ export function buildRouteBoard(input: {
       dated: true,
       days,
       countsByDate,
+      laterRoutesNote: null,
     };
   }
 
@@ -223,6 +225,43 @@ export function buildRouteBoard(input: {
     dated,
     days,
     countsByDate,
+    laterRoutesNote: null,
+  };
+}
+
+/** Keep the higher count when a later Amazon import adds routes for that day. */
+export function raiseRouteCounts(latest: RouteBoard, earlier: RouteBoard[]): RouteBoard {
+  const counts = { ...latest.countsByDate };
+  const addedLater = new Set<string>();
+
+  for (const board of earlier) {
+    for (const [date, previous] of Object.entries(board.countsByDate)) {
+      if (previous == null || counts[date] === undefined) continue;
+      const original = latest.countsByDate[date];
+      if (original != null && original > previous) addedLater.add(date);
+      const current = counts[date];
+      if (current == null || previous > current) counts[date] = previous;
+    }
+  }
+
+  const days = latest.days.map((day) => {
+    if (!day.date || counts[day.date] == null || counts[day.date] === day.count) return day;
+    const count = counts[day.date] ?? day.count;
+    return {
+      ...day,
+      count,
+      countLabel: count == null ? "No routes" : `${count} routes`,
+      overCapacity:
+        latest.authorizedVans != null && count != null && count > latest.authorizedVans,
+    };
+  });
+
+  return {
+    ...latest,
+    days,
+    countsByDate: counts,
+    laterRoutesNote:
+      addedLater.size > 0 ? "Includes routes Amazon added later in the day." : null,
   };
 }
 

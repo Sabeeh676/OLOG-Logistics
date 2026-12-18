@@ -3,7 +3,10 @@ import {
   asImportItems,
   buildRouteBoard,
   buildVanBoard,
+  calendarDateKey,
+  raiseRouteCounts,
   type AmazonOperationsSnapshot,
+  type RouteBoard,
 } from "@/lib/amazon-imports/operations";
 
 function importerName(row: {
@@ -28,17 +31,26 @@ const includeImporter = {
 export async function loadAmazonOperations(
   tenantId: string
 ): Promise<AmazonOperationsSnapshot> {
-  const [routes, vans, vehicles] = await Promise.all([
-    prisma.amazonImportCapture.findFirst({
+  const [routeRows, vans, vehicles] = await Promise.all([
+    prisma.amazonImportCapture.findMany({
       where: { tenantId, kind: "routes" },
       orderBy: { createdAt: "desc" },
+      take: 12,
       include: includeImporter,
     }),
     prisma.amazonImportCapture.findFirst({
-      where: { tenantId, kind: "fleet" },
+      where: { tenantId, kind: "fleet", itemCount: { gt: 0 } },
       orderBy: { createdAt: "desc" },
       include: includeImporter,
-    }),
+    }).then(
+      (withVins) =>
+        withVins ??
+        prisma.amazonImportCapture.findFirst({
+          where: { tenantId, kind: "fleet" },
+          orderBy: { createdAt: "desc" },
+          include: includeImporter,
+        })
+    ),
     prisma.vehicle.findMany({
       where: { tenantId, isActive: true },
       select: { vin: true, unitNumber: true, status: true },
@@ -46,17 +58,28 @@ export async function loadAmazonOperations(
     }),
   ]);
 
+  const routeBoards: RouteBoard[] = routeRows.map((routes) =>
+    buildRouteBoard({
+      id: routes.id,
+      summary: routes.summary,
+      items: asImportItems(routes.items),
+      rawText: routes.rawText,
+      importedAt: routes.createdAt.toISOString(),
+      importedByName: importerName(routes),
+    })
+  );
+  const readableIndex = routeBoards.findIndex((board) => board.days.length > 0);
+  const latestRoutes =
+    readableIndex >= 0 ? routeBoards[readableIndex] : (routeBoards[0] ?? null);
+  const latestDay = latestRoutes ? calendarDateKey(new Date(latestRoutes.importedAt)) : null;
+  const earlierToday = latestDay
+    ? routeBoards
+        .slice(readableIndex >= 0 ? readableIndex + 1 : 1)
+        .filter((board) => calendarDateKey(new Date(board.importedAt)) === latestDay)
+    : [];
+
   return {
-    routes: routes
-      ? buildRouteBoard({
-          id: routes.id,
-          summary: routes.summary,
-          items: asImportItems(routes.items),
-          rawText: routes.rawText,
-          importedAt: routes.createdAt.toISOString(),
-          importedByName: importerName(routes),
-        })
-      : null,
+    routes: latestRoutes ? raiseRouteCounts(latestRoutes, earlierToday) : null,
     vans: vans
       ? buildVanBoard({
           id: vans.id,

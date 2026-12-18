@@ -39,6 +39,7 @@ function serializeSnapshot(row: {
   qualityStanding: string | null;
   reliabilityStanding: string | null;
   metrics: Prisma.JsonValue;
+  rawText?: string | null;
   sourceUrl: string;
   pageTitle: string | null;
   createdAt: Date;
@@ -49,19 +50,24 @@ function serializeSnapshot(row: {
     ? `${importer.employee.firstName} ${importer.employee.lastName}`.trim()
     : importer?.email ?? null;
 
+  const fresh =
+    row.rawText && row.rawText.includes("Overall Standing")
+      ? parseAmazonPerformanceText(row.rawText)
+      : null;
+
   return {
     id: row.id,
     tenantId: row.tenantId,
     weekKey: row.weekKey,
-    weekLabel: row.weekLabel,
+    weekLabel: fresh?.weekLabel ?? row.weekLabel,
     weekStart: row.weekStart?.toISOString() ?? null,
     weekEnd: row.weekEnd?.toISOString() ?? null,
-    overallScore: row.overallScore,
-    overallStanding: row.overallStanding,
-    safetyStanding: row.safetyStanding,
-    qualityStanding: row.qualityStanding,
-    reliabilityStanding: row.reliabilityStanding,
-    metrics: asMetrics(row.metrics),
+    overallScore: fresh?.overallScore ?? row.overallScore,
+    overallStanding: fresh?.overallStanding ?? row.overallStanding,
+    safetyStanding: fresh?.safetyStanding ?? row.safetyStanding,
+    qualityStanding: fresh?.qualityStanding ?? row.qualityStanding,
+    reliabilityStanding: fresh?.reliabilityStanding ?? row.reliabilityStanding,
+    metrics: fresh?.metrics ?? asMetrics(row.metrics),
     sourceUrl: row.sourceUrl,
     pageTitle: row.pageTitle,
     importedAt: row.createdAt.toISOString(),

@@ -51,6 +51,7 @@
         font-size: 12px;
         line-height: 1.4;
         margin: 8px 0 0;
+        white-space: pre-line;
       }
       .muted {
         color: #64748b;
@@ -76,10 +77,12 @@
     </div>
     <div id="import-form" hidden>
       <p class="muted" id="signed-in"></p>
-      <button id="import-btn" type="button">Import this Amazon page</button>
+      <button id="sync-btn" type="button">Sync now</button>
+      <button id="import-btn" class="secondary" type="button">Import this Amazon page</button>
       <button id="logout-btn" class="secondary" type="button">Sign out</button>
+      <p class="muted" id="sync-status"></p>
     </div>
-    <p id="status" class="muted">Open an Amazon routes, vans, DVIC, lunch, or Performance page, then import.</p>
-    <script src="popup.js"></script>
+    <p id="status" class="muted">Sign in, then leave Amazon open. Performance, routes, vans, and inspection times update on their own.</p>
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

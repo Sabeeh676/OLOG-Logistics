@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { formatAppDate } from "@/lib/format/date";
+import { SCORECARD_LINES } from "@/lib/amazon-performance/parse";
 import type { AmazonPerformanceSnapshotRecord } from "@/lib/amazon-performance/types";
 import { cn } from "@/lib/utils";
 
@@ -176,6 +177,39 @@ export function PerformanceModule({
               standing={latest.reliabilityStanding}
               score={null}
             />
+          </div>
+
+          <div className="space-y-4">
+            {(["Safety", "Delivery", "Reliability", "Netradyne"] as const).map((group) => {
+              const lines = SCORECARD_LINES.filter((line) => line.group === group);
+              const byKey = new Map((latest.metrics ?? []).map((metric) => [metric.key, metric]));
+              return (
+                <section key={group} className="rounded-xl border border-border bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-navy">{group}</h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {lines.map((line) => {
+                      const metric = byKey.get(line.key);
+                      const score = metric?.score ?? null;
+                      return (
+                        <div key={line.key} className="rounded-lg border border-border px-3 py-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {line.label}
+                          </p>
+                          <p className="mt-1 text-xl font-bold text-navy">
+                            {score == null ? "No data" : score}
+                          </p>
+                          {metric?.standing ? (
+                            <p className="mt-1 text-xs font-medium text-muted-foreground">
+                              {metric.standing}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </div>
 
           {canManage && snapshots.length > 1 ? (

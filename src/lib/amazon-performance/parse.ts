@@ -3,28 +3,74 @@ import type {
   AmazonPerformanceParseResult,
 } from "@/lib/amazon-performance/types";
 
-const STANDING_PATTERN = "Fantastic\\+|Fantastic|Great|Fair|Poor|Good|No Data";
+const STANDING_PATTERN = "Fantastic\\+|Fantastic|Great|Fair|Poor|Good|No Data|Compliant";
 
 function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-function matchStandingAfterLabel(text: string, label: string): string | null {
-  const regex = new RegExp(
-    `${label}[\\s\\S]{0,160}?(${STANDING_PATTERN})`,
-    "i"
+/** Station cards sit above the per-driver table. Numbers below that table belong to one driver. */
+function stationLines(text: string): string[] {
+  const cut = text.search(/\bDA Weekly Overview\b|\bDelivery Associate\b/i);
+  const station = cut > 200 ? text.slice(0, cut) : text;
+  return station
+    .split(/\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function readStationMetric(
+  text: string,
+  pattern: string
+): { standing: string | null; score: number | null } {
+  const lines = stationLines(text);
+  const regex = new RegExp(pattern, "i");
+  const index = lines.findIndex((line) => regex.test(line));
+  if (index < 0) return { standing: null, score: null };
+
+  const window = lines.slice(index + 1, index + 4);
+  const standingLine = window.find((line) =>
+    new RegExp(`^(?:${STANDING_PATTERN})$`, "i").test(line)
   );
-  const match = text.match(regex);
-  return match?.[1] ? collapseWhitespace(match[1]) : null;
+  const numberLine = window.find((line) => /^\d+(?:\.\d+)?%?$/.test(line));
+  const score = numberLine ? Number.parseFloat(numberLine.replace("%", "")) : null;
+
+  return {
+    standing: standingLine ? collapseWhitespace(standingLine) : null,
+    score: score != null && Number.isFinite(score) ? score : null,
+  };
+}
+
+function matchStandingAfterLabel(text: string, label: string): string | null {
+  return readStationMetric(text, `^${label}$`).standing;
 }
 
 function matchScoreAfterLabel(text: string, label: string): number | null {
-  const regex = new RegExp(`${label}[\\s\\S]{0,120}?(\\d+(?:\\.\\d+)?)`, "i");
-  const match = text.match(regex);
-  if (!match?.[1]) return null;
-  const score = Number.parseFloat(match[1]);
-  return Number.isFinite(score) ? score : null;
+  return readStationMetric(text, `^${label}$`).score;
 }
+
+export const SCORECARD_LINES: Array<{
+  key: string;
+  label: string;
+  group: "Safety" | "Delivery" | "Reliability" | "Netradyne";
+  pattern: string;
+}> = [
+  { key: "fico", label: "FICO", group: "Safety", pattern: "^FICO$" },
+  { key: "seatbelt", label: "Seatbelt-off rate", group: "Safety", pattern: "^Seatbelt-Off Rate$" },
+  { key: "speeding", label: "Speeding", group: "Safety", pattern: "^Speeding Event Rate$" },
+  { key: "following", label: "Following distance", group: "Safety", pattern: "^Following Distance Rate$" },
+  { key: "sign", label: "Sign / signal", group: "Safety", pattern: "^Sign/Signal Violations$" },
+  { key: "distraction", label: "Distractions", group: "Safety", pattern: "^Distractions Rate$" },
+  { key: "dcr", label: "Delivery completion DPMO", group: "Delivery", pattern: "^Delivery Completion DPMO$" },
+  { key: "pod", label: "Photo on delivery", group: "Delivery", pattern: "^POD Acceptance Rate$" },
+  { key: "cdf", label: "Customer feedback DPMO", group: "Delivery", pattern: "^Customer Delivery Feedback \\(CDF DPMO\\)$" },
+  { key: "escalation", label: "Customer escalation DPMO", group: "Delivery", pattern: "^Customer Escalation Defect DPMO$" },
+  { key: "concessions", label: "Concessions", group: "Delivery", pattern: "^Concessions$" },
+  { key: "dsb", label: "Delivery success behaviors", group: "Delivery", pattern: "^Delivery Success Behaviors$" },
+  { key: "fleetExecution", label: "Fleet execution", group: "Reliability", pattern: "^Fleet Execution$" },
+  { key: "tenured", label: "Tenured workforce", group: "Reliability", pattern: "^Tenured Workforce$" },
+  { key: "netradyne", label: "Netradyne", group: "Netradyne", pattern: "^Netradyne$" },
+];
 
 function toWeekKey(label: string | null, fallbackDate: Date): string {
   if (!label) {
@@ -102,6 +148,15 @@ export function parseAmazonPerformanceText(
       standing: reliabilityStanding,
       score: matchScoreAfterLabel(text, "Service Reliability"),
     },
+    ...SCORECARD_LINES.map((line) => {
+      const metric = readStationMetric(text, line.pattern);
+      return {
+        key: line.key,
+        label: line.label,
+        standing: metric.standing,
+        score: metric.score,
+      };
+    }),
   ];
 
   return {
