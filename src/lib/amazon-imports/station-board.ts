@@ -5,6 +5,7 @@ import {
   calendarDateKey,
   type AmazonOperationsSnapshot,
 } from "@/lib/amazon-imports/operations";
+import { dateKeyInTimeZone } from "@/lib/time-zone";
 import { loadAmazonOperations } from "@/lib/amazon-imports/operations-service";
 import { asItemsFromUnknown } from "@/lib/amazon-imports/service";
 
@@ -46,7 +47,7 @@ function vanCard(operations: AmazonOperationsSnapshot): StationCard {
       title: "Vans",
       value: "No import yet",
       hint: "Import the Amazon van list to match it to the OLOG fleet.",
-      href: "/dashboard/routes",
+      href: "/dashboard/vans",
     };
   }
   if (vans.rows.length === 0 && counted) {
@@ -54,7 +55,7 @@ function vanCard(operations: AmazonOperationsSnapshot): StationCard {
       title: "Vans",
       value: `${counted[1]} on Amazon`,
       hint: `${vans.summary} Imported ${formatAppDate(vans.importedAt)}.`,
-      href: "/dashboard/routes",
+      href: "/dashboard/vans",
     };
   }
 
@@ -66,7 +67,7 @@ function vanCard(operations: AmazonOperationsSnapshot): StationCard {
       matched > 0
         ? `${vans.rows.length} on the Amazon list. ${vans.missingCount} of yours were not on that list. Imported ${formatAppDate(vans.importedAt)}.`
         : `${vans.rows.length} on the Amazon list. None matched an OLOG van yet. Imported ${formatAppDate(vans.importedAt)}.`,
-    href: "/dashboard/routes",
+    href: "/dashboard/vans",
   };
 }
 
@@ -93,22 +94,29 @@ export async function loadStationCards(tenantId: string): Promise<StationCard[]>
         updatedAt: true,
       },
     }),
-    prisma.amazonImportCapture.findFirst({
+    prisma.amazonImportCapture.findMany({
       where: { tenantId, kind: "meal_break" },
       orderBy: { createdAt: "desc" },
+      take: 8,
       select: { summary: true, items: true, createdAt: true },
     }),
   ]);
 
   const dvicRows = dvic ? buildDvicTimeRows(asItemsFromUnknown(dvic.items)) : [];
-  const preTrip = dvicRows.filter((row) => /pre/i.test(row.trip)).length;
-  const postTrip = dvicRows.filter((row) => /post/i.test(row.trip)).length;
-  const tiedToVan = dvicRows.filter((row) => row.van && row.date).length;
+  const today = dateKeyInTimeZone(new Date(), "America/New_York");
+  const datedRows = dvicRows.filter((row) => row.date);
+  const todayRows = datedRows.filter((row) => row.date === today);
+  const countedRows = todayRows.length > 0 ? todayRows : dvicRows;
+  const preTrip = countedRows.filter((row) => /pre/i.test(row.trip)).length;
+  const postTrip = countedRows.filter((row) => /post/i.test(row.trip)).length;
+  const tiedToVan = countedRows.filter((row) => row.van && row.date).length;
   const todayDvic = fleetDvic?.summary.match(/today's DVIC (\d+) pre-trip, (\d+) post-trip/i);
-  const mealItems = meal ? asItemsFromUnknown(meal.items) : [];
+  const mealRows = Array.isArray(meal) ? meal : meal ? [meal] : [];
+  const mealBreaks = mealRows.find((row) => /(\d+) missing/i.test(row.summary)) ?? mealRows[0] ?? null;
+  const mealItems = mealRows.flatMap((row) => asItemsFromUnknown(row.items));
   const gaps = mealItems.filter((item) => item.mealGapMinutes != null).length;
   const amazonBreaks = mealItems.filter((item) => item.amazonMealMinutes != null).length;
-  const missingBreaks = meal?.summary.match(/(\d+) missing/i);
+  const missingBreaks = mealBreaks?.summary.match(/(\d+) missing/i);
 
   return [
     routeCard(operations),
@@ -142,15 +150,15 @@ export async function loadStationCards(tenantId: string): Promise<StationCard[]>
     },
     {
       title: "Meal breaks",
-      value: !meal
+      value: !mealBreaks
         ? "No import yet"
         : missingBreaks
           ? `${missingBreaks[1]} missing`
           : gaps || amazonBreaks
             ? `${gaps} scan gaps · ${amazonBreaks} Amazon breaks`
             : "Imported",
-      hint: meal
-        ? `${meal.summary} Imported ${formatAppDate(meal.createdAt)}.`
+      hint: mealBreaks
+        ? `${mealBreaks.summary}${gaps ? ` · ${gaps} scan gaps` : ""} Imported ${formatAppDate(mealBreaks.createdAt)}.`
         : "The meal break is the long gap when a driver is not scanning. Amazon's own break sits beside it.",
       href: "/dashboard/lunch",
     },

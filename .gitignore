@@ -19,6 +19,7 @@
 
 # production
 /build
+/dist
 
 # misc
 .DS_Store
@@ -51,3 +52,6 @@ next-env.d.ts
 /uploads
 
 /src/generated/prisma
+
+# Local Netlify folder
+.netlify

@@ -5,6 +5,7 @@ export type RouteDayView = {
   date: string | null;
   count: number | null;
   countLabel: string;
+  target: number | null;
   overCapacity: boolean;
 };
 
@@ -61,6 +62,17 @@ export function asImportItems(value: unknown): AmazonImportItem[] {
     return [{
       label: row.label,
       detail: typeof row.detail === "string" ? row.detail : null,
+      van: typeof row.van === "string" ? row.van : null,
+      plate: typeof row.plate === "string" ? row.plate : null,
+      make: typeof row.make === "string" ? row.make : null,
+      model: typeof row.model === "string" ? row.model : null,
+      year: typeof row.year === "string" ? row.year : null,
+      fleetType: typeof row.fleetType === "string" ? row.fleetType : null,
+      status: typeof row.status === "string" ? row.status : null,
+      ownership: typeof row.ownership === "string" ? row.ownership : null,
+      registration: typeof row.registration === "string" ? row.registration : null,
+      date: typeof row.date === "string" ? row.date : null,
+      driver: typeof row.driver === "string" ? row.driver : null,
     }];
   });
 }
@@ -168,6 +180,7 @@ export function buildRouteBoard(input: {
         date: day.date,
         count: day.scheduled,
         countLabel,
+        target: day.target,
         overCapacity: day.target != null && day.scheduled != null && day.scheduled > day.target,
       };
     });
@@ -211,6 +224,7 @@ export function buildRouteBoard(input: {
       date: date?.key ?? null,
       count: draft.count,
       countLabel,
+      target: null,
       overCapacity:
         authorized != null && draft.count != null && draft.count > authorized,
     };
@@ -252,7 +266,9 @@ export function raiseRouteCounts(latest: RouteBoard, earlier: RouteBoard[]): Rou
       count,
       countLabel: count == null ? "No routes" : `${count} routes`,
       overCapacity:
-        latest.authorizedVans != null && count != null && count > latest.authorizedVans,
+        day.target != null && count != null
+          ? count > day.target
+          : latest.authorizedVans != null && count != null && count > latest.authorizedVans,
     };
   });
 
@@ -263,6 +279,33 @@ export function raiseRouteCounts(latest: RouteBoard, earlier: RouteBoard[]): Rou
     laterRoutesNote:
       addedLater.size > 0 ? "Includes routes Amazon added later in the day." : null,
   };
+}
+
+export function routeTargetsFromText(rawText: string | null): Record<string, number> {
+  const targets: Record<string, number> = {};
+  for (const line of (rawText ?? "").split(/\n/)) {
+    const match = line.trim().match(/^(20\d{2}-\d{2}-\d{2})\s+(\d+)$/);
+    if (!match) continue;
+    targets[match[1]] = Number(match[2]);
+  }
+  return targets;
+}
+
+export function applyRouteTargets(board: RouteBoard, rawText: string | null): RouteBoard {
+  const targets = routeTargetsFromText(rawText);
+  if (Object.keys(targets).length === 0) return board;
+  const days = board.days.map((day) => {
+    const target = day.date && targets[day.date] != null ? targets[day.date] : day.target;
+    return {
+      ...day,
+      target,
+      overCapacity:
+        target != null && day.count != null
+          ? day.count > target
+          : day.overCapacity,
+    };
+  });
+  return { ...board, days };
 }
 
 function fleetStatusLabel(status: string): string {

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
+  applyRouteTargets,
   asImportItems,
   buildRouteBoard,
   buildVanBoard,
@@ -33,7 +34,11 @@ export async function loadAmazonOperations(
 ): Promise<AmazonOperationsSnapshot> {
   const [routeRows, vans, vehicles] = await Promise.all([
     prisma.amazonImportCapture.findMany({
-      where: { tenantId, kind: "routes" },
+      where: {
+        tenantId,
+        kind: "routes",
+        NOT: [{ pageTitle: "Today routes" }, { pageTitle: "Today itineraries" }],
+      },
       orderBy: { createdAt: "desc" },
       take: 12,
       include: includeImporter,
@@ -58,7 +63,9 @@ export async function loadAmazonOperations(
     }),
   ]);
 
-  const routeBoards: RouteBoard[] = routeRows.map((routes) =>
+  const scheduledRows = routeRows.filter((row) => row.pageTitle !== "Route targets");
+  const demand = routeRows.find((row) => row.pageTitle === "Route targets") ?? null;
+  const routeBoards: RouteBoard[] = scheduledRows.map((routes) =>
     buildRouteBoard({
       id: routes.id,
       summary: routes.summary,
@@ -79,7 +86,9 @@ export async function loadAmazonOperations(
     : [];
 
   return {
-    routes: latestRoutes ? raiseRouteCounts(latestRoutes, earlierToday) : null,
+    routes: latestRoutes
+      ? applyRouteTargets(raiseRouteCounts(latestRoutes, earlierToday), demand?.rawText ?? null)
+      : null,
     vans: vans
       ? buildVanBoard({
           id: vans.id,

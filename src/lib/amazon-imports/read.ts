@@ -1,4 +1,4 @@
-import { readMealMinutes } from "@/lib/amazon-imports/meal-gap";
+import { readMealMinutes, routeCodeInText } from "@/lib/amazon-imports/meal-gap";
 
 export const AMAZON_IMPORT_KINDS = [
   "performance",
@@ -27,10 +27,19 @@ export type AmazonImportItem = {
   seconds?: number | null;
   /** Van, VIN, or vehicle name on a DVIC row. */
   van?: string | null;
+  plate?: string | null;
+  make?: string | null;
+  model?: string | null;
+  year?: string | null;
+  status?: string | null;
+  ownership?: string | null;
+  registration?: string | null;
   /** Longest gap between package scans, in minutes. */
   mealGapMinutes?: number | null;
   /** Break Amazon recorded, in minutes. */
   amazonMealMinutes?: number | null;
+  safetyStanding?: string | null;
+  qualityStanding?: string | null;
 };
 
 export type AmazonImportRead = {
@@ -83,8 +92,24 @@ export function classifyAmazonPage(input: {
   const url = pageUrl(input.sourceUrl);
   const head = `${url} ${input.pageTitle ?? ""} ${input.rawText.slice(0, 2500)}`.toLowerCase();
 
+  if (/dvic insights/i.test(input.pageTitle ?? "")) return "report";
+  if (/scan gaps/i.test(input.pageTitle ?? "") || /longest gap/i.test(head)) return "meal_break";
+  if (/^daily performance$/i.test(input.pageTitle ?? "") || /^daily performance\b/i.test(input.rawText.trim())) {
+    return "daily";
+  }
+
   if (url.includes("flexpayments/invoices")) return "invoice";
   if (url.includes("flexpayments/rates")) return "rate_card";
+
+  if (
+    url.includes("dashboardid=") ||
+    url.includes("pageid=dsp_safety") ||
+    url.includes("pageid=dsp_quality") ||
+    url.includes("pageid=dsp_delivery") ||
+    url.includes("pageid=dsp_supp_reports")
+  ) {
+    return "report";
+  }
 
   if (
     url.includes("compliance-dashboard") &&
@@ -100,18 +125,14 @@ export function classifyAmazonPage(input: {
     return "meal_break";
   }
 
-  if (url.includes("dspconsole")) return "daily";
-  if (url.includes("fleet-management") || head.includes("my vehicles")) return "fleet";
-
   if (
-    url.includes("dashboardid=") ||
-    url.includes("pageid=dsp_safety") ||
-    url.includes("pageid=dsp_quality") ||
-    url.includes("pageid=dsp_delivery") ||
-    url.includes("pageid=dsp_supp_reports")
+    url.includes("dspconsole") ||
+    (includesAny(head, ["itineraries"]) &&
+      includesAny(head, ["work summary", "on-road safety", "delivery completion rate", "capacity planning"]))
   ) {
-    return "report";
+    return "daily";
   }
+  if (url.includes("fleet-management") || head.includes("my vehicles")) return "fleet";
 
   if (
     includesAny(head, [
@@ -288,6 +309,21 @@ function assignedRouteValues(text: string): string[] {
 }
 
 function readRoutes(text: string): AmazonImportRead {
+  if (/^route targets\b/i.test(text.trim())) {
+    const items: AmazonImportItem[] = [];
+    for (const line of text.split(/\n/).map((row) => row.trim())) {
+      const match = line.match(/^(20\d{2}-\d{2}-\d{2})\s+(\d+)$/);
+      if (!match) continue;
+      items.push({ label: match[1], detail: `${match[2]} target` });
+    }
+    return {
+      kind: "routes",
+      label: KIND_LABELS.routes,
+      summary: `Route targets: ${items.length} day${items.length === 1 ? "" : "s"}.`,
+      items,
+    };
+  }
+
   const plan = readCapacityPlan(text);
   if (plan) {
     const scheduled = plan.days.map((day) => (day.scheduled == null ? "-" : String(day.scheduled)));
@@ -385,6 +421,13 @@ function readNumberedLines(text: string, title: string, kind: AmazonImportKind):
   for (const line of text.split(/\n/).map((row) => collapse(row)).filter(Boolean)) {
     if (/\b[A-HJ-NPR-Z0-9]{17}\b/i.test(line)) continue;
     if (/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}$/.test(line)) continue;
+    if (
+      kind === "report" &&
+      /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b/.test(line) &&
+      !/dashboard|report|week|compliance|score|rate|trip|van|defect/i.test(line)
+    ) {
+      continue;
+    }
     if (/site terms|privacy notice|all rights reserved|copyright|©/i.test(line)) continue;
     if (/^showing reports for/i.test(line)) continue;
     if (/^\d{1,3}$/.test(line)) continue;
@@ -404,11 +447,106 @@ function readNumberedLines(text: string, title: string, kind: AmazonImportKind):
 }
 
 function readDaily(text: string): AmazonImportRead {
+  if (/^daily performance\b/i.test(text.trim())) {
+    const day = text.match(/Showing data for [^\n]+/i)?.[0] ?? null;
+    const items = text
+      .split(/\n/)
+      .map((line) => collapse(line))
+      .filter((line) => line.includes(":") && !/^daily performance$/i.test(line) && !/^showing data for /i.test(line))
+      .slice(0, 40)
+      .map((line) => ({ label: line.slice(0, 120), detail: null }));
+    const highlights = items.slice(0, 6).map((item) => item.label);
+    return {
+      kind: "daily",
+      label: KIND_LABELS.daily,
+      summary: ["Daily performance", day, ...highlights].filter(Boolean).join(" · ") || "Saved today's station performance.",
+      items,
+    };
+  }
   return readNumberedLines(text, KIND_LABELS.daily, "daily");
 }
 
-function readReport(text: string, pageTitle?: string | null): AmazonImportRead {
-  const title = collapse(pageTitle || KIND_LABELS.report).slice(0, 80);
+function metricLine(text: string, label: string): string | null {
+  const match = text.match(
+    new RegExp(
+      `${label}[\\s\\S]{0,80}?(Fantastic\\+|Fantastic|Great|Fair|Poor|No Data)(?:[\\s\\S]{0,24}?(\\d+\\.\\d+%?|\\d+%))?`,
+      "i"
+    )
+  );
+  if (!match) return null;
+  return [label, match[1], match[2]].filter(Boolean).join(" ");
+}
+
+function readSafety(text: string): AmazonImportRead {
+  const day = text.match(/Showing data for [A-Za-z]+ \d{1,2}, \d{4}/i)?.[0] ?? null;
+  const score = text.match(/On-Road Safety Score[\s\S]{0,40}?(Fantastic\+|Fantastic|Great|Fair|Poor)/i)?.[1] ?? null;
+  const parts = [
+    day,
+    score ? `On-road safety ${score}` : null,
+    metricLine(text, "Seatbelt-Off Rate"),
+    metricLine(text, "Speeding Event Rate"),
+    metricLine(text, "Distractions Rate"),
+    metricLine(text, "Following Distance Rate"),
+    metricLine(text, "Sign/Signal Violations"),
+  ].filter(Boolean);
+  return {
+    kind: "report",
+    label: "Safety",
+    summary: parts.length ? `Safety: ${parts.join(" · ")}` : "Safety: saved.",
+    items: parts.map((label) => ({ label: String(label).slice(0, 120), detail: null })),
+  };
+}
+
+function readQuality(text: string): AmazonImportRead {
+  const day = text.match(/Showing data for [A-Za-z]+ \d{1,2}, \d{4}/i)?.[0] ?? null;
+  const parts = [
+    day,
+    metricLine(text, "POD Acceptance Rate"),
+    metricLine(text, "Delivery Success Behaviors"),
+    metricLine(text, "Pickup Success Behaviors"),
+    /Packages Returned to Station[\s\S]{0,40}?No Data/i.test(text)
+      ? "Packages returned to station No Data"
+      : null,
+    /Customer Delivery Feedback[\s\S]{0,40}?No Data/i.test(text)
+      ? "Customer delivery feedback No Data"
+      : null,
+  ].filter(Boolean);
+  return {
+    kind: "report",
+    label: "Quality",
+    summary: parts.length ? `Quality: ${parts.join(" · ")}` : "Quality: saved.",
+    items: parts.map((label) => ({ label: String(label).slice(0, 120), detail: null })),
+  };
+}
+
+export function readReport(text: string, pageTitle?: string | null): AmazonImportRead {
+  const title = collapse(pageTitle || KIND_LABELS.report).slice(0, 180);
+  if (/^safety$/i.test(title) || /seatbelt-off rate/i.test(text)) return readSafety(text);
+  if (/^quality$/i.test(title) || /pod acceptance rate/i.test(text)) return readQuality(text);
+  if (/supplementary performance reports/i.test(text) && /date of creation/i.test(text)) {
+    return {
+      kind: "report",
+      label: title,
+      summary: `${title}: the report list was saved. The report itself did not open.`,
+      items: [],
+    };
+  }
+  if (/showing reports for week/i.test(text) && /dispute data/i.test(text)) {
+    return {
+      kind: "report",
+      label: title,
+      summary: `${title}: the report itself did not open.`,
+      items: [],
+    };
+  }
+  if (text.length < 400 && /site terms|privacy notice/i.test(text)) {
+    return {
+      kind: "report",
+      label: title,
+      summary: `${title}: the report itself did not open.`,
+      items: [],
+    };
+  }
   return readNumberedLines(text, title, "report");
 }
 
@@ -469,6 +607,29 @@ function countNear(text: string, label: string): number | null {
 }
 
 function readMealBreaks(text: string): AmazonImportRead {
+  if (/^scan gaps\b/i.test(text.trim())) {
+    const day = text.match(/Showing data for [^\n]+/i)?.[0] ?? null;
+    const items: AmazonImportItem[] = [];
+    for (const line of text.split(/\n/).map((row) => collapse(row)).filter(Boolean)) {
+      const meals = readMealMinutes(line);
+      if (meals.mealGapMinutes == null && meals.amazonMealMinutes == null) continue;
+      items.push({
+        label: line.slice(0, 80),
+        detail: line.slice(0, 160),
+        mealGapMinutes: meals.mealGapMinutes,
+        amazonMealMinutes: meals.amazonMealMinutes,
+      });
+      if (items.length >= 200) break;
+    }
+    const gaps = items.filter((item) => item.mealGapMinutes != null).length;
+    return {
+      kind: "meal_break",
+      label: KIND_LABELS.meal_break,
+      summary: [`Scan gaps`, day, gaps ? `${gaps} longest gaps` : null].filter(Boolean).join(" · "),
+      items,
+    };
+  }
+
   const missing = countNear(text, "missing breaks");
   const delayed = countNear(text, "delayed breaks");
   const shorter = countNear(text, "shorter break");

@@ -30,6 +30,7 @@
     "pilot:smoke": "npx tsx scripts/pilot-smoke-test.ts",
     "pilot:purge-demo": "npx tsx scripts/purge-demo-data.ts",
     "handoff:verify": "npm run prod:validate && npm run build && npm --prefix apps/mobile run typecheck",
+    "plugin:zip": "powershell -NoProfile -Command \"Compress-Archive -Path 'extensions/amazon-performance/*' -DestinationPath 'dist/olog-amazon-plugin.zip' -Force\"",
     "prod:up": "docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build",
     "prod:init": "docker compose -f docker-compose.prod.yml --env-file .env.production --profile init run --rm init",
     "cron:missed-clock-in": "sh scripts/cron-invoke.sh missed-clock-in",
@@ -66,6 +67,7 @@
     "socket.io-client": "^4.8.3",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4",
+    "unpdf": "^3.1.0",
     "uuid": "^14.0.0",
     "zod": "^4.4.3"
   },

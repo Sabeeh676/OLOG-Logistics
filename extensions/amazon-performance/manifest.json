@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OLOG Amazon Import",
-  "version": "1.4.4",
+  "version": "1.6.0",
   "description": "Keep Amazon station numbers updated in OLOG.",
   "action": {
     "default_title": "OLOG Amazon Import",
@@ -15,7 +15,22 @@
   "content_scripts": [
     {
       "matches": ["https://logistics.amazon.com/*"],
+      "js": ["fleet-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://logistics.amazon.com/*"],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "https://olog-logistics.netlify.app/*"
+      ],
+      "js": ["olog-bridge.js"],
       "run_at": "document_idle"
     }
   ],

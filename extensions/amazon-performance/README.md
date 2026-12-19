@@ -1,6 +1,8 @@
 # OLOG Amazon importer
 
-Chrome extension. A manager signs into OLOG in the plugin. While Amazon Logistics stays signed in, the plugin updates Performance, routes, vans, and inspection times about every 15 minutes. Sync now runs that pass immediately. Import this Amazon page still reads whichever Amazon page is open.
+Chrome extension **1.6.0**. A manager signs into OLOG in the plugin. While Amazon Logistics stays signed in, the plugin updates Performance, routes, vans, Load Out files, meal scans, DVIC, and station reports (auto ~15 min or **Sync now** / **Sync all from Amazon** on the site).
+
+**Client testing:** see [CLIENT-HANDOFF.md](./CLIENT-HANDOFF.md).
 
 It accepts these pages:
 

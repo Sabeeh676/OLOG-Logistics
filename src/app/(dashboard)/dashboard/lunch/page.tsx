@@ -21,7 +21,7 @@ export default async function LunchBreaksPage() {
 
   await ensureTenantExists(tenantId);
   await ensureAmazonImportSchema();
-  const captures = await listAmazonImportCaptures(tenantId, { kind: "meal_break", limit: 8 });
+  const captures = await listAmazonImportCaptures(tenantId, { kind: "meal_break", limit: 12 });
 
   return (
     <LunchBreaksModule

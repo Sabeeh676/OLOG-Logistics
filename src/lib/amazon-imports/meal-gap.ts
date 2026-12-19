@@ -1,3 +1,17 @@
+/** Canonical route code for joins (CX012 → CX12). */
+export function normalizeRouteCode(code: string): string {
+  const trimmed = code.trim().toUpperCase();
+  const match = trimmed.match(/^([A-Z]{1,3})0*(\d{1,4})$/);
+  if (!match) return trimmed;
+  return `${match[1]}${match[2]}`;
+}
+
+export function routeCodeInText(text: string): string | null {
+  const match = text.trim().match(/\b([A-Z]{1,3})0*(\d{1,4})\b/i);
+  if (!match) return null;
+  return normalizeRouteCode(`${match[1]}${match[2]}`);
+}
+
 function clockToMinutes(token: string): number | null {
   const match = token.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
   if (!match) return null;

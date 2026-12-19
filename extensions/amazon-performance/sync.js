@@ -69,6 +69,154 @@ export async function postDvicFile(stored, fileName, bytes) {
   return body.summary || "Imported the inspection file.";
 }
 
+export async function postDvicTimes(stored, items) {
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/dvic-times`, {
+    method: "POST",
+    headers: authHeaders(stored, true),
+    body: JSON.stringify({ items }),
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported the van inspection times.";
+}
+
+export async function postPerformanceFile(stored, fileName, bytes, week) {
+  const lower = String(fileName || "").toLowerCase();
+  const type = lower.endsWith(".pdf")
+    ? "application/pdf"
+    : lower.endsWith(".xlsx")
+      ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      : "text/csv";
+  const blob = new Blob([bytes], { type });
+  const form = new FormData();
+  form.set("file", blob, fileName || "performance.csv");
+  if (week) form.set("week", week);
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-performance/week-file`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported the weekly performance file.";
+}
+
+export async function postFleetEfr(stored, week) {
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/fleet-efr`, {
+    method: "POST",
+    headers: authHeaders(stored, true),
+    body: JSON.stringify(week),
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported the weekly fleet payment.";
+}
+
+export async function postItinerariesFile(stored, fileName, bytes) {
+  const lower = String(fileName || "").toLowerCase();
+  const type = lower.endsWith(".csv")
+    ? "text/csv"
+    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const blob = new Blob([bytes], { type });
+  const form = new FormData();
+  form.set("file", blob, fileName || "Itineraries_export.xlsx");
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/itineraries-file`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported today's itineraries.";
+}
+
+export async function fetchTodayRouteCodes(stored) {
+  try {
+    const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports?kind=routes`, {
+      headers: authHeaders(stored, true),
+    });
+    if (!response.ok) return [];
+    const body = unwrap(await response.json());
+    const imports = Array.isArray(body.imports) ? body.imports : [];
+    const capture = imports.find((row) => row?.pageTitle === "Today routes");
+    const items = Array.isArray(capture?.items) ? capture.items : [];
+    const codes = items
+      .map((item) => (typeof item?.detail === "string" ? item.detail.trim().toUpperCase() : ""))
+      .filter(Boolean);
+    return [...new Set(codes)];
+  } catch {
+    return [];
+  }
+}
+
+export async function postRoutesFile(stored, fileName, bytes) {
+  const lower = String(fileName || "").toLowerCase();
+  const type = lower.endsWith(".csv")
+    ? "text/csv"
+    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const blob = new Blob([bytes], { type });
+  const form = new FormData();
+  form.set("file", blob, fileName || "Routes_export.xlsx");
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/routes-file`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported today's routes.";
+}
+
+export async function postFleetFile(stored, fileName, bytes) {
+  const lower = String(fileName || "").toLowerCase();
+  const type = lower.endsWith(".csv")
+    ? "text/csv"
+    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const blob = new Blob([bytes], { type });
+  const form = new FormData();
+  form.set("file", blob, fileName || "VehiclesData.xlsx");
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/fleet-file`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported the van roster.";
+}
+
+export async function postReportFile(stored, fileName, bytes) {
+  const lower = String(fileName || "").toLowerCase();
+  const type = lower.endsWith(".pdf")
+    ? "application/pdf"
+    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const blob = new Blob([bytes], { type });
+  const form = new FormData();
+  form.set("file", blob, fileName);
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/report-file`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Imported the report file.";
+}
+
 export async function fingerprint(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest))

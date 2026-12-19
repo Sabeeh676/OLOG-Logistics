@@ -103,6 +103,7 @@ export function RoutesVansModule({ tenantName, initialOperations }: RoutesVansMo
                     <th className="px-4 py-3 font-semibold">Day</th>
                     <th className="px-4 py-3 font-semibold">Date</th>
                     <th className="px-4 py-3 font-semibold">Routes</th>
+                    <th className="px-4 py-3 font-semibold">Target</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
                   </tr>
                 </thead>
@@ -119,6 +120,7 @@ export function RoutesVansModule({ tenantName, initialOperations }: RoutesVansMo
                         {day.date ? formatRouteDate(day.date) : "—"}
                       </td>
                       <td className="px-4 py-3 text-navy">{day.countLabel}</td>
+                      <td className="px-4 py-3 text-navy">{day.target ?? "—"}</td>
                       <td className="px-4 py-3">
                         <span
                           className={cn(

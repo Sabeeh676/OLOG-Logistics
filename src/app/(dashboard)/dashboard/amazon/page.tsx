@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AmazonStationSync } from "@/components/compliance/amazon-station-sync";
 import { loadAmazonJobs } from "@/lib/amazon-imports/jobs";
 import { enforceRouteAccess } from "@/lib/auth/guards";
 import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
@@ -28,11 +29,12 @@ export default async function AmazonStationPage() {
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-navy">Amazon station</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The Amazon numbers DriveIQ pulls for this station
+          The Amazon reports and station numbers for this station
           {session.user.tenantName ? `, for ${session.user.tenantName}` : ""}. Open
           Performance, Routes & Vans, DVIC Times, or Lunch Breaks for the detail.
         </p>
       </div>
+      <AmazonStationSync />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {jobs.map((job) => (
           <div key={job.title} className="rounded-xl border border-border bg-white p-4 shadow-sm">
@@ -48,8 +50,14 @@ export default async function AmazonStationPage() {
         <Link href="/dashboard/performance" className="text-orange">
           Performance
         </Link>
+        <Link href="/dashboard/load-out" className="text-orange">
+          Load Out
+        </Link>
         <Link href="/dashboard/routes" className="text-orange">
           Routes and vans
+        </Link>
+        <Link href="/dashboard/vans" className="text-orange">
+          Vans and assets
         </Link>
         <Link href="/dashboard/dvic" className="text-orange">
           DVIC times

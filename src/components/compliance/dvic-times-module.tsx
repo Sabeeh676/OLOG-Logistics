@@ -134,7 +134,7 @@ export function DvicTimesModule({ tenantName, initialCaptures }: DvicTimesModule
           <ClipboardCheck className="mx-auto h-8 w-8 text-orange" />
           <p className="mt-3 text-sm font-medium text-navy">No DVIC file yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Download the DVIC spreadsheet from Amazon, then use Upload DVIC file.
+            Sync Amazon, or download the DVIC spreadsheet and use Upload DVIC file.
           </p>
         </div>
       ) : (

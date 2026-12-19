@@ -12,6 +12,8 @@ import {
   importAmazonPerformanceSnapshot,
   listAmazonPerformanceSnapshots,
 } from "@/lib/amazon-performance/service";
+import { loadPerformanceWeekBoard } from "@/lib/amazon-performance/week-board";
+import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
 import { ensureAmazonPerformanceSchema } from "@/lib/db/ensure-amazon-performance-schema";
 import { resolveTenantId } from "@/lib/tenant/context";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
@@ -27,11 +29,13 @@ export async function GET() {
     const tenantId = await resolveTenantId();
     await ensureTenantExists(tenantId);
     await ensureAmazonPerformanceSchema();
+    await ensureAmazonImportSchema();
 
     const snapshots = await listAmazonPerformanceSnapshots(tenantId);
     const latest = snapshots[0] ?? (await getLatestAmazonPerformanceSnapshot(tenantId));
+    const board = await loadPerformanceWeekBoard(tenantId);
 
-    return jsonOk({ latest, snapshots });
+    return jsonOk({ latest, snapshots, board });
   } catch (error) {
     return handleApiError(error);
   }

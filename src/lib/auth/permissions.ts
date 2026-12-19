@@ -132,9 +132,21 @@ export const DASHBOARD_NAV: NavItem[] = [
     roles: ["COMPANY_ADMIN", "SUPERVISOR"],
   },
   {
+    label: "Load Out",
+    href: "/dashboard/load-out",
+    icon: "clipboard-list",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
     label: "Routes & Vans",
     href: "/dashboard/routes",
     icon: "car",
+    roles: ["COMPANY_ADMIN", "SUPERVISOR"],
+  },
+  {
+    label: "Vans and assets",
+    href: "/dashboard/vans",
+    icon: "truck",
     roles: ["COMPANY_ADMIN", "SUPERVISOR"],
   },
   {

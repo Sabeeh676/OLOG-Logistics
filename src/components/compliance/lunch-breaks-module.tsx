@@ -38,7 +38,11 @@ function statusClass(status: LunchBreakStatus): string {
 
 export function LunchBreaksModule({ tenantName, initialCaptures }: LunchBreaksModuleProps) {
   const [captures, setCaptures] = useState(initialCaptures);
-  const [selectedId, setSelectedId] = useState<string | null>(initialCaptures[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialCaptures.find((row) => /scan gap|longest gap/i.test(row.summary))?.id ??
+      initialCaptures[0]?.id ??
+      null
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
