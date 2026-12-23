@@ -6,6 +6,14 @@ export const importAmazonPageSchema = z.object({
   rawText: z.string().min(20, "This Amazon page did not have any text to import.").max(80_000),
 });
 
+export const importAmazonFeedsSchema = z.object({
+  station: z.string().min(2).max(8),
+  boardDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  feeds: z.record(z.string(), z.unknown()),
+  errors: z.record(z.string(), z.string()).optional(),
+  skipped: z.array(z.string()).optional(),
+});
+
 export const importDvicTimesSchema = z.object({
   items: z
     .array(

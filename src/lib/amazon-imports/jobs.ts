@@ -135,6 +135,11 @@ const JOBS: Array<{
     match: (row) => row.kind === "invoice",
   },
   {
+    title: "Invoice recon",
+    empty: "No invoice recon bundle yet.",
+    match: (row) => row.kind === "invoice_recon",
+  },
+  {
     title: "Rate card",
     empty: "No rate card yet.",
     match: (row) => row.kind === "rate_card",

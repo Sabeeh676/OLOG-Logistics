@@ -51,6 +51,103 @@ export async function postAmazonPage(stored, payload) {
   return body.summary || body.label || "Imported.";
 }
 
+function b64ToBlob(b64, mime) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime || "application/octet-stream" });
+}
+
+export async function postInvoiceRecon(stored, payload) {
+  const form = new FormData();
+  form.set("meta", JSON.stringify({
+    sunday: payload.sunday,
+    stationCode: payload.stationCode,
+    weekLabel: payload.weekLabel,
+    files: Object.fromEntries(
+      Object.entries(payload.files || {}).map(([key, file]) => [
+        key,
+        {
+          status: file.status,
+          text: file.text,
+          name: file.name,
+          mime: file.mime,
+          invoiceNumber: file.invoiceNumber,
+        },
+      ])
+    ),
+  }));
+
+  for (const [slot, file] of Object.entries(payload.files || {})) {
+    if (file?.status === "ok" && file.bytesB64 && file.name) {
+      form.set(slot, b64ToBlob(file.bytesB64, file.mime), file.name);
+    }
+  }
+
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/invoice-recon`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Invoice recon saved.";
+}
+
+export async function postFleetInvoices(stored, payload) {
+  const form = new FormData();
+  form.set(
+    "meta",
+    JSON.stringify({
+      month: payload.month,
+      stationCode: payload.stationCode,
+      monthLabel: payload.monthLabel,
+      files: Object.fromEntries(
+        Object.entries(payload.files || {}).map(([key, file]) => [
+          key,
+          {
+            status: file.status,
+            text: file.text,
+            name: file.name,
+            mime: file.mime,
+            invoiceNumber: file.invoiceNumber,
+          },
+        ])
+      ),
+    })
+  );
+  for (const [slot, file] of Object.entries(payload.files || {})) {
+    if (file?.status === "ok" && file.bytesB64 && file.name) {
+      form.set(slot, b64ToBlob(file.bytesB64, file.mime || "text/csv"), file.name);
+    }
+  }
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/fleet-invoices`, {
+    method: "POST",
+    headers: authHeaders(stored, false),
+    body: form,
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Fleet invoices saved.";
+}
+
+export async function postAmazonFeeds(stored, payload) {
+  const response = await fetch(`${stored.apiUrl}/api/v1/amazon-imports/feeds`, {
+    method: "POST",
+    headers: authHeaders(stored, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    await readError(response);
+  }
+  const body = unwrap(await response.json());
+  return body.summary || "Amazon feeds saved.";
+}
+
 export async function postDvicFile(stored, fileName, bytes) {
   const blob = new Blob([bytes], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

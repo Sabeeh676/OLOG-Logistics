@@ -6,6 +6,23 @@ import { importAmazonPerformanceSnapshot } from "@/lib/amazon-performance/servic
 import { buildDvicTimeRows } from "@/lib/amazon-imports/dvic";
 import { readDvicWorkbook } from "@/lib/amazon-imports/dvic-workbook";
 import {
+  buildInvoiceReconSummary,
+  type InvoiceReconBundleMeta,
+  type InvoiceReconFileSlot,
+  SLOT_LABELS,
+} from "@/lib/amazon-imports/invoice-recon";
+import {
+  buildFleetInvoicesSummary,
+  FLEET_INVOICE_SLOT_LABELS,
+  type FleetInvoiceSlot,
+  type FleetInvoicesBundleMeta,
+} from "@/lib/amazon-imports/fleet-invoices";
+import { encodeCaptureBlob } from "@/lib/amazon-imports/amazon-binary";
+import {
+  fleetEfrFromFleetPaymentFeed,
+  feedsSnapshotSummary,
+} from "@/lib/amazon-imports/feeds";
+import {
   readAmazonPage,
   readReport,
   type AmazonImportItem,
@@ -148,6 +165,77 @@ export async function importAmazonPage(input: {
     ...serialize(capture),
     kind: read.kind,
     label: read.label,
+  };
+}
+
+const FEED_LABELS: Record<string, string> = {
+  capacity_plan: "Capacity plan",
+  weekly_roster: "Weekly roster",
+  safety_da_daily: "Daily safety",
+  fleet_payment: "Fleet payment",
+};
+
+export async function importAmazonFeeds(input: {
+  tenantId: string;
+  importedByUserId: string;
+  station: string;
+  boardDate: string;
+  feeds: Record<string, unknown>;
+  errors?: Record<string, string>;
+  skipped?: string[];
+}): Promise<AmazonImportCaptureRecord> {
+  const keys = Object.keys(input.feeds || {});
+  if (!keys.length) {
+    throw new ApiError(400, "No Amazon feed data was included.");
+  }
+
+  const payload = {
+    station: input.station,
+    date: input.boardDate,
+    feeds: input.feeds,
+    errors: input.errors || {},
+    skipped: input.skipped || [],
+  };
+  const payloadText = JSON.stringify(payload);
+  const detailSummary = feedsSnapshotSummary(payloadText);
+  const summary =
+    detailSummary ??
+    `Saved ${keys.length} Amazon data feed${keys.length === 1 ? "" : "s"} for ${input.station} (${input.boardDate}).`;
+
+  const items: AmazonImportItem[] = keys.map((key) => ({
+    label: FEED_LABELS[key] || key,
+    detail: input.errors?.[key] || null,
+  }));
+
+  const capture = await prisma.amazonImportCapture.create({
+    data: withTenant(input.tenantId, {
+      kind: "feeds",
+      sourceUrl: "https://logistics.amazon.com/scheduling/home/api/v2/route-plan",
+      pageTitle: `Amazon feeds (${input.station})`,
+      summary,
+      itemCount: keys.length,
+      items: items as unknown as Prisma.InputJsonValue,
+      rawText: payloadText.slice(0, 80_000),
+      importedByUserId: input.importedByUserId,
+    }),
+    include: includeImporter,
+  });
+
+  const efrWeek = input.feeds.fleet_payment
+    ? fleetEfrFromFleetPaymentFeed(input.feeds.fleet_payment)
+    : null;
+  if (efrWeek) {
+    await importFleetEfr({
+      tenantId: input.tenantId,
+      importedByUserId: input.importedByUserId,
+      week: efrWeek,
+    });
+  }
+
+  return {
+    ...serialize(capture),
+    kind: "feeds",
+    label: `Amazon feeds (${input.station})`,
   };
 }
 
@@ -575,6 +663,149 @@ export async function importReportFile(input: {
   };
 }
 
+const RECON_SLOTS: InvoiceReconFileSlot[] = ["wst", "capacity", "revenue", "fantastic"];
+
+export async function importInvoiceReconBundle(input: {
+  tenantId: string;
+  importedByUserId: string;
+  meta: InvoiceReconBundleMeta;
+  binaries: Partial<
+    Record<InvoiceReconFileSlot, { fileName: string; data: Buffer; mime: string }>
+  >;
+}): Promise<AmazonImportCaptureRecord> {
+  const meta = { ...input.meta, fileCaptureIds: {} as Record<string, string> };
+
+  for (const slot of RECON_SLOTS) {
+    const bin = input.binaries[slot];
+    const status = meta.files[slot]?.status;
+    if (!bin || status !== "ok") continue;
+    if (slot === "wst") {
+      const b64 = bin.data.length <= 500_000 ? bin.data.toString("base64") : "";
+      const child = await prisma.amazonImportCapture.create({
+        data: withTenant(input.tenantId, {
+          kind: "report",
+          sourceUrl: "https://logistics.amazon.com/harmony/api/v2/worksheets/dspWeeklyReport.zip",
+          pageTitle: `WST ${meta.sunday}`,
+          summary: `Saved WST zip (${bin.data.length} bytes) for ${meta.stationCode}.`,
+          itemCount: 1,
+          items: [{ label: "WST zip", detail: bin.fileName }] as unknown as Prisma.InputJsonValue,
+          rawText: b64
+            ? encodeCaptureBlob(bin.mime || "application/zip", b64).slice(0, 80_000)
+            : null,
+          importedByUserId: input.importedByUserId,
+        }),
+      });
+      meta.fileCaptureIds[slot] = child.id;
+      continue;
+    }
+    try {
+      const imported = await importReportFile({
+        tenantId: input.tenantId,
+        importedByUserId: input.importedByUserId,
+        fileName: bin.fileName,
+        data: bin.data,
+      });
+      meta.fileCaptureIds[slot] = imported.id;
+    } catch {
+      meta.files[slot] = {
+        ...meta.files[slot],
+        status: "failed",
+        text: meta.files[slot]?.text || `Could not save ${SLOT_LABELS[slot]}.`,
+      };
+    }
+  }
+
+  const summary = buildInvoiceReconSummary(meta);
+  const items: AmazonImportItem[] = RECON_SLOTS.map((slot) => ({
+    label: SLOT_LABELS[slot],
+    detail:
+      meta.files[slot]?.status === "ok"
+        ? meta.files[slot]?.name || "Saved"
+        : meta.files[slot]?.text || meta.files[slot]?.status || "—",
+  }));
+
+  const capture = await prisma.amazonImportCapture.create({
+    data: withTenant(input.tenantId, {
+      kind: "invoice_recon",
+      sourceUrl: "https://logistics.amazon.com/harmony/v2/",
+      pageTitle: `Invoice recon (${meta.stationCode})`,
+      summary,
+      itemCount: items.length,
+      items: items as unknown as Prisma.InputJsonValue,
+      rawText: JSON.stringify(meta).slice(0, 80_000),
+      importedByUserId: input.importedByUserId,
+    }),
+    include: includeImporter,
+  });
+
+  return {
+    ...serialize(capture),
+    kind: "invoice_recon",
+    label: `Invoice recon (${meta.stationCode})`,
+  };
+}
+
+const FLEET_INVOICE_SLOTS: FleetInvoiceSlot[] = ["prepayment", "reconciliation"];
+
+export async function importFleetInvoicesBundle(input: {
+  tenantId: string;
+  importedByUserId: string;
+  meta: FleetInvoicesBundleMeta;
+  binaries: Partial<Record<FleetInvoiceSlot, { fileName: string; data: Buffer; mime: string }>>;
+}): Promise<AmazonImportCaptureRecord> {
+  const meta = { ...input.meta, fileCaptureIds: {} as Record<string, string> };
+
+  for (const slot of FLEET_INVOICE_SLOTS) {
+    const bin = input.binaries[slot];
+    const status = meta.files[slot]?.status;
+    if (!bin || status !== "ok") continue;
+    try {
+      const imported = await importReportFile({
+        tenantId: input.tenantId,
+        importedByUserId: input.importedByUserId,
+        fileName: bin.fileName,
+        data: bin.data,
+      });
+      meta.fileCaptureIds[slot] = imported.id;
+    } catch {
+      meta.files[slot] = {
+        ...meta.files[slot],
+        status: "failed",
+        text: meta.files[slot]?.text || `Could not save ${FLEET_INVOICE_SLOT_LABELS[slot]}.`,
+      };
+    }
+  }
+
+  const summary = buildFleetInvoicesSummary(meta);
+  const items: AmazonImportItem[] = FLEET_INVOICE_SLOTS.map((slot) => ({
+    label: FLEET_INVOICE_SLOT_LABELS[slot],
+    detail:
+      meta.files[slot]?.status === "ok"
+        ? meta.files[slot]?.name || "Saved"
+        : meta.files[slot]?.text || meta.files[slot]?.status || "—",
+  }));
+
+  const capture = await prisma.amazonImportCapture.create({
+    data: withTenant(input.tenantId, {
+      kind: "fleet_invoices",
+      sourceUrl: "https://logistics.amazon.com/flexpayments/invoices",
+      pageTitle: `Fleet invoices (${meta.stationCode})`,
+      summary,
+      itemCount: items.length,
+      items: items as unknown as Prisma.InputJsonValue,
+      rawText: JSON.stringify(meta).slice(0, 80_000),
+      importedByUserId: input.importedByUserId,
+    }),
+    include: includeImporter,
+  });
+
+  return {
+    ...serialize(capture),
+    kind: "fleet_invoices",
+    label: `Fleet invoices (${meta.stationCode})`,
+  };
+}
+
 export async function listAmazonImportCaptures(
   tenantId: string,
   options: { limit?: number; kind?: AmazonImportKind } = {}
@@ -612,6 +843,8 @@ function labelForKind(kind: string): string {
       return "Lunch breaks";
     case "report":
       return "Amazon report";
+    case "fleet_invoices":
+      return "Fleet invoices";
     case "invoice":
       return "Invoices";
     case "rate_card":

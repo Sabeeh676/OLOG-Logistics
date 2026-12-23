@@ -15,6 +15,7 @@ import {
 } from "@/lib/roster/types";
 import { getWeekDays, getWeekStart, isSameCalendarDay } from "@/lib/shifts/types";
 import { cn } from "@/lib/utils";
+import { AmazonRosterOverlayPanel } from "@/components/my-schedule/amazon-roster-overlay-panel";
 
 type MyRosterPanelProps = {
   initialWeekAnchor: string;
@@ -176,6 +177,10 @@ export function MyRosterPanel({
           })}
         </div>
       )}
+
+      <div className="border-t border-border p-4">
+        <AmazonRosterOverlayPanel weekAnchor={weekAnchor.toISOString()} />
+      </div>
     </div>
   );
 }

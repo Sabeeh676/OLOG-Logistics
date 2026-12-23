@@ -2,87 +2,303 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>OLOG Amazon Performance</title>
-    <style>
-      body {
-        font-family: Segoe UI, sans-serif;
-        width: 320px;
-        margin: 0;
-        padding: 16px;
-        color: #0f1c3f;
-        background: #fff;
-      }
-      h1 {
-        font-size: 15px;
-        margin: 0 0 12px;
-      }
-      label {
-        display: block;
-        font-size: 11px;
-        font-weight: 600;
-        margin: 8px 0 4px;
-      }
-      input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px;
-        border: 1px solid #d7dce5;
-        border-radius: 8px;
-        font-size: 13px;
-      }
-      button {
-        width: 100%;
-        margin-top: 10px;
-        padding: 9px;
-        border: 0;
-        border-radius: 8px;
-        background: #f97316;
-        color: #fff;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      button.secondary {
-        background: #0f1c3f;
-      }
-      button:disabled {
-        opacity: 0.6;
-      }
-      p {
-        font-size: 12px;
-        line-height: 1.4;
-        margin: 8px 0 0;
-        white-space: pre-line;
-      }
-      .muted {
-        color: #64748b;
-      }
-      .error {
-        color: #b91c1c;
-      }
-      .ok {
-        color: #047857;
-      }
-    </style>
+    <title>OLOG Data importer</title>
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <h1>OLOG Amazon import</h1>
+    <header class="header">
+      <strong>OLOG</strong>
+      <span>Data importer · v1.14.0</span>
+    </header>
+
     <div id="login-form">
-      <label for="apiUrl">OLOG website URL</label>
-      <input id="apiUrl" placeholder="https://your-olog-site.com" />
-      <label for="email">OLOG email</label>
-      <input id="email" type="email" autocomplete="username" />
-      <label for="password">OLOG password</label>
-      <input id="password" type="password" autocomplete="current-password" />
-      <button id="login-btn" type="button">Sign in to OLOG</button>
+      <div class="card">
+        <label for="apiUrl">OLOG website URL</label>
+        <input id="apiUrl" class="input" placeholder="https://your-olog-site.com" />
+        <label for="email">Email</label>
+        <input id="email" class="input" type="email" autocomplete="username" />
+        <label for="password">Password</label>
+        <input id="password" class="input" type="password" autocomplete="current-password" />
+        <button id="login-btn" class="btn btn-primary" type="button">Sign in to OLOG</button>
+      </div>
+      <p id="status" class="status">Sign in, then import from Amazon like DriveIQ.</p>
     </div>
-    <div id="import-form" hidden>
-      <p class="muted" id="signed-in"></p>
-      <button id="sync-btn" type="button">Sync now</button>
-      <button id="import-btn" class="secondary" type="button">Import this Amazon page</button>
-      <button id="logout-btn" class="secondary" type="button">Sign out</button>
-      <p class="muted" id="sync-status"></p>
-    </div>
-    <p id="status" class="muted">Sign in, then leave Amazon open. Performance, routes, vans, and inspection times update on their own.</p>
+
+    <main id="import-form" hidden>
+      <p id="signed-in" class="signed-in"></p>
+
+      <section class="card">
+        <div class="card-head">
+          <span>📦</span>
+          <span class="card-title">Dispatch routes</span>
+        </div>
+        <label for="routes-station">Station</label>
+        <select id="routes-station" class="input"></select>
+        <label for="routes-day">Import day</label>
+        <input id="routes-day" class="input" type="date" />
+        <button id="import-routes-btn" class="btn btn-primary" type="button">⚡ Import routes</button>
+        <p class="note">Downloads this day&apos;s routes and imports onto today&apos;s Load Out board.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span>📊</span>
+          <span class="card-title">Performance data</span>
+        </div>
+        <label for="perf-week">Week</label>
+        <input id="perf-week" class="input" type="week" />
+        <button id="import-perf-btn" class="btn btn-primary" type="button">⚡ Import performance data</button>
+        <p class="note">Weekly scorecard, feedback, RTS, DSB, and safety CSVs into OLOG Performance.</p>
+        <label for="dsp-code">DSP code</label>
+        <input id="dsp-code" class="input" placeholder="From Settings → Company → Amazon" />
+        <p class="note">Set manually only if sync says the DSP is unknown (4-letter code).</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span>🚐</span>
+          <span class="card-title">Fleet vehicles</span>
+        </div>
+        <label for="fleet-station">Station</label>
+        <select id="fleet-station" class="input"></select>
+        <button id="import-fleet-btn" class="btn btn-primary" type="button">⚡ Sync fleet</button>
+        <p class="note">
+          Pulls Amazon &quot;My vehicles&quot; (<code>VehiclesData.xlsx</code>), uploads to OLOG, and opens
+          <strong>Vans &amp; Assets</strong>.
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span>⚙️</span>
+          <span class="card-title">Amazon sync jobs</span>
+        </div>
+        <p class="note">One-click runs (same jobs as DriveIQ&apos;s background sync).</p>
+        <div class="btn-row">
+          <button id="job-demand-btn" class="btn btn-ghost btn-sm" type="button">Sync demand</button>
+          <button id="job-daily-btn" class="btn btn-ghost btn-sm" type="button">Sync daily perf</button>
+          <button id="job-dvic-btn" class="btn btn-ghost btn-sm" type="button">Sync DVIC</button>
+          <button id="job-packages-btn" class="btn btn-ghost btn-sm" type="button">Package sweep</button>
+        </div>
+        <button id="sync-btn" class="btn btn-secondary" type="button">Sync all enabled jobs</button>
+        <p class="note">Uses toggles from OLOG → Settings → Company → Daily sync.</p>
+      </section>
+
+      <section class="card" id="daily-sync-card">
+        <div class="card-head">
+          <span>🗓️</span>
+          <span class="card-title">Daily Sync</span>
+        </div>
+        <p id="ds-status" class="note">Loading company settings…</p>
+        <label class="field-inline" for="ds-switch">
+          <span class="field-label" style="margin: 0">Let this computer run Daily Sync jobs</span>
+          <input id="ds-switch" type="checkbox" checked />
+        </label>
+        <div class="field" id="qs-access-row">
+          <span class="field-label">Amazon reports access</span>
+          <span id="qs-access-state" class="note"></span>
+          <button id="qs-allow-btn" class="btn btn-ghost btn-sm" type="button" hidden>Allow</button>
+        </div>
+        <div class="btn-row">
+          <button id="ds-check-btn" class="btn btn-ghost btn-sm" type="button">Check now</button>
+          <button id="refresh-config-btn" class="btn btn-ghost btn-sm" type="button">Refresh settings</button>
+        </div>
+        <div class="history-block">
+          <div class="history-head">Recent jobs</div>
+          <ul id="ds-history" class="history-list"></ul>
+        </div>
+      </section>
+
+      <section class="card" id="auto-sync-card">
+        <div class="card-head">
+          <span>🔁</span>
+          <span class="card-title">Auto-sync</span>
+        </div>
+        <p class="note">Independent schedules (this computer only). Uses the same 15-minute tick as Daily Sync.</p>
+
+        <label class="field-inline" for="schedule-enabled">
+          <span class="field-label" style="margin: 0">Auto-sync fleet</span>
+          <input id="schedule-enabled" type="checkbox" />
+        </label>
+        <label for="fleet-schedule-station">Station</label>
+        <select id="fleet-schedule-station" class="input"></select>
+        <span class="field-label">Sync times</span>
+        <div id="time-chips" class="chips"></div>
+        <div class="add-time-row">
+          <input id="new-time-input" class="input input-sm" type="time" value="06:00" />
+          <button id="add-time-btn" class="btn btn-ghost btn-sm" type="button">+ Add time</button>
+        </div>
+        <p id="tick-warning" class="note warn-note" hidden></p>
+        <label class="field-inline" for="weekdays-only">
+          <span class="field-label" style="margin: 0">Weekdays only</span>
+          <input id="weekdays-only" type="checkbox" checked />
+        </label>
+        <p id="next-run-note" class="note"></p>
+        <button id="save-fleet-schedule-btn" class="btn btn-primary btn-sm" type="button">Save fleet schedule</button>
+        <p id="fleet-saved-note" class="note" hidden>Saved.</p>
+
+        <hr class="sep" />
+
+        <label class="field-inline" for="demand-schedule-enabled">
+          <span class="field-label" style="margin: 0">Auto-sync demand</span>
+          <input id="demand-schedule-enabled" type="checkbox" />
+        </label>
+        <p class="note">Route targets from Amazon planning (opens Team Schedule after run).</p>
+        <span class="field-label">Sync times</span>
+        <div id="demand-time-chips" class="chips"></div>
+        <div class="add-time-row">
+          <input id="demand-new-time-input" class="input input-sm" type="time" value="06:00" />
+          <button id="demand-add-time-btn" class="btn btn-ghost btn-sm" type="button">+ Add time</button>
+        </div>
+        <p id="demand-tick-warning" class="note warn-note" hidden></p>
+        <label class="field-inline" for="demand-weekdays-only">
+          <span class="field-label" style="margin: 0">Weekdays only</span>
+          <input id="demand-weekdays-only" type="checkbox" checked />
+        </label>
+        <p id="demand-next-run-note" class="note"></p>
+        <button id="save-demand-schedule-btn" class="btn btn-primary btn-sm" type="button">Save demand schedule</button>
+        <p id="demand-saved-note" class="note" hidden>Saved.</p>
+
+        <hr class="sep" />
+
+        <label class="field-inline" for="perf-daily-schedule-enabled">
+          <span class="field-label" style="margin: 0">Auto-sync daily performance</span>
+          <input id="perf-daily-schedule-enabled" type="checkbox" />
+        </label>
+        <label for="perf-daily-station">Station</label>
+        <select id="perf-daily-station" class="input"></select>
+        <span class="field-label">Sync times</span>
+        <div id="perf-daily-time-chips" class="chips"></div>
+        <div class="add-time-row">
+          <input id="perf-daily-new-time-input" class="input input-sm" type="time" value="06:00" />
+          <button id="perf-daily-add-time-btn" class="btn btn-ghost btn-sm" type="button">+ Add time</button>
+        </div>
+        <p id="perf-daily-tick-warning" class="note warn-note" hidden></p>
+        <label class="field-inline" for="perf-daily-weekdays-only">
+          <span class="field-label" style="margin: 0">Weekdays only</span>
+          <input id="perf-daily-weekdays-only" type="checkbox" checked />
+        </label>
+        <p id="perf-daily-next-run-note" class="note"></p>
+        <button id="save-perf-daily-schedule-btn" class="btn btn-primary btn-sm" type="button">Save daily perf schedule</button>
+        <p id="perf-daily-saved-note" class="note" hidden>Saved.</p>
+      </section>
+
+      <section class="card" id="pacing-card">
+        <div class="card-head">
+          <span>⏱️</span>
+          <span class="card-title">Sync pacing</span>
+        </div>
+        <p class="note">Burst a few requests, then pause — spreads DVIC and package sweeps over more time.</p>
+
+        <label class="field-inline" for="dvic-pace-enabled">
+          <span class="field-label" style="margin: 0">Pace DVIC sync</span>
+          <input id="dvic-pace-enabled" type="checkbox" checked />
+        </label>
+        <div class="pace-rows" data-flow="dvic">
+          <div class="pace-row">
+            <span>Burst ms</span>
+            <input id="dvic-pace-burst-lo" class="input input-xs" type="number" min="250" max="60000" step="100" />
+            <span>–</span>
+            <input id="dvic-pace-burst-hi" class="input input-xs" type="number" min="250" max="60000" step="100" />
+          </div>
+          <div class="pace-row">
+            <span>Rest ms</span>
+            <input id="dvic-pace-rest-lo" class="input input-xs" type="number" min="0" max="25000" step="500" />
+            <span>–</span>
+            <input id="dvic-pace-rest-hi" class="input input-xs" type="number" min="0" max="25000" step="500" />
+          </div>
+          <div class="pace-row">
+            <span>Gap ms</span>
+            <input id="dvic-pace-gap-lo" class="input input-xs" type="number" min="0" max="10000" step="100" />
+            <span>–</span>
+            <input id="dvic-pace-gap-hi" class="input input-xs" type="number" min="0" max="10000" step="100" />
+          </div>
+          <p id="dvic-pace-estimate" class="pace-estimate" hidden></p>
+        </div>
+
+        <hr class="sep" />
+
+        <label class="field-inline" for="demand-pace-enabled">
+          <span class="field-label" style="margin: 0">Pace demand sync</span>
+          <input id="demand-pace-enabled" type="checkbox" checked />
+        </label>
+        <div class="pace-rows">
+          <div class="pace-row">
+            <span>Burst ms</span>
+            <input id="demand-pace-burst-lo" class="input input-xs" type="number" min="250" max="60000" step="100" />
+            <span>–</span>
+            <input id="demand-pace-burst-hi" class="input input-xs" type="number" min="250" max="60000" step="100" />
+          </div>
+          <div class="pace-row">
+            <span>Rest ms</span>
+            <input id="demand-pace-rest-lo" class="input input-xs" type="number" min="0" max="25000" step="500" />
+            <span>–</span>
+            <input id="demand-pace-rest-hi" class="input input-xs" type="number" min="0" max="25000" step="500" />
+          </div>
+          <div class="pace-row">
+            <span>Gap ms</span>
+            <input id="demand-pace-gap-lo" class="input input-xs" type="number" min="0" max="10000" step="100" />
+            <span>–</span>
+            <input id="demand-pace-gap-hi" class="input input-xs" type="number" min="0" max="10000" step="100" />
+          </div>
+          <p id="demand-pace-estimate" class="pace-estimate" hidden></p>
+        </div>
+
+        <hr class="sep" />
+
+        <label class="field-inline" for="packages-pace-enabled">
+          <span class="field-label" style="margin: 0">Pace package sweep</span>
+          <input id="packages-pace-enabled" type="checkbox" checked />
+        </label>
+        <div class="pace-rows">
+          <div class="pace-row">
+            <span>Burst ms</span>
+            <input id="packages-pace-burst-lo" class="input input-xs" type="number" min="250" max="60000" step="100" />
+            <span>–</span>
+            <input id="packages-pace-burst-hi" class="input input-xs" type="number" min="250" max="60000" step="100" />
+          </div>
+          <div class="pace-row">
+            <span>Rest ms</span>
+            <input id="packages-pace-rest-lo" class="input input-xs" type="number" min="0" max="25000" step="500" />
+            <span>–</span>
+            <input id="packages-pace-rest-hi" class="input input-xs" type="number" min="0" max="25000" step="500" />
+          </div>
+          <div class="pace-row">
+            <span>Gap ms</span>
+            <input id="packages-pace-gap-lo" class="input input-xs" type="number" min="0" max="10000" step="100" />
+            <span>–</span>
+            <input id="packages-pace-gap-hi" class="input input-xs" type="number" min="0" max="10000" step="100" />
+          </div>
+          <p id="packages-pace-estimate" class="pace-estimate" hidden></p>
+        </div>
+
+        <p id="perf-pacing-note" class="note"></p>
+        <div class="btn-row">
+          <button id="save-pacing-btn" class="btn btn-primary btn-sm" type="button">Save pacing</button>
+          <button id="reset-pacing-btn" class="btn btn-ghost btn-sm" type="button">Reset to defaults</button>
+        </div>
+        <p id="pacing-saved-note" class="note" hidden>Saved.</p>
+      </section>
+
+      <section class="manual-panel">
+        <label for="manual-file">Or pick a downloaded file to finish</label>
+        <input id="manual-file" type="file" accept=".xlsx,.csv,.pdf" />
+      </section>
+
+      <section class="card log-section">
+        <div class="log-head">Activity</div>
+        <ul id="activity-log" class="log" aria-live="polite"></ul>
+      </section>
+
+      <p class="note foot">
+        Routes and weekly performance apply in OLOG after upload. Fleet, DVIC, demand, and daily performance apply
+        automatically.
+      </p>
+
+      <button id="logout-btn" class="btn btn-ghost" type="button">Sign out</button>
+      <p id="status-main" class="status"></p>
+    </main>
+
     <script type="module" src="popup.js"></script>
   </body>
 </html>

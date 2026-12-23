@@ -10,6 +10,9 @@ export const AMAZON_IMPORT_KINDS = [
   "report",
   "invoice",
   "rate_card",
+  "feeds",
+  "invoice_recon",
+  "fleet_invoices",
 ] as const;
 
 export type AmazonImportKind = (typeof AMAZON_IMPORT_KINDS)[number];
@@ -59,6 +62,9 @@ const KIND_LABELS: Record<AmazonImportKind, string> = {
   report: "Amazon report",
   invoice: "Invoices",
   rate_card: "Rate card",
+  feeds: "Amazon feeds",
+  invoice_recon: "Invoice recon",
+  fleet_invoices: "Fleet invoices",
 };
 
 function pageUrl(sourceUrl: string): string {

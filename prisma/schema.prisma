@@ -198,6 +198,11 @@ enum LeaveRequestStatus {
   REJECTED
 }
 
+enum AccountDeletionRequestStatus {
+  PENDING
+  COMPLETED
+}
+
 enum CorrectionRequestStatus {
   PENDING
   APPROVED
@@ -347,6 +352,7 @@ model TenantSetting {
   schedulePublishMigrated   Boolean  @default(false) @map("schedule_publish_migrated")
   enabledModules            Json?    @map("enabled_modules")
   navOrder                  Json?    @map("nav_order")
+  opsSettings               Json?    @map("ops_settings")
   createdAt                 DateTime @default(now()) @map("created_at")
   updatedAt                 DateTime @updatedAt @map("updated_at")
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OLOG Amazon Import",
-  "version": "1.6.0",
+  "version": "1.14.0",
   "description": "Keep Amazon station numbers updated in OLOG.",
   "action": {
     "default_title": "OLOG Amazon Import",
@@ -11,7 +11,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["storage", "activeTab", "scripting", "alarms", "tabs"],
+  "permissions": ["storage", "activeTab", "scripting", "alarms", "tabs", "webNavigation"],
   "content_scripts": [
     {
       "matches": ["https://logistics.amazon.com/*"],
@@ -21,7 +21,7 @@
     },
     {
       "matches": ["https://logistics.amazon.com/*"],
-      "js": ["content.js"],
+      "js": ["content-recon.js", "content.js"],
       "run_at": "document_idle"
     },
     {
@@ -39,5 +39,6 @@
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
-  ]
+  ],
+  "optional_host_permissions": ["https://*.quicksight.aws.amazon.com/*"]
 }

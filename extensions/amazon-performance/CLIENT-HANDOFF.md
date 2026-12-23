@@ -1,46 +1,73 @@
-# OLOG Amazon plugin — client test checklist
+# OLOG Amazon plugin — client test (DriveIQ Daily Sync parity)
 
-Use **Chrome** (not an embedded IDE browser). Extension version **1.6.0+**.
+Use **Chrome**. Extension **1.14.0**.
 
 ## One-time setup
 
-1. Open `chrome://extensions` → **Developer mode** → **Load unpacked** → folder `extensions/amazon-performance`.
-2. Click **Reload** on the OLOG Amazon Import card (confirm version **1.6.0**).
-3. Open the extension popup:
-   - **OLOG URL**: your site (`https://olog-logistics.netlify.app` or `http://localhost:3000` for demo).
-   - Sign in with **Company admin** or **Supervisor** (same company as Amazon station).
-4. In another tab, stay signed in to **https://logistics.amazon.com** (WNY2 station).
+1. `chrome://extensions` → **Load unpacked** → `extensions/amazon-performance` → **Reload** (version **1.14.0**).
+2. Extension popup → sign in to **OLOG** (admin/supervisor).
+3. Stay signed in on **https://logistics.amazon.com** (WNY2).
+4. OLOG → **Settings → Company → Daily sync**:
+   - Click **Apply DriveIQ WNY2 preset (from your screenshots)**.
+   - **Save**.
+   - (Optional for automation test) Turn **Daily sync on** + extension **Let this computer run Daily Sync jobs**.
 
-## Full sync (do this before the walkthrough)
+## What the preset matches (your DriveIQ screenshots)
 
-1. Open OLOG → **Amazon station** → **Sync all from Amazon**  
-   *(or extension popup → **Sync now**)*.
-2. Leave Chrome open **5–15 minutes** (package-scan meal pass is slow).
-3. When finished, hard-refresh OLOG (`Ctrl+Shift+R`).
+| Job | On in preset | When |
+|-----|--------------|------|
+| Fleet roster | Yes | First sync of the day |
+| Demand / route targets | Yes | First sync |
+| Daily performance | Yes | First sync |
+| Dispatch routes | Yes | First sync / manual Import routes |
+| DVIC pre / post trip | Yes | 30 min after each **wave** start / end (waves from OLOG Settings → Waves) |
+| Amazon data feeds (4) | Yes | First sync · 4/4/7/5 windows |
+| Amazon reports (8) | Yes | **1:30 PM** station time (+ manual Sync all) |
+| End of day | Off | Would run 60 min after last wave (ask first) |
+| Extra routes | Off | Would run 12:00 / 2:00 / 4:00 PM |
+| Meal breaks | Off | Would run after EOD |
+| Weekly perf / Invoice recon | Off | Manual or enable in Daily sync |
 
-## Load Out (same day)
+Master switch default is **off** (same as DriveIQ) so nothing runs until you turn it on.
 
-1. **Sync → Routes** (today’s routes file).
-2. **Sync → Meal breaks** (scans only routes on today’s board + compliance summary).
-3. Optional: **Sync → DVIC**, **End of day**.
+## Test path A — Manual (safest first send)
 
-## What to verify
+1. **Import routes** (popup) → **Load Out** shows today’s routes.
+2. **Sync fleet** → **Vans and assets** updates.
+3. Popup → **Sync all enabled jobs** (5–15 min; package sweep only if Meal breaks is enabled).
+4. **Settings → Company → Run log** (or Amazon station) should show new import lines.
+
+## Test path B — First sync bundle (DriveIQ “first sync of the day”)
+
+1. Turn **Daily sync on** in OLOG and the extension laptop toggle **on**.
+2. Run **Import routes** or **Sync fleet** once before noon.
+3. Expect activity log: **First sync bundle** (fleet → routes → demand → daily perf → feeds when enabled).
+
+## Test path C — Wave DVIC (needs real wave times)
+
+1. Confirm **Settings → Company → Waves** match Bath (WNY2).
+2. With Daily sync **on**, leave Chrome open; ~30 min after wave in/out, activity log should show scheduled **dvic_pretrip** / **dvic_posttrip**.
+
+## Test path D — Reports at 1:30 PM
+
+1. Daily sync **on**, extension toggle **on**, QuickSight **Allow** if prompted.
+2. Around **1:30 PM** Eastern, scheduled Amazon reports job runs (or use **Sync all** anytime).
+
+## Screens to verify
 
 | Screen | Expect |
 |--------|--------|
-| **Amazon station** | Cards show numbers/dates, not **Not opened** for fleet reports after sync |
-| **Performance** | Week scorecard + driver files |
-| **Vans and assets** | Roster count + Week EFR; **Sync fleet from Amazon** works |
-| **Load Out** | Today’s routes on board; meal columns after step 2 above |
-| **Lunch / DVIC pages** | Imported summaries |
+| Load Out | Routes, DVIC columns when those jobs ran |
+| Vans / EFR | Fleet roster + fleet payment feed |
+| Performance | Daily + weekly when imported |
+| Scheduling / Routes | Capacity from feeds |
+| Settings → Run log | Rows after each import |
 
-## Known Amazon limits
+## If something fails
 
-- **Invoices / rate card**: shown as *No Amazon access* if this login cannot open them in Amazon.
-- **Escalations**: only appear if Amazon lists that report for your account.
+- Re-sign in on plugin popup.
+- **Refresh settings** in popup after changing Daily sync in OLOG.
+- Run **Import routes** before **Package sweep** / meal columns.
+- Empty run log usually means **no import ran yet** or Daily sync master is **off** and no manual sync was done.
 
-## If sync fails
-
-- Re-sign in on the plugin popup.
-- Confirm Amazon tab is signed in.
-- Run **Sync now** again after **Routes** if meal columns are empty.
+See `CATALOG-PLUGIN-STATUS.md` for job-level detail.

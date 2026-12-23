@@ -6,6 +6,11 @@ import {
   type AmazonOperationsSnapshot,
 } from "@/lib/amazon-imports/operations";
 import { dateKeyInTimeZone } from "@/lib/time-zone";
+import {
+  parseStoredFeeds,
+  rosterAssociateCount,
+  safetyRowCount,
+} from "@/lib/amazon-imports/feeds";
 import { loadAmazonOperations } from "@/lib/amazon-imports/operations-service";
 import { asItemsFromUnknown } from "@/lib/amazon-imports/service";
 
@@ -72,8 +77,13 @@ function vanCard(operations: AmazonOperationsSnapshot): StationCard {
 }
 
 export async function loadStationCards(tenantId: string): Promise<StationCard[]> {
-  const [operations, dvic, fleetDvic, performance, meal] = await Promise.all([
+  const [operations, feedsImport, dvic, fleetDvic, performance, meal] = await Promise.all([
     loadAmazonOperations(tenantId),
+    prisma.amazonImportCapture.findFirst({
+      where: { tenantId, kind: "feeds" },
+      orderBy: { createdAt: "desc" },
+      select: { summary: true, rawText: true, createdAt: true },
+    }),
     prisma.amazonImportCapture.findFirst({
       where: { tenantId, kind: "dvic" },
       orderBy: { createdAt: "desc" },
@@ -118,7 +128,27 @@ export async function loadStationCards(tenantId: string): Promise<StationCard[]>
   const amazonBreaks = mealItems.filter((item) => item.amazonMealMinutes != null).length;
   const missingBreaks = mealBreaks?.summary.match(/(\d+) missing/i);
 
-  return [
+  const feedsParsed = feedsImport?.rawText ? parseStoredFeeds(feedsImport.rawText) : null;
+  const rosterCount =
+    feedsParsed?.feeds?.weekly_roster != null
+      ? rosterAssociateCount(feedsParsed.feeds.weekly_roster)
+      : null;
+  const safetyRows =
+    feedsParsed?.feeds?.safety_da_daily != null
+      ? safetyRowCount(feedsParsed.feeds.safety_da_daily)
+      : null;
+  const feedsValue =
+    rosterCount != null && safetyRows != null
+      ? `${rosterCount} roster · ${safetyRows} safety rows`
+      : rosterCount != null
+        ? `${rosterCount} roster associates`
+        : safetyRows != null
+          ? `${safetyRows} safety rows`
+          : feedsImport
+            ? "Imported"
+            : null;
+
+  const cards: StationCard[] = [
     routeCard(operations),
     vanCard(operations),
     {
@@ -163,4 +193,15 @@ export async function loadStationCards(tenantId: string): Promise<StationCard[]>
       href: "/dashboard/lunch",
     },
   ];
+
+  if (feedsValue && feedsImport) {
+    cards.splice(2, 0, {
+      title: "Amazon data feeds",
+      value: feedsValue,
+      hint: `${feedsImport.summary} Imported ${formatAppDate(feedsImport.createdAt)}.`,
+      href: "/dashboard/settings/company?tab=run-log",
+    });
+  }
+
+  return cards;
 }

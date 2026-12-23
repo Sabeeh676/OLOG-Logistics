@@ -380,8 +380,24 @@ function findFleetDownload() {
   return found;
 }
 
-const STATION_TIME_ZONE = "America/New_York";
-const STATION_CODE = "WNY2";
+let tabImportContext = null;
+
+function stationCode() {
+  return String(tabImportContext?.stationCode || "WNY2").trim().toUpperCase();
+}
+
+function stationTimezone() {
+  return tabImportContext?.stationTimezone || "America/New_York";
+}
+
+function dspCode() {
+  const code = String(tabImportContext?.dspCode || "").trim().toUpperCase();
+  return code || "OLLG";
+}
+
+chrome.storage.local.get("ologImportContext", (stored) => {
+  if (stored?.ologImportContext) tabImportContext = stored.ologImportContext;
+});
 
 async function readAmazonJson(url) {
   const response = await fetch(url, { credentials: "include" });
@@ -419,7 +435,7 @@ function usableVans(vans) {
     const vin = typeof van?.vin === "string" ? van.vin.trim().toUpperCase() : "";
     if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin) || seen.has(vin)) continue;
     const station = typeof van?.stationCode === "string" ? van.stationCode.trim().toUpperCase() : "";
-    if (station && station !== STATION_CODE) continue;
+    if (station && station !== stationCode()) continue;
     seen.add(vin);
     kept.push({
       vin,
@@ -493,7 +509,7 @@ function inspectionDate(ms) {
   const date = new Date(ms);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: STATION_TIME_ZONE,
+    timeZone: stationTimezone(),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -538,42 +554,91 @@ async function fetchVanInspections(vin, fleetType) {
   return { ok: result.ok, signedOut: false, items };
 }
 
+/** DriveIQ-aligned daily performance datasets (11 station + driver feeds). */
 const DAILY_DATASETS = [
+  {
+    id: "da_dsp_station_daily_safety_oss_events_intraday",
+    title: "Driver safety events",
+    count: 7,
+    params: ["station", "dsp", "dspId", "timeFrame", "from", "to", "dataSetId"],
+  },
+  {
+    id: "da_dsp_station_daily_dsb_dnr_tba",
+    title: "Driver DSB (daily)",
+    count: 1,
+    params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
+  },
+  {
+    id: "da_dsp_daily_cdf_deep_dive",
+    title: "Customer feedback (driver)",
+    count: 1,
+    params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
+  },
+  {
+    id: "da_dsp_station_daily_supplemental_quality",
+    title: "Driver quality",
+    count: 7,
+    params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
+  },
+  {
+    id: "da_dsp_daily_rts",
+    title: "Driver RTS",
+    count: 7,
+    params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
+  },
+  {
+    id: "da_dsp_station_daily_dsb_dnr",
+    title: "Driver DSB (2-day)",
+    count: 2,
+    params: ["timeFrame", "from", "to", "dsp", "station", "dataSetId"],
+  },
   {
     id: "dsp_station_daily_safety_oss_intraday",
     title: "On-road safety",
+    count: 7,
+    window: "backward",
     params: ["station", "dsp", "dspId", "timeFrame", "from", "to", "dataSetId"],
   },
   {
     id: "dsp_daily_supplemental_quality",
     title: "Quality",
+    count: 7,
+    window: "backward",
     params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
   },
   {
     id: "dsp_daily_rts",
     title: "Returned to station",
+    count: 7,
+    window: "backward",
     params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
   },
   {
     id: "dsp_daily_cdf",
     title: "Customer delivery feedback",
+    count: 7,
+    window: "backward",
     params: ["station", "dsp", "timeFrame", "from", "to", "program", "dataSetId"],
   },
   {
     id: "dsp_daily_psb",
     title: "Pickup success",
+    count: 7,
+    window: "backward",
     params: ["station", "dsp", "timeFrame", "from", "to", "dataSetId"],
   },
   {
     id: "dsp_station_daily_dsb_dnr",
     title: "Delivery success",
+    count: 7,
+    window: "backward",
     params: ["timeFrame", "from", "to", "dsp", "station", "dataSetId"],
   },
 ];
 
 function stationToday() {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: STATION_TIME_ZONE,
+    timeZone: stationTimezone(),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -586,10 +651,21 @@ function shiftDateKey(dateKey, days) {
   return date.toISOString().slice(0, 10);
 }
 
+function windowForDataset(dataset, today) {
+  const count = Number(dataset.count) > 0 ? Number(dataset.count) : 7;
+  if (dataset.window === "backward") {
+    return { from: shiftDateKey(today, -(count - 1)), to: today };
+  }
+  return { from: shiftDateKey(today, -(count - 1)), to: today };
+}
+
 function dailyParam(name, dataset, window) {
-  if (name === "station") return STATION_CODE;
-  if (name === "dsp") return "OLLG";
-  if (name === "dspId") return "2d89900f-74e3-4910-9327-0b46b1340074";
+  if (name === "station") return stationCode();
+  if (name === "dsp") return dspCode();
+  if (name === "dspId") {
+    const fromSettings = String(tabImportContext?.companyId || "").trim();
+    return fromSettings || "2d89900f-74e3-4910-9327-0b46b1340074";
+  }
   if (name === "program") return "AMZL";
   if (name === "timeFrame") return "Daily";
   if (name === "from") return window.from;
@@ -665,7 +741,7 @@ function sumRouteTargets(body) {
   return totals;
 }
 
-async function captureRouteTargets() {
+async function captureRouteTargets(options = {}) {
   const stations = await readAmazonJson("https://logistics.amazon.com/capacity-commitments/api/stations");
   if (stations.status === 401 || stations.status === 403 || /sign in|login/i.test(stations.text.slice(0, 400))) {
     return { ok: false, signedOut: true };
@@ -677,33 +753,52 @@ async function captureRouteTargets() {
       : Array.isArray(stations.body?.data)
         ? stations.body.data
         : [];
-  const station = list.find((row) => String(row?.defaultStationCode || "").trim().toUpperCase() === STATION_CODE);
-  const said = station?.serviceAreaID || station?.serviceAreaId;
-  if (!said) return { ok: false, signedOut: false };
+  const wanted = Array.isArray(options.stationCodes) && options.stationCodes.length
+    ? options.stationCodes.map((code) => String(code || "").trim().toUpperCase()).filter(Boolean)
+    : [stationCode()];
 
-  const capacity = await readAmazonJson(
-    "https://logistics.amazon.com/capacity-commitments/api/committed-capacity?serviceAreaId=" +
-      encodeURIComponent(said) +
-      "&durationFrom=0&durationTo=13"
-  );
-  if (capacity.status === 401 || capacity.status === 403) return { ok: false, signedOut: true };
-  const totals = sumRouteTargets(capacity.body);
-  const dates = Object.keys(totals).sort();
-  if (dates.length === 0) return { ok: false, signedOut: false };
+  const sections = ["Route targets"];
+  let anySaved = false;
+
+  for (const code of wanted) {
+    const station = list.find((row) => String(row?.defaultStationCode || "").trim().toUpperCase() === code);
+    const said = station?.serviceAreaID || station?.serviceAreaId;
+    if (!said) {
+      sections.push(`${code}: station not found in Amazon capacity list.`);
+      continue;
+    }
+    const capacity = await readAmazonJson(
+      "https://logistics.amazon.com/capacity-commitments/api/committed-capacity?serviceAreaId=" +
+        encodeURIComponent(said) +
+        "&durationFrom=0&durationTo=13"
+    );
+    if (capacity.status === 401 || capacity.status === 403) return { ok: false, signedOut: true };
+    const totals = sumRouteTargets(capacity.body);
+    const dates = Object.keys(totals).sort();
+    if (dates.length === 0) {
+      sections.push(`${code}: Amazon returned no route targets.`);
+      continue;
+    }
+    sections.push(`${code}:`);
+    sections.push(...dates.map((date) => `  ${date} ${totals[date]}`));
+    anySaved = true;
+    await sleep(300);
+  }
+
+  if (!anySaved) return { ok: false, signedOut: false };
   return {
     ok: true,
     payload: {
       sourceUrl: "https://logistics.amazon.com/capacity-commitments",
       pageTitle: "Route targets",
-      rawText: ["Route targets", ...dates.map((date) => `${date} ${totals[date]}`)].join("\n").slice(0, 80000),
+      rawText: sections.join("\n").slice(0, 80000),
     },
   };
 }
 
 async function captureDailyPerformance() {
   const today = stationToday();
-  const window = { from: shiftDateKey(today, -6), to: today };
-  const sections = ["Daily performance", `Showing data for ${today}`];
+  const sections = ["Daily performance", `Station ${stationCode()}`, `Showing data for ${today}`];
   let saved = 0;
 
   try {
@@ -713,6 +808,7 @@ async function captureDailyPerformance() {
   }
 
   for (const dataset of DAILY_DATASETS) {
+    const window = windowForDataset(dataset, today);
     const parts = dataset.params.map((name) => `${encodeURIComponent(name)}=${encodeURIComponent(dailyParam(name, dataset, window))}`);
     const url = `https://logistics.amazon.com/performance/api/v1/getData?${parts.join("&")}`;
     const result = await readAmazonJson(url).catch(() => null);
@@ -730,7 +826,7 @@ async function captureDailyPerformance() {
     }
     sections.push(...linesFromDailyRow(dataset.title, row));
     saved += 1;
-    await sleep(500);
+    await sleep(350);
   }
 
   if (saved === 0) return { ok: false, signedOut: false };
@@ -742,6 +838,30 @@ async function captureDailyPerformance() {
       rawText: sections.join("\n").slice(0, 80000),
     },
   };
+}
+
+async function verifyAmazonSessionForOlog(expected = {}) {
+  const ctx = await readAmazonJson("https://logistics.amazon.com/companion/platform/api/context");
+  if (ctx.status === 401 || ctx.status === 403) return { ok: false, signedOut: true };
+  const user = ctx.body?.user;
+  const dspCode = String(user?.dspShortCode || "")
+    .trim()
+    .toUpperCase();
+  const providerId = String(user?.dspId || "")
+    .trim()
+    .toLowerCase();
+  const expectedDsp = String(expected.expectedDsp || "").trim().toUpperCase();
+  const expectedCompanyId = String(expected.expectedCompanyId || "").trim().toLowerCase();
+  if (expectedDsp && dspCode && dspCode !== expectedDsp) {
+    return {
+      ok: false,
+      error: `Amazon DSP is ${dspCode} but OLOG expects ${expectedDsp}.`,
+    };
+  }
+  if (expectedCompanyId && providerId && providerId !== expectedCompanyId) {
+    return { ok: false, error: "Amazon company id does not match OLOG Settings → Company → Amazon." };
+  }
+  return { ok: true, dspCode, providerId };
 }
 
 const FALLBACK_SERVICE_AREA_ID = "f179c46f-89ce-4e5e-946c-450eca850919";
@@ -756,7 +876,9 @@ async function resolveServiceAreaId() {
       : Array.isArray(stations.body?.data)
         ? stations.body.data
         : [];
-  const station = list.find((row) => String(row?.defaultStationCode || "").trim().toUpperCase() === STATION_CODE);
+  const station = list.find(
+    (row) => String(row?.defaultStationCode || "").trim().toUpperCase() === stationCode()
+  );
   const said = station?.serviceAreaID || station?.serviceAreaId;
   if (typeof said === "string" && said.trim()) return said.trim();
   const fleetStations = await readAmazonJson(
@@ -764,7 +886,7 @@ async function resolveServiceAreaId() {
   );
   const fleetList = fleetStations.body?.data?.serviceStations;
   const fleetStation = Array.isArray(fleetList)
-    ? fleetList.find((row) => String(row?.stationCode || "").trim().toUpperCase() === STATION_CODE)
+    ? fleetList.find((row) => String(row?.stationCode || "").trim().toUpperCase() === stationCode())
     : null;
   const fleetSaid = fleetStation?.serviceAreaId;
   return typeof fleetSaid === "string" && fleetSaid.trim() ? fleetSaid.trim() : FALLBACK_SERVICE_AREA_ID;
@@ -961,7 +1083,7 @@ async function captureFleetEfr() {
   if (stations.status === 401 || stations.status === 403) return { ok: false, signedOut: true };
   const list = stations.body?.data?.serviceStations;
   const station = Array.isArray(list)
-    ? list.find((row) => String(row?.stationCode || "").trim().toUpperCase() === STATION_CODE)
+    ? list.find((row) => String(row?.stationCode || "").trim().toUpperCase() === stationCode())
     : null;
   const said = station?.serviceAreaId;
   if (!said) return { ok: false, signedOut: false };
@@ -1131,6 +1253,19 @@ function collectAmazonPagePayload() {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const type = message?.type;
+  if (type === "OLOG_SET_IMPORT_CONTEXT") {
+    tabImportContext = message.context || null;
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  if (type === "OLOG_RESOLVE_SERVICE_AREA") {
+    resolveServiceAreaId()
+      .then((serviceAreaId) => sendResponse({ ok: Boolean(serviceAreaId), serviceAreaId }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
   if (type === "OLOG_FIND_DVIC_LINK" || type === "OLOG_FIND_DVIC_LINKS") {
     const links = findDvicWorkbookLinks();
     sendResponse(links.length ? { found: true, links, url: links[0].url, fileName: links[0].fileName } : { found: false, links: [] });
@@ -1193,9 +1328,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (type === "OLOG_CAPTURE_DEMAND") {
-    captureRouteTargets()
+    captureRouteTargets({ stationCodes: message.stationCodes })
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, signedOut: false }));
+    return true;
+  }
+
+  if (type === "OLOG_VERIFY_AMAZON_SESSION") {
+    verifyAmazonSessionForOlog({
+      expectedDsp: message.expectedDsp,
+      expectedCompanyId: message.expectedCompanyId,
+    })
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false, error: "Could not verify Amazon login." }));
     return true;
   }
 

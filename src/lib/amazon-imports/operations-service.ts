@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import {
+  buildRouteBoardFromFeedsCapture,
+  mergeRouteBoards,
+} from "@/lib/amazon-imports/feeds";
+import {
   applyRouteTargets,
   asImportItems,
   buildRouteBoard,
@@ -32,7 +36,7 @@ const includeImporter = {
 export async function loadAmazonOperations(
   tenantId: string
 ): Promise<AmazonOperationsSnapshot> {
-  const [routeRows, vans, vehicles] = await Promise.all([
+  const [routeRows, feedsCapture, vans, vehicles] = await Promise.all([
     prisma.amazonImportCapture.findMany({
       where: {
         tenantId,
@@ -41,6 +45,11 @@ export async function loadAmazonOperations(
       },
       orderBy: { createdAt: "desc" },
       take: 12,
+      include: includeImporter,
+    }),
+    prisma.amazonImportCapture.findFirst({
+      where: { tenantId, kind: "feeds" },
+      orderBy: { createdAt: "desc" },
       include: includeImporter,
     }),
     prisma.amazonImportCapture.findFirst({
@@ -85,10 +94,24 @@ export async function loadAmazonOperations(
         .filter((board) => calendarDateKey(new Date(board.importedAt)) === latestDay)
     : [];
 
+  let routes: RouteBoard | null = latestRoutes
+    ? applyRouteTargets(raiseRouteCounts(latestRoutes, earlierToday), demand?.rawText ?? null)
+    : null;
+
+  const feedsRoutes = feedsCapture?.rawText
+    ? buildRouteBoardFromFeedsCapture({
+        id: feedsCapture.id,
+        rawText: feedsCapture.rawText,
+        importedAt: feedsCapture.createdAt.toISOString(),
+        importedByName: importerName(feedsCapture),
+      })
+    : null;
+  if (feedsRoutes) {
+    routes = routes ? mergeRouteBoards(routes, feedsRoutes) : feedsRoutes;
+  }
+
   return {
-    routes: latestRoutes
-      ? applyRouteTargets(raiseRouteCounts(latestRoutes, earlierToday), demand?.rawText ?? null)
-      : null,
+    routes,
     vans: vans
       ? buildVanBoard({
           id: vans.id,

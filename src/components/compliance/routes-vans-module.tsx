@@ -6,6 +6,8 @@ import { formatRouteDate } from "@/components/scheduling/amazon-route-demand";
 import { apiClient } from "@/lib/api/client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import type { AmazonOperationsSnapshot } from "@/lib/amazon-imports/operations";
+import type { InvoiceReconSummary } from "@/lib/amazon-imports/invoice-recon";
+import { SLOT_LABELS } from "@/lib/amazon-imports/invoice-recon";
 import { calendarDateKey } from "@/lib/amazon-imports/operations";
 import { formatAppDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
@@ -13,9 +15,14 @@ import { cn } from "@/lib/utils";
 type RoutesVansModuleProps = {
   tenantName: string | null;
   initialOperations: AmazonOperationsSnapshot;
+  initialInvoiceRecon?: InvoiceReconSummary | null;
 };
 
-export function RoutesVansModule({ tenantName, initialOperations }: RoutesVansModuleProps) {
+export function RoutesVansModule({
+  tenantName,
+  initialOperations,
+  initialInvoiceRecon = null,
+}: RoutesVansModuleProps) {
   const [operations, setOperations] = useState(initialOperations);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -225,6 +232,58 @@ export function RoutesVansModule({ tenantName, initialOperations }: RoutesVansMo
           ) : null}
         </section>
       )}
+
+      <section className="rounded-xl border border-border bg-white p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-navy">Invoice recon (Amazon Harmony)</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          DriveIQ-style bundle: WST zip, Capacity Reliability xlsx, revenue + FANTASTIC PDFs. Enable
+          Invoice recon files in Settings → Daily Sync, then Sync now (plugin v1.12+). Uses the prior
+          completed week (Sunday start).
+        </p>
+        {!initialInvoiceRecon ? (
+          <p className="mt-3 text-sm text-muted-foreground">No invoice recon import yet.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm text-navy">
+              {initialInvoiceRecon.stationCode} · {initialInvoiceRecon.weekLabel} · imported{" "}
+              {formatAppDate(initialInvoiceRecon.importedAt)}
+            </p>
+            <p className="text-sm text-muted-foreground">{initialInvoiceRecon.summary}</p>
+            <ul className="mt-2 space-y-1 text-sm">
+              {(Object.keys(SLOT_LABELS) as Array<keyof typeof SLOT_LABELS>).map((key, index) => {
+                const slot = initialInvoiceRecon.slots[index];
+                const tone =
+                  slot?.status === "ok"
+                    ? "text-emerald-800"
+                    : slot?.status === "not_available"
+                      ? "text-amber-800"
+                      : "text-red-800";
+                return (
+                  <li key={key} className="flex flex-col gap-0.5 sm:flex-row sm:gap-2">
+                    <span className="min-w-[10rem] font-medium text-navy">{SLOT_LABELS[key]}</span>
+                    <span className={cn("text-muted-foreground", tone)}>
+                      {slot?.text || "—"}
+                      {key === "wst" &&
+                      slot?.status === "ok" &&
+                      initialInvoiceRecon.wstCaptureId ? (
+                        <>
+                          {" "}
+                          <a
+                            className="font-medium text-teal-700 underline"
+                            href={`/api/v1/amazon-imports/captures/${initialInvoiceRecon.wstCaptureId}/download`}
+                          >
+                            Download zip
+                          </a>
+                        </>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

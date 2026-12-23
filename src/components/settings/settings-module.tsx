@@ -32,6 +32,8 @@ type SettingsModuleProps = {
   initialPayrollExportLogs: PayrollExportLogRecord[];
   tenantName: string | null;
   initialTab?: string | null;
+  pageTitle?: string;
+  pageDescription?: string;
 };
 
 type TabId =
@@ -94,6 +96,8 @@ export function SettingsModule({
   initialPayrollExportLogs,
   tenantName,
   initialTab,
+  pageTitle = "Company Settings",
+  pageDescription,
 }: SettingsModuleProps) {
   const [tab, setTab] = useState<TabId>(() => resolveSettingsTab(initialTab ?? null));
   const [settings, setSettings] = useState(initialSettings);
@@ -270,11 +274,12 @@ export function SettingsModule({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Company Settings</h1>
+        <h1 className="text-2xl font-bold text-navy">{pageTitle}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {tenantName
-            ? `Policies and operational sites for ${tenantName}`
-            : "Configure geofencing and fleet locations for your company."}
+          {pageDescription ??
+            (tenantName
+              ? `Policies and operational sites for ${tenantName}`
+              : "Configure geofencing and fleet locations for your company.")}
         </p>
       </div>
 

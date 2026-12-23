@@ -1,4 +1,5 @@
 import { RoutesVansModule } from "@/components/compliance/routes-vans-module";
+import { loadLatestInvoiceRecon } from "@/lib/amazon-imports/invoice-recon";
 import { loadAmazonOperations } from "@/lib/amazon-imports/operations-service";
 import { enforceRouteAccess } from "@/lib/auth/guards";
 import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
@@ -21,12 +22,16 @@ export default async function RoutesVansPage() {
 
   await ensureTenantExists(tenantId);
   await ensureAmazonImportSchema();
-  const operations = await loadAmazonOperations(tenantId);
+  const [operations, invoiceRecon] = await Promise.all([
+    loadAmazonOperations(tenantId),
+    loadLatestInvoiceRecon(tenantId),
+  ]);
 
   return (
     <RoutesVansModule
       tenantName={session.user.tenantName}
       initialOperations={operations}
+      initialInvoiceRecon={invoiceRecon}
     />
   );
 }
