@@ -9,6 +9,16 @@ import { initPacingEditor } from "./popup-pacing.js";
 import { fillScheduleStationSelects, initAutoSyncSchedules } from "./popup-schedules.js";
 import { QS_ORIGINS, hasQuickSightAccess, ensureQuickSightScripts } from "./quicksight-access.js";
 
+const versionLabel = document.getElementById("extension-version");
+if (versionLabel) {
+  try {
+    const v = chrome.runtime.getManifest().version;
+    versionLabel.textContent = `Data importer · v${v}`;
+  } catch {
+    versionLabel.textContent = "Data importer";
+  }
+}
+
 const apiUrlInput = document.getElementById("apiUrl");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");

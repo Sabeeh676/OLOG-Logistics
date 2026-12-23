@@ -253,6 +253,38 @@ function findPerformanceDownload() {
   return found;
 }
 
+function perfBytesFromB64(bytesB64) {
+  const binary = atob(bytesB64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return Array.from(bytes);
+}
+
+async function fetchPerformanceCsvFallback() {
+  const links = [];
+  walkRoots(document, (root) => {
+    if (!root.querySelectorAll) return;
+    for (const anchor of root.querySelectorAll("a[href]")) {
+      const href = anchor.href || "";
+      const name = (anchor.getAttribute("download") || href.split("/").pop() || "").trim();
+      if (!href.startsWith("https://")) continue;
+      if (!/\.csv(\?|$)/i.test(href) && !/\.csv$/i.test(name)) continue;
+      links.push({ href, fileName: name || "performance.csv" });
+    }
+  });
+  for (const link of links.slice(0, 4)) {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "OLOG_PERF_FETCH_URL", url: link.href });
+      if (res?.ok && res.bytesB64) {
+        return { fileName: link.fileName, bytes: perfBytesFromB64(res.bytesB64) };
+      }
+    } catch {
+      /* try next link */
+    }
+  }
+  return null;
+}
+
 async function capturePerformanceCsv() {
   const started = Date.now();
   let button = null;
@@ -293,6 +325,16 @@ async function capturePerformanceCsv() {
   });
 
   if (!captured?.bytes?.length) {
+    const fallback = await fetchPerformanceCsvFallback();
+    if (fallback?.bytes?.length) {
+      const weekMatch = pageText().match(/Week\s+(\d{1,2})(?:,|\s|$)/i);
+      return {
+        ok: true,
+        fileName: fallback.fileName || "performance.csv",
+        bytes: fallback.bytes,
+        week: weekMatch ? `Week ${Number(weekMatch[1])}` : null,
+      };
+    }
     return { ok: false, error: "Amazon did not hand over the weekly file." };
   }
   const weekMatch = pageText().match(/Week\s+(\d{1,2})(?:,|\s|$)/i);

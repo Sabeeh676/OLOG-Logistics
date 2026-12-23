@@ -68,11 +68,38 @@
     }
   }
 
+  function fileNameFromResponse(response, url) {
+    const cd = response.headers.get("content-disposition") || "";
+    const nameMatch = cd.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+    if (nameMatch?.[1]) return decodeURIComponent(nameMatch[1].trim());
+    const tail = decodeURIComponent(String(url || "").split("/").pop() || "").split("?")[0];
+    return tail || "performance.csv";
+  }
+
+  function responseLooksLikeExport(response, url) {
+    const cd = response.headers.get("content-disposition") || "";
+    const ct = response.headers.get("content-type") || "";
+    const href = String(url || "");
+    return (
+      /attachment/i.test(cd) ||
+      /text\/csv|spreadsheet|pdf|octet-stream/i.test(ct) ||
+      /\.(csv|xlsx|pdf)(\?|$)/i.test(href) ||
+      /\.(csv|xlsx|pdf)(\?|$)/i.test(fileNameFromResponse(response, href))
+    );
+  }
+
   window.fetch = function (input) {
     const pending = originalFetch.apply(this, arguments);
     const url = typeof input === "string" ? input : input && input.url;
     pending
       .then((response) => {
+        if (armed && !posted && response.ok && responseLooksLikeExport(response, url || response.url)) {
+          response
+            .clone()
+            .arrayBuffer()
+            .then((buffer) => postBytes(new Uint8Array(buffer), fileNameFromResponse(response, url || response.url)))
+            .catch(() => null);
+        }
         response
           .clone()
           .text()
@@ -136,11 +163,30 @@
       if (!armed || posted) return;
       const anchor = event.target && event.target.closest ? event.target.closest("a") : null;
       const href = anchor && (anchor.href || "");
-      if (!href || href.indexOf("blob:") !== 0) return;
-      fetch(href)
-        .then((response) => response.blob())
-        .then((blob) => readBlob(blob, anchor.getAttribute("download") || ""))
-        .catch(() => null);
+      if (!href) return;
+      const downloadName = anchor.getAttribute("download") || "";
+      if (href.indexOf("blob:") === 0) {
+        fetch(href)
+          .then((response) => response.blob())
+          .then((blob) => readBlob(blob, downloadName))
+          .catch(() => null);
+        return;
+      }
+      if (
+        /^https?:/i.test(href) &&
+        (/\.(csv|xlsx|pdf)(\?|$)/i.test(href) || /\.(csv|xlsx|pdf)$/i.test(downloadName))
+      ) {
+        originalFetch
+          .call(window, href, { credentials: "include", redirect: "follow" })
+          .then((response) => response.arrayBuffer())
+          .then((buffer) =>
+            postBytes(
+              new Uint8Array(buffer),
+              downloadName || decodeURIComponent(href.split("/").pop() || "performance.csv")
+            )
+          )
+          .catch(() => null);
+      }
     },
     true
   );

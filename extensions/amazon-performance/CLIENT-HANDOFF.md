@@ -1,10 +1,10 @@
 # OLOG Amazon plugin — client test (DriveIQ Daily Sync parity)
 
-Use **Chrome**. Extension **1.14.0**.
+Use **Chrome**. Extension **1.14.1**.
 
 ## One-time setup
 
-1. `chrome://extensions` → **Load unpacked** → `extensions/amazon-performance` → **Reload** (version **1.14.0**).
+1. `chrome://extensions` → **Load unpacked** → `extensions/amazon-performance` → **Reload** (version **1.14.1**).
 2. Extension popup → sign in to **OLOG** (admin/supervisor).
 3. Stay signed in on **https://logistics.amazon.com** (WNY2).
 4. OLOG → **Settings → Company → Daily sync**:

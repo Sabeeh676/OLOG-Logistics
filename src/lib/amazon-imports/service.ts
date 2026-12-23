@@ -570,11 +570,47 @@ export async function importPerformanceWeekFile(input: {
   const { readPerformanceWeekFile, tableTextFromPerformanceFile } = await import(
     "@/lib/amazon-performance/week-files"
   );
+  const text = await tableTextFromPerformanceFile(input.fileName, input.data);
+  let snapshot: Awaited<ReturnType<typeof importAmazonPerformanceSnapshot>> | null = null;
+  if (/Overall Standing/i.test(text)) {
+    snapshot = await importAmazonPerformanceSnapshot({
+      tenantId: input.tenantId,
+      importedByUserId: input.importedByUserId,
+      sourceUrl: "https://logistics.amazon.com/performance",
+      pageTitle: input.fileName,
+      rawText: text,
+    });
+  }
+
   let parsed;
   try {
-    const text = await tableTextFromPerformanceFile(input.fileName, input.data);
     parsed = readPerformanceWeekFile(input.fileName, text, input.weekHint);
   } catch (error) {
+    if (snapshot) {
+      const weekLabel = snapshot.weekLabel ?? input.weekHint ?? "Week";
+      const capture = await prisma.amazonImportCapture.create({
+        data: withTenant(input.tenantId, {
+          kind: "performance",
+          sourceUrl: "https://logistics.amazon.com/performance",
+          pageTitle: "Weekly company scorecard",
+          summary: `${weekLabel}: overall ${snapshot.overallScore ?? "—"} · ${snapshot.overallStanding ?? "—"}.`,
+          itemCount: 0,
+          items: [],
+          rawText: JSON.stringify({
+            week: snapshot.weekKey,
+            weekLabel: snapshot.weekLabel,
+            kind: "company_scorecard",
+          }),
+          importedByUserId: input.importedByUserId,
+        }),
+        include: includeImporter,
+      });
+      return {
+        ...serialize(capture),
+        kind: "performance",
+        label: "Performance",
+      };
+    }
     const message = error instanceof Error ? error.message : "Could not read this performance file.";
     throw new ApiError(400, message);
   }

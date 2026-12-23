@@ -499,7 +499,8 @@ async function publishPerformanceFiles(stored, state, fingerprints, forcedWeekLa
       captured.fileName !== "empty-performance.csv"
         ? captured.fileName
         : file.fileName;
-    const stamp = await fingerprint(`${file.id}:${captured.bytes.length}`);
+    const weekForStamp = captured.week || weekHint || forcedWeekLabel || "";
+    const stamp = await fingerprint(`${file.id}:${weekForStamp}:${captured.bytes.length}`);
     if (fingerprints[file.id] === stamp) {
       lines.push(`${file.label}: unchanged.`);
       continue;
@@ -1487,6 +1488,17 @@ async function runImportPerformance(options = {}) {
       lines: [`Importing performance (${ctx.performanceWeekLabel || "week"})…`],
     });
     const fingerprints = { ...(stored.syncFingerprints || {}) };
+    for (const id of [
+      "driver-scorecard",
+      "weekly-feedback",
+      "weekly-rts",
+      "weekly-concessions",
+      "weekly-safety",
+      "weekly-pod",
+      "weekly-company-scorecard",
+    ]) {
+      delete fingerprints[id];
+    }
     const lines = await publishPerformanceFiles(stored, state, fingerprints, ctx.performanceWeekLabel);
     await chrome.storage.local.set({ syncFingerprints: fingerprints });
     await writeStatus({
