@@ -84,16 +84,20 @@ function deepMergeOps(base: OpsSettings, patch: Record<string, unknown>): OpsSet
         ? { ...next.hrStaffing.mealBreaks, ...hr.mealBreaks }
         : next.hrStaffing.mealBreaks,
       laborPay: isObject(hr.laborPay)
-        ? {
-            ...next.hrStaffing.laborPay,
-            ...hr.laborPay,
-            company: isObject((hr.laborPay as Record<string, unknown>).company)
-              ? {
-                  ...next.hrStaffing.laborPay.company,
-                  ...(hr.laborPay as Record<string, unknown>).company,
-                }
-              : next.hrStaffing.laborPay.company,
-          }
+        ? (() => {
+            const laborPayPatch = hr.laborPay as Record<string, unknown>;
+            const companyPatch = laborPayPatch.company;
+            return {
+              ...next.hrStaffing.laborPay,
+              ...laborPayPatch,
+              company: isObject(companyPatch)
+                ? {
+                    ...next.hrStaffing.laborPay.company,
+                    ...companyPatch,
+                  }
+                : next.hrStaffing.laborPay.company,
+            };
+          })()
         : next.hrStaffing.laborPay,
     } as OpsSettings["hrStaffing"];
     if (Array.isArray(hr.routeTypes)) {
@@ -221,18 +225,20 @@ function deepMergeOps(base: OpsSettings, patch: Record<string, unknown>): OpsSet
         ? { ...next.automatedPosts.birthdaysThisWeek, ...ap.birthdaysThisWeek }
         : next.automatedPosts.birthdaysThisWeek,
       dailyChampions: isObject(ap.dailyChampions)
-        ? {
-            ...next.automatedPosts.dailyChampions,
-            ...ap.dailyChampions,
-            championDayByWeekday: isObject(
-              (ap.dailyChampions as Record<string, unknown>).championDayByWeekday
-            )
-              ? {
-                  ...next.automatedPosts.dailyChampions.championDayByWeekday,
-                  ...(ap.dailyChampions as Record<string, unknown>).championDayByWeekday,
-                }
-              : next.automatedPosts.dailyChampions.championDayByWeekday,
-          }
+        ? (() => {
+            const dailyPatch = ap.dailyChampions as Record<string, unknown>;
+            const weekdayPatch = dailyPatch.championDayByWeekday;
+            return {
+              ...next.automatedPosts.dailyChampions,
+              ...dailyPatch,
+              championDayByWeekday: isObject(weekdayPatch)
+                ? {
+                    ...next.automatedPosts.dailyChampions.championDayByWeekday,
+                    ...weekdayPatch,
+                  }
+                : next.automatedPosts.dailyChampions.championDayByWeekday,
+            };
+          })()
         : next.automatedPosts.dailyChampions,
       stationPageByStationCode: isObject(ap.stationPageByStationCode)
         ? {
@@ -302,7 +308,27 @@ function mergePointsSystem(
   patch: Record<string, unknown>
 ): OpsSettings["performanceCoaching"]["pointsSystem"] {
   const next = { ...base, ...patch } as OpsSettings["performanceCoaching"]["pointsSystem"];
-  for (const key of ["attendance", "safety", "quality"] as const) {
+
+  const attendancePatch = patch.attendance;
+  if (isObject(attendancePatch)) {
+    next.attendance = {
+      ...base.attendance,
+      ...attendancePatch,
+      thresholds: isObject(attendancePatch.thresholds)
+        ? { ...base.attendance.thresholds, ...attendancePatch.thresholds }
+        : base.attendance.thresholds,
+      ...(isObject(attendancePatch.reasonPoints)
+        ? {
+            reasonPoints: {
+              ...base.attendance.reasonPoints,
+              ...attendancePatch.reasonPoints,
+            },
+          }
+        : {}),
+    };
+  }
+
+  for (const key of ["safety", "quality"] as const) {
     const section = patch[key];
     if (!isObject(section)) continue;
     const current = base[key];
@@ -312,25 +338,17 @@ function mergePointsSystem(
       thresholds: isObject(section.thresholds)
         ? { ...current.thresholds, ...section.thresholds }
         : current.thresholds,
-      ...(key === "attendance" && isObject(section.reasonPoints)
-        ? {
-            reasonPoints: {
-              ...(current as OpsSettings["performanceCoaching"]["pointsSystem"]["attendance"])
-                .reasonPoints,
-              ...section.reasonPoints,
-            },
-          }
-        : {}),
-      ...(key !== "attendance" && isObject(section.tierPoints)
+      ...(isObject(section.tierPoints)
         ? {
             tierPoints: normalizeWeeklyTierPoints(
-              (current as OpsSettings["performanceCoaching"]["pointsSystem"]["safety"]).tierPoints,
+              current.tierPoints,
               section.tierPoints as Record<string, unknown>
             ),
           }
         : {}),
-    } as OpsSettings["performanceCoaching"]["pointsSystem"][typeof key];
+    };
   }
+
   return next;
 }
 

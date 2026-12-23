@@ -195,6 +195,7 @@ export function PerformanceCoachingSettingsPanel({
         />
       ) : tab === "severity-levels" ? (
         <SeverityLevelsTab
+          tenantId={initial.tenantId}
           coaching={coaching}
           setCoaching={setCoaching}
           saving={saving}

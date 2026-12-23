@@ -143,7 +143,7 @@ export function AutoCoachingTab({
             value={auto.ccEmails}
             onChange={(e) => patchAuto({ ccEmails: e.target.value })}
           />
-          <motion className="mt-4">
+          <SettingsBlock className="mt-4">
             <SettingsSaveRow
               saving={saving}
               message={message}
@@ -151,7 +151,7 @@ export function AutoCoachingTab({
               label="Save all"
               onSave={() => onSave(coaching, "Auto coaching saved.")}
             />
-          </motion>
+          </SettingsBlock>
         </SettingsCard>
 
         <SettingsCard title="Coaching types">
@@ -298,7 +298,7 @@ export function AutoCoachingTab({
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Available tags
               </p>
-              <motion className="flex flex-wrap gap-2">
+              <SettingsBlock className="flex flex-wrap gap-2">
                 {selected.availableTags.map((tag) => (
                   <button
                     key={tag}
@@ -309,10 +309,10 @@ export function AutoCoachingTab({
                     {`{{${tag}}}`}
                   </button>
                 ))}
-              </motion>
+              </SettingsBlock>
             </div>
 
-            <motion className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <SettingsBlock className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <SettingsSaveRow
                 saving={saving}
                 message={message}
@@ -327,7 +327,7 @@ export function AutoCoachingTab({
               >
                 Remove
               </button>
-            </motion>
+            </SettingsBlock>
           </div>
         </SettingsCard>
       ) : (
@@ -367,7 +367,7 @@ function ToggleAm({
   );
 }
 
-function motion({
+function SettingsBlock({
   className,
   children,
 }: {

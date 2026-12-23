@@ -213,7 +213,7 @@ export function DispatchAssistantSettingsPanel({
             </li>
           ))}
         </ul>
-        <motion className="mt-4">
+        <SettingsBlock className="mt-4">
           <SettingsSaveRow
             saving={saving}
             message={message}
@@ -221,7 +221,7 @@ export function DispatchAssistantSettingsPanel({
             label="Save phone"
             onSave={() => persist(assistant, "Dispatch phones saved.")}
           />
-        </motion>
+        </SettingsBlock>
       </SettingsCard>
 
       <SettingsCard
@@ -292,7 +292,7 @@ export function DispatchAssistantSettingsPanel({
                 value={row.body}
                 onChange={(e) => updatePlaybook(row.id, { body: e.target.value })}
               />
-              <motion className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <SettingsBlock className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-4 text-sm">
                   <label className="flex items-center gap-2">
                     <input
@@ -320,7 +320,7 @@ export function DispatchAssistantSettingsPanel({
                 >
                   Delete
                 </button>
-              </motion>
+              </SettingsBlock>
             </li>
           ))}
         </ul>
@@ -365,7 +365,7 @@ export function DispatchAssistantSettingsPanel({
           ))}
         </ul>
         {showTemplateForm ? (
-          <motion className="mt-4 space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+          <SettingsBlock className="mt-4 space-y-3 rounded-lg border border-border bg-muted/20 p-4">
             <SettingsField label="Trigger key">
               <SettingsInput
                 placeholder="netradyne_violation_speeding"
@@ -401,7 +401,7 @@ export function DispatchAssistantSettingsPanel({
                 Cancel
               </button>
             </div>
-          </motion>
+          </SettingsBlock>
         ) : null}
       </SettingsCard>
 
@@ -436,7 +436,7 @@ export function DispatchAssistantSettingsPanel({
             );
           })}
         </ul>
-        <motion className="grid gap-3 md:grid-cols-3">
+        <SettingsBlock className="grid gap-3 md:grid-cols-3">
           <SettingsField label="Driver">
             <SettingsSelect
               value={mappingDraft.employeeId}
@@ -456,7 +456,10 @@ export function DispatchAssistantSettingsPanel({
             <SettingsSelect
               value={mappingDraft.integration}
               onChange={(e) =>
-                setMappingDraft({ ...mappingDraft, integration: e.target.value })
+                setMappingDraft({
+                  ...mappingDraft,
+                  integration: e.target.value as (typeof DISPATCH_INTEGRATION_OPTIONS)[number],
+                })
               }
             >
               {DISPATCH_INTEGRATION_OPTIONS.map((option) => (
@@ -474,7 +477,7 @@ export function DispatchAssistantSettingsPanel({
               }
             />
           </SettingsField>
-        </motion>
+        </SettingsBlock>
         <button
           type="button"
           className="mt-4 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white"
@@ -487,7 +490,7 @@ export function DispatchAssistantSettingsPanel({
   );
 }
 
-function motion({
+function SettingsBlock({
   className,
   children,
 }: {

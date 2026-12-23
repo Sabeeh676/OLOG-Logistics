@@ -1,7 +1,7 @@
 import { handleApiError } from "@/lib/api/errors";
 import { getStationRateCardFile } from "@/lib/dashboard/rate-card";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
-import { resolveTenantId } from "@/lib/tenant/ensure-tenant";
+import { resolveTenantId } from "@/lib/tenant/context";
 import { requireSettingsReadAccess } from "@/lib/security/api-access";
 
 export async function GET(request: Request) {

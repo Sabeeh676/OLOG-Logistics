@@ -52,7 +52,7 @@ function ScheduleFields({
   draftOnHint?: string;
 }) {
   return (
-    <motion className="grid gap-4 md:grid-cols-3">
+    <ScheduleFieldsGrid className="grid gap-4 md:grid-cols-3">
       {showDraftOn ? (
         <SettingsField label="Draft on" hint={draftOnHint}>
           <SettingsSelect
@@ -96,7 +96,7 @@ function ScheduleFields({
           ))}
         </SettingsSelect>
       </SettingsField>
-    </motion>
+    </ScheduleFieldsGrid>
   );
 }
 
@@ -321,7 +321,7 @@ export function AutomatedPostsSettingsPanel({ initial }: { initial: OpsSettingsR
   );
 }
 
-function motion({
+function ScheduleFieldsGrid({
   className,
   children,
 }: {

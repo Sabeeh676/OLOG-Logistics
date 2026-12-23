@@ -22,7 +22,7 @@ function serializeRequest(row: {
     userId: row.userId,
     employeeId: row.employeeId,
     displayName,
-    email: employee?.email ?? row.user.email,
+    email: row.employee?.email ?? row.user.email,
     requestedAt: row.requestedAt.toISOString(),
   };
 }

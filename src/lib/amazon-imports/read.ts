@@ -727,5 +727,7 @@ export function readAmazonPage(input: {
       return readInvoice(input.rawText);
     case "rate_card":
       return readRateCard(input.rawText);
+    default:
+      return null;
   }
 }

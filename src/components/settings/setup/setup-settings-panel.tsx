@@ -179,9 +179,9 @@ export function SetupSettingsPanel({
         title="Owner setup checklist"
         description="Track company configuration and Amazon-backed data like DriveIQ Setup."
         action={
-          <motion className="rounded-full bg-violet-100 px-4 py-1.5 text-sm font-semibold text-violet-900">
+          <SettingsBlock className="rounded-full bg-violet-100 px-4 py-1.5 text-sm font-semibold text-violet-900">
             {percent}% ready
-          </motion>
+          </SettingsBlock>
         }
       />
 
@@ -222,7 +222,7 @@ export function SetupSettingsPanel({
   );
 }
 
-function motion({
+function SettingsBlock({
   className,
   children,
 }: {

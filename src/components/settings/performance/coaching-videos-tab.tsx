@@ -228,7 +228,7 @@ export function CoachingVideosTab({
           Hard-block prevents using the app when assigned videos are not watched
           by the deadline.
         </p>
-        <motion className="mt-4">
+        <SettingsBlock className="mt-4">
           <SettingsSaveRow
             saving={saving}
             message={message}
@@ -236,7 +236,7 @@ export function CoachingVideosTab({
             label="Save video settings"
             onSave={() => onSave(coaching, "Coaching video settings saved.")}
           />
-        </motion>
+        </SettingsBlock>
       </SettingsCard>
 
       {uploadError ? (
@@ -303,7 +303,7 @@ export function CoachingVideosTab({
       })}
 
       <SettingsCard title="Add custom video slot">
-        <motion className="grid gap-4 md:grid-cols-3">
+        <SettingsBlock className="grid gap-4 md:grid-cols-3">
           <SettingsField label="Label" hint="e.g. Station parking rules">
             <SettingsInput
               placeholder="Label (e.g. Station parking rules)"
@@ -335,7 +335,7 @@ export function CoachingVideosTab({
               onChange={(e) => setCustomMatch(e.target.value)}
             />
           </SettingsField>
-        </motion>
+        </SettingsBlock>
         <button
           type="button"
           className="mt-4 rounded-lg border border-border bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-muted/30"
@@ -389,7 +389,7 @@ function LocaleCell({
   );
 }
 
-function motion({
+function SettingsBlock({
   className,
   children,
 }: {

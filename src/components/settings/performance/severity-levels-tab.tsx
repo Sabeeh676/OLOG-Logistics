@@ -18,6 +18,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 export function SeverityLevelsTab({
+  tenantId,
   coaching,
   setCoaching,
   saving,
@@ -25,6 +26,7 @@ export function SeverityLevelsTab({
   error,
   onSave,
 }: {
+  tenantId: string;
   coaching: PerformanceCoachingSettings;
   setCoaching: (next: PerformanceCoachingSettings) => void;
   saving: boolean;
@@ -42,7 +44,7 @@ export function SeverityLevelsTab({
 
   useEffect(() => {
     setBaseline(JSON.stringify(coaching.severityLevels));
-  }, [coaching.tenantId]);
+  }, [tenantId]);
 
   function replaceLevels(levels: CoachingSeverityLevelRecord[]) {
     setCoaching({ ...coaching, severityLevels: levels });
@@ -90,10 +92,8 @@ export function SeverityLevelsTab({
 
   function saveLevels() {
     const next = { ...coaching };
-    onSave(next, "Severity levels saved.").then?.(() => {
-      setBaseline(JSON.stringify(next.severityLevels));
-    });
-    setBaseline(JSON.stringify(coaching.severityLevels));
+    onSave(next, "Severity levels saved.");
+    setBaseline(JSON.stringify(next.severityLevels));
   }
 
   return (

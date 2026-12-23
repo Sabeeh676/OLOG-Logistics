@@ -302,6 +302,7 @@ model Tenant {
   notifications           Notification[]
   notificationReads       NotificationReadReceipt[]
   userInvitations         UserInvitation[]
+  accountDeletionRequests AccountDeletionRequest[]
   timePunches             TimePunch[]
   employeeWorkSchedules   EmployeeWorkSchedule[]
   timesheets              Timesheet[]
@@ -467,6 +468,8 @@ model User {
   vehicleStatusChanges         VehicleStatusHistory[]
   amazonPerformanceImports     AmazonPerformanceSnapshot[] @relation("AmazonPerformanceImportedBy")
   amazonImportCaptures         AmazonImportCapture[]       @relation("AmazonImportCapturedBy")
+  accountDeletionRequests      AccountDeletionRequest[]    @relation("AccountDeletionUser")
+  accountDeletionsCompleted    AccountDeletionRequest[]    @relation("AccountDeletionCompletedBy")
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -532,6 +535,27 @@ model UserInvitation {
   @@index([tenantId, userId])
   @@index([tokenHash])
   @@map("user_invitations")
+}
+
+model AccountDeletionRequest {
+  id                String                       @id @default(uuid()) @db.Uuid
+  tenantId          String                       @map("tenant_id") @db.Uuid
+  userId            String                       @map("user_id") @db.Uuid
+  employeeId        String?                      @map("employee_id") @db.Uuid
+  status            AccountDeletionRequestStatus @default(PENDING)
+  requestedAt       DateTime                     @default(now()) @map("requested_at")
+  completedAt       DateTime?                    @map("completed_at")
+  completedByUserId String?                      @map("completed_by_user_id") @db.Uuid
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User      @relation("AccountDeletionUser", fields: [userId], references: [id], onDelete: Cascade)
+  employee    Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  completedBy User?     @relation("AccountDeletionCompletedBy", fields: [completedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([tenantId, userId])
+  @@index([tenantId, requestedAt])
+  @@map("account_deletion_requests")
 }
 
 model UserOAuthIdentity {
@@ -646,6 +670,7 @@ model Employee {
   availabilities        EmployeeAvailability[]
   documents             EmployeeDocument[]
   onboardingItems       EmployeeOnboardingItem[]
+  accountDeletionRequests AccountDeletionRequest[]
   schedulingAcknowledgments SchedulingComplianceAcknowledgment[]
   rosterAssignments         RosterAssignment[]
 

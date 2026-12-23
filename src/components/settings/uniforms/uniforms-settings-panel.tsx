@@ -143,7 +143,7 @@ export function UniformsSettingsPanel({ initial }: { initial: OpsSettingsRecord 
                         </span>
                       ) : null}
                     </span>
-                    <motion className="flex gap-2">
+                    <SettingsBlock className="flex gap-2">
                       <button
                         type="button"
                         className="text-sm text-navy underline"
@@ -161,7 +161,7 @@ export function UniformsSettingsPanel({ initial }: { initial: OpsSettingsRecord 
                       >
                         {item.active ? "Deactivate" : "Activate"}
                       </button>
-                    </motion>
+                    </SettingsBlock>
                   </div>
                   {item.sizes.length === 0 ? (
                     <p className="mt-2 text-sm text-muted-foreground">No sizes yet.</p>
@@ -270,7 +270,7 @@ export function UniformsSettingsPanel({ initial }: { initial: OpsSettingsRecord 
                     ) : (
                       <p className="mt-2 text-sm text-navy">{kitItems.join(", ")}</p>
                     )}
-                    <motion className="mt-3 flex flex-wrap items-center gap-2">
+                    <SettingsBlock className="mt-3 flex flex-wrap items-center gap-2">
                       <SettingsSelect
                         className="max-w-[200px]"
                         value={kitItemPick[kit.id] ?? ""}
@@ -311,7 +311,7 @@ export function UniformsSettingsPanel({ initial }: { initial: OpsSettingsRecord 
                           </option>
                         ))}
                       </SettingsSelect>
-                    </motion>
+                    </SettingsBlock>
                   </li>
                 );
               })}
@@ -347,6 +347,6 @@ export function UniformsSettingsPanel({ initial }: { initial: OpsSettingsRecord 
   );
 }
 
-function motion({ className, children }: { className?: string; children: React.ReactNode }) {
+function SettingsBlock({ className, children }: { className?: string; children: React.ReactNode }) {
   return <div className={className}>{children}</div>;
 }
