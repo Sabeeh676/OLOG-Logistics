@@ -50,6 +50,12 @@ const HEADER_ALIASES: Record<string, keyof Omit<CsvEmployeeRow, "rowNumber">> = 
   "license expiration": "expiration",
   expiry: "expiration",
   "expiration date": "expiration",
+  "name and transporter id": "name",
+  "associate name": "name",
+  position: "role",
+  "job title": "role",
+  "id expiration": "expiration",
+  "transporter id": "license",
 };
 
 function parseCsvLine(line: string): string[] {
@@ -88,6 +94,8 @@ function mapRole(value: string): Exclude<UserRole, "SYSTEM_ADMIN"> | null {
     employee: "EMPLOYEE",
     driver: "EMPLOYEE",
     "employee / driver": "EMPLOYEE",
+    helper: "EMPLOYEE",
+    "helper, driver": "EMPLOYEE",
     supervisor: "SUPERVISOR",
     "company admin": "COMPANY_ADMIN",
     "company administrator": "COMPANY_ADMIN",
@@ -97,6 +105,7 @@ function mapRole(value: string): Exclude<UserRole, "SYSTEM_ADMIN"> | null {
   };
 
   if (direct[normalized]) return direct[normalized];
+  if (/driver|helper|associate|da\b/i.test(normalized)) return "EMPLOYEE";
 
   if (normalized === "company_admin" || normalized === "supervisor" || normalized === "employee") {
     return normalized.toUpperCase() as Exclude<UserRole, "SYSTEM_ADMIN">;

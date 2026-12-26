@@ -41,6 +41,12 @@ const FIELD_ALIASES: Record<string, "name" | "email" | "role" | "license" | "exp
   "license expiration": "expiration",
   expiry: "expiration",
   "expiration date": "expiration",
+  "name and transporter id": "name",
+  "associate name": "name",
+  position: "role",
+  "job title": "role",
+  "id expiration": "expiration",
+  "transporter id": "license",
 };
 
 function normalizeHeader(header: string): string {
@@ -59,9 +65,15 @@ function mapRole(value: string): Exclude<UserRole, "SYSTEM_ADMIN"> | null {
     "company administrator": "COMPANY_ADMIN",
     admin: "COMPANY_ADMIN",
     company_admin: "COMPANY_ADMIN",
+    helper: "EMPLOYEE",
+    "helper, driver": "EMPLOYEE",
+    "helper driver": "EMPLOYEE",
+    "delivery associate": "EMPLOYEE",
+    da: "EMPLOYEE",
   };
 
   if (direct[normalized]) return direct[normalized];
+  if (/driver|helper|associate|da\b/i.test(normalized)) return "EMPLOYEE";
 
   const labelMatch = (
     Object.entries(ROLE_LABELS) as [UserRole, string][]
@@ -128,7 +140,19 @@ export function prepareEmployeeImportRows(
 
   rows.forEach((record, index) => {
     const rowNumber = index + 2;
-    const row = normalizeCsvRecord(record);
+    const status = String(
+      record.Status ?? record.status ?? record.STATUS ?? ""
+    )
+      .trim()
+      .toLowerCase();
+    if (status && status !== "active") {
+      return;
+    }
+
+    let row = normalizeCsvRecord(record);
+    if (row.name && row.email && !row.role) {
+      row = { ...row, role: "Employee" };
+    }
 
     parsedRows.push({
       rowNumber,

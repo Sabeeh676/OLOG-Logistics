@@ -23,5 +23,14 @@ export default async function VansAssetsPage() {
   await ensureAmazonImportSchema();
   const board = await loadVansBoard(tenantId);
 
-  return <VansAssetsModule tenantName={session.user.tenantName} initialBoard={board} />;
+  const canUpload =
+    session.user.role === "COMPANY_ADMIN" || session.user.role === "SUPERVISOR";
+
+  return (
+    <VansAssetsModule
+      tenantName={session.user.tenantName}
+      initialBoard={board}
+      canUpload={canUpload}
+    />
+  );
 }

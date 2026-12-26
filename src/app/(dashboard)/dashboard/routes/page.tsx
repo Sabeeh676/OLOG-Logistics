@@ -3,6 +3,7 @@ import { loadLatestInvoiceRecon } from "@/lib/amazon-imports/invoice-recon";
 import { loadAmazonOperations } from "@/lib/amazon-imports/operations-service";
 import { enforceRouteAccess } from "@/lib/auth/guards";
 import { ensureAmazonImportSchema } from "@/lib/db/ensure-amazon-import-schema";
+import { getOpsSettings } from "@/lib/ops-settings/service";
 import { ensureTenantExists } from "@/lib/tenant/ensure-tenant";
 
 export default async function RoutesVansPage() {
@@ -22,16 +23,23 @@ export default async function RoutesVansPage() {
 
   await ensureTenantExists(tenantId);
   await ensureAmazonImportSchema();
-  const [operations, invoiceRecon] = await Promise.all([
+  const [operations, invoiceRecon, ops] = await Promise.all([
     loadAmazonOperations(tenantId),
     loadLatestInvoiceRecon(tenantId),
+    getOpsSettings(tenantId),
   ]);
+
+  const canUpload =
+    session.user.role === "COMPANY_ADMIN" || session.user.role === "SUPERVISOR";
+  const defaultStationCode = ops.stations[0]?.code ?? "";
 
   return (
     <RoutesVansModule
       tenantName={session.user.tenantName}
       initialOperations={operations}
       initialInvoiceRecon={invoiceRecon}
+      canUpload={canUpload}
+      defaultStationCode={defaultStationCode}
     />
   );
 }

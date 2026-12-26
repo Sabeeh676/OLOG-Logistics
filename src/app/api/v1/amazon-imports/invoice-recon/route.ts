@@ -1,6 +1,7 @@
 import { ApiError, handleApiError } from "@/lib/api/errors";
 import { handleOptionsRequest } from "@/lib/api/handle-options";
-import { jsonCreated } from "@/lib/api/response";
+import { jsonCreated, jsonOk } from "@/lib/api/response";
+import { loadLatestInvoiceRecon } from "@/lib/amazon-imports/invoice-recon";
 import { importInvoiceReconBundle } from "@/lib/amazon-imports/service";
 import type { InvoiceReconBundleMeta, InvoiceReconFileSlot } from "@/lib/amazon-imports/invoice-recon";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "@/lib/audit/types";
@@ -17,6 +18,19 @@ const SLOTS: InvoiceReconFileSlot[] = ["wst", "capacity", "revenue", "fantastic"
 
 export async function OPTIONS(request: Request) {
   return handleOptionsRequest(request);
+}
+
+export async function GET() {
+  try {
+    await requireApiRoles(["COMPANY_ADMIN", "SUPERVISOR"]);
+    const tenantId = await resolveTenantId();
+    await ensureTenantExists(tenantId);
+    await ensureAmazonImportSchema();
+    const latest = await loadLatestInvoiceRecon(tenantId);
+    return jsonOk(latest);
+  } catch (error) {
+    return handleApiError(error);
+  }
 }
 
 export async function POST(request: Request) {

@@ -1,10 +1,16 @@
 "use client";
 
 import { Car, Download, Layers, Pencil, Plus, Printer, Search, Upload, Wrench, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FleetMaintenancePanel } from "@/components/vehicles/fleet-maintenance-panel";
 import { FleetSetupPanel } from "@/components/vehicles/fleet-setup-panel";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ApiClientError } from "@/lib/api/client";
+import {
+  isAmazonFleetRosterFile,
+  isOlogFleetTemplateCsv,
+  uploadAmazonFleetRoster,
+} from "@/lib/amazon-imports/upload-fleet-roster";
 import {
   formatDate,
   getVehicleComplianceStatus,
@@ -89,6 +95,7 @@ export function VehiclesModule({
   canManage,
   tenantName,
 }: VehiclesModuleProps) {
+  const router = useRouter();
   const [vehicles, setVehicles] = useState(initialVehicles);
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -392,15 +399,26 @@ export function VehiclesModule({
 
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setImportNotice("Please select a .csv file.");
-      return;
-    }
-
     setImporting(true);
     setImportNotice(null);
 
     try {
+      if (isAmazonFleetRosterFile(file)) {
+        const saved = await uploadAmazonFleetRoster(file);
+        setImportNotice(
+          `${saved.summary || "Amazon van roster saved."} Open Vans and assets to review the Amazon mirror.`
+        );
+        router.refresh();
+        return;
+      }
+
+      if (!isOlogFleetTemplateCsv(file)) {
+        setImportNotice(
+          "Use the OLOG fleet CSV template for Fleet Registry, or Amazon VehiclesData (.xlsx) for Vans and assets."
+        );
+        return;
+      }
+
       const { parseVehicleCsvFile } = await import("@/lib/vehicles/parse-csv-client");
       const { rows, fileName } = await parseVehicleCsvFile(file);
 
@@ -429,7 +447,20 @@ export function VehiclesModule({
       setImportNotice(parts.join(" "));
       await refreshVehicles();
     } catch (err) {
-      setImportNotice(err instanceof Error ? err.message : "CSV import failed");
+      let message = err instanceof Error ? err.message : "Import failed";
+      if (err instanceof ApiClientError && Array.isArray(err.details)) {
+        const sample = err.details
+          .slice(0, 3)
+          .map((row) =>
+            row && typeof row === "object" && "message" in row
+              ? `Row ${(row as { rowNumber?: number }).rowNumber}: ${(row as { message: string }).message}`
+              : ""
+          )
+          .filter(Boolean)
+          .join(" ");
+        if (sample) message = `${message} ${sample}`;
+      }
+      setImportNotice(message);
     } finally {
       setImporting(false);
     }
@@ -445,6 +476,12 @@ export function VehiclesModule({
               ? `Manage company vehicles${tenantName ? ` for ${tenantName}` : ""}.`
               : `Read-only fleet directory${tenantName ? ` for ${tenantName}` : ""}.`}
           </p>
+          {canManage && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Import accepts the OLOG fleet CSV for this registry, or Amazon VehiclesData (.xlsx) for
+              Vans and assets.
+            </p>
+          )}
           {!canManage && (
             <p className="mt-2 inline-flex rounded-full bg-navy/5 px-3 py-1 text-xs font-medium text-navy">
               Supervisor view — editing restricted to Company Administrators
@@ -457,7 +494,7 @@ export function VehiclesModule({
             <input
               ref={csvInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={handleCsvSelected}
             />
@@ -476,7 +513,7 @@ export function VehiclesModule({
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2 disabled:opacity-60"
             >
               <Upload className="h-4 w-4" />
-              {importing ? "Importing…" : "Import CSV"}
+              {importing ? "Importing…" : "Import roster"}
             </button>
             <button
               type="button"

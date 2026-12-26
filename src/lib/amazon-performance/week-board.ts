@@ -15,6 +15,13 @@ export type PerformanceLeaderRow = {
   breakdown: string;
 };
 
+export type PerformanceWeekImport = {
+  id: string;
+  title: string;
+  status: string;
+  importedAt: string | null;
+};
+
 export type PerformanceWeekBoard = {
   weekLabel: string | null;
   drivers: PerformanceDriverRow[];
@@ -31,6 +38,7 @@ export type PerformanceWeekBoard = {
   netradyne: PerformanceLeaderRow[];
   rtsImportedAt: string | null;
   driversImportedAt: string | null;
+  manualImports: PerformanceWeekImport[];
 };
 
 function weekFromRaw(rawText: string | null, summary: string): string | null {
@@ -88,9 +96,67 @@ export async function loadPerformanceWeekBoard(tenantId: string): Promise<Perfor
   drivers.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name));
 
   const weekSource = driverRow ?? rtsRow ?? feedbackRow ?? dsbRow ?? concessionsRow ?? podRow ?? netradyneRow;
+  const resolvedWeekLabel = weekSource ? weekFromRaw(weekSource.rawText, weekSource.summary) : null;
+
+  const companyRow = await latestCapture(tenantId, "Weekly company scorecard", resolvedWeekLabel);
+
+  const manualImports: PerformanceWeekImport[] = [
+    {
+      id: "drivers",
+      title: "Driver scorecard",
+      status: driverRow?.summary ?? "No driver scorecard file yet.",
+      importedAt: driverRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "feedback",
+      title: "Customer feedback",
+      status: feedbackRow?.summary ?? "No feedback file yet.",
+      importedAt: feedbackRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "rts",
+      title: "RTS",
+      status: rtsRow?.summary ?? "No RTS file yet.",
+      importedAt: rtsRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "concessions",
+      title: "Concessions",
+      status: concessionsRow?.summary ?? "No concessions file yet.",
+      importedAt: concessionsRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "dsb",
+      title: "DSB",
+      status: dsbRow?.summary ?? "No DSB rows yet (usually inside the concessions export).",
+      importedAt: dsbRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "netradyne",
+      title: "Netradyne safety",
+      status: netradyneRow?.summary ?? "No safety dashboard file yet.",
+      importedAt: netradyneRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "pod",
+      title: "POD details",
+      status: podRow?.summary ?? "No POD file yet.",
+      importedAt: podRow?.createdAt.toISOString() ?? null,
+    },
+    {
+      id: "company",
+      title: "Company scorecard",
+      status:
+        companyRow?.summary ??
+        (driverRow
+          ? "Company standing comes from the driver overview CSV or scorecard PDF."
+          : "No company scorecard snapshot yet."),
+      importedAt: companyRow?.createdAt.toISOString() ?? null,
+    },
+  ];
 
   return {
-    weekLabel: weekSource ? weekFromRaw(weekSource.rawText, weekSource.summary) : null,
+    weekLabel: resolvedWeekLabel,
     drivers,
     platinum: drivers.filter((row) => /platinum/i.test(row.standing ?? "")).length,
     belowPlatinum: drivers.filter((row) => row.standing && !/platinum/i.test(row.standing)).length,
@@ -105,5 +171,6 @@ export async function loadPerformanceWeekBoard(tenantId: string): Promise<Perfor
     netradyne: netradyneRow ? leaderRows(netradyneRow.items) : [],
     rtsImportedAt: rtsRow?.createdAt.toISOString() ?? null,
     driversImportedAt: driverRow?.createdAt.toISOString() ?? null,
+    manualImports,
   };
 }

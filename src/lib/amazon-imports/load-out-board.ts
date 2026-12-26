@@ -54,6 +54,13 @@ export type LoadOutBanner = {
   text: string;
 };
 
+export type LoadOutManualImport = {
+  id: "routes" | "itineraries" | "timecard";
+  title: string;
+  status: string;
+  importedAt: string | null;
+};
+
 export type LoadOutBoard = {
   importedAt: string | null;
   summary: string | null;
@@ -67,6 +74,7 @@ export type LoadOutBoard = {
   rows: LoadOutRow[];
   missing: LoadOutScheduledRow[];
   jobs: LoadOutSyncJob[];
+  manualImports: LoadOutManualImport[];
 };
 
 function nameKey(value: string): string {
@@ -142,7 +150,7 @@ export async function loadLoadOutBoard(tenantId: string): Promise<LoadOutBoard> 
     prisma.amazonImportCapture.findFirst({
       where: { tenantId, kind: "routes", pageTitle: "Load out timecard" },
       orderBy: { createdAt: "desc" },
-      select: { rawText: true, createdAt: true },
+      select: { summary: true, rawText: true, createdAt: true },
     }),
     prisma.amazonImportCapture.findMany({
       where: { tenantId, kind: "dvic" },
@@ -402,6 +410,26 @@ export async function loadLoadOutBoard(tenantId: string): Promise<LoadOutBoard> 
               ? `${savedMealCount} scan-gap reading${savedMealCount === 1 ? "" : "s"} saved. None match today's board yet.`
               : "No package-scan meal breaks yet.",
         importedAt: mealCapture?.createdAt.toISOString() ?? null,
+      },
+    ],
+    manualImports: [
+      {
+        id: "routes",
+        title: "Routes file",
+        status: routesCapture?.summary ?? "No routes file yet.",
+        importedAt: routesCapture?.createdAt.toISOString() ?? null,
+      },
+      {
+        id: "itineraries",
+        title: "Itineraries file",
+        status: itinerariesCapture?.summary ?? "No itineraries file yet.",
+        importedAt: itinerariesCapture?.createdAt.toISOString() ?? null,
+      },
+      {
+        id: "timecard",
+        title: "Timecard file",
+        status: timecardCapture?.summary ?? "No timecard file yet.",
+        importedAt: timecardCapture?.createdAt.toISOString() ?? null,
       },
     ],
   };

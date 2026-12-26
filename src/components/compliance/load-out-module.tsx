@@ -2,8 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiClient } from "@/lib/api/client";
+import { ApiClientError } from "@/lib/api/client";
 import type { LoadOutBoard } from "@/lib/amazon-imports/load-out-board";
+import {
+  detectLoadOutFileKind,
+  isLoadOutSpreadsheet,
+  uploadLoadOutFile,
+  type LoadOutUploadKind,
+} from "@/lib/amazon-imports/upload-load-out-files";
+import { formatAppDate } from "@/lib/format/date";
 import {
   type LoadOutSyncJobId,
   pingOlogExtension,
@@ -37,7 +44,9 @@ export function LoadOutModule({
 }) {
   const router = useRouter();
   const routesInputRef = useRef<HTMLInputElement>(null);
+  const itinerariesInputRef = useRef<HTMLInputElement>(null);
   const timecardInputRef = useRef<HTMLInputElement>(null);
+  const autoInputRef = useRef<HTMLInputElement>(null);
   const syncWrapRef = useRef<HTMLDivElement>(null);
   const importWrapRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("board");
@@ -47,7 +56,7 @@ export function LoadOutModule({
   const [importOpen, setImportOpen] = useState(false);
   const [syncAlign, setSyncAlign] = useState<"left" | "right">("left");
   const [importAlign, setImportAlign] = useState<"left" | "right">("left");
-  const [uploading, setUploading] = useState<"routes" | "timecard" | null>(null);
+  const [uploading, setUploading] = useState<LoadOutUploadKind | null>(null);
   const [syncingJob, setSyncingJob] = useState<LoadOutSyncJobId | null>(null);
   const [extensionReady, setExtensionReady] = useState<boolean | null>(null);
   const [error, setError] = useState("");
@@ -77,30 +86,48 @@ export function LoadOutModule({
     });
   }, [board.rows, query, wave]);
 
-  async function uploadFile(kind: "routes" | "timecard", file: File) {
+  function clearFileInputs() {
+    if (routesInputRef.current) routesInputRef.current.value = "";
+    if (itinerariesInputRef.current) itinerariesInputRef.current.value = "";
+    if (timecardInputRef.current) timecardInputRef.current.value = "";
+    if (autoInputRef.current) autoInputRef.current.value = "";
+  }
+
+  async function uploadFile(kind: LoadOutUploadKind, file: File) {
+    if (!isLoadOutSpreadsheet(file)) {
+      setError("Upload Amazon Load Out exports as .xlsx or .csv.");
+      return;
+    }
+
     setUploading(kind);
     setError("");
     setNotice("");
     try {
-      const form = new FormData();
-      form.set("file", file);
-      await apiClient(
-        kind === "routes"
-          ? "/api/v1/amazon-imports/routes-file"
-          : "/api/v1/amazon-imports/load-out-timecard",
-        {
-          method: "POST",
-          body: form,
-        }
-      );
+      const saved = await uploadLoadOutFile(kind, file);
+      setNotice(saved.summary || "Import saved.");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not import that file.");
+      let message = err instanceof Error ? err.message : "Could not import that file.";
+      if (err instanceof ApiClientError && typeof err.message === "string") {
+        message = err.message;
+      }
+      setError(message);
     } finally {
       setUploading(null);
-      if (routesInputRef.current) routesInputRef.current.value = "";
-      if (timecardInputRef.current) timecardInputRef.current.value = "";
+      clearFileInputs();
     }
+  }
+
+  async function uploadAutoDetected(file: File) {
+    const kind = detectLoadOutFileKind(file);
+    if (!kind) {
+      setError(
+        "Could not tell routes from itineraries from the file name. Use Import → Routes, Itineraries, or Timecard, or rename the file (e.g. Routes_export.xlsx, Itineraries_export.xlsx)."
+      );
+      clearFileInputs();
+      return;
+    }
+    await uploadFile(kind, file);
   }
 
   async function runSyncJob(jobId: LoadOutSyncJobId) {
@@ -133,6 +160,10 @@ export function LoadOutModule({
           <p className="mt-1 text-sm text-muted-foreground">
             Today — {dayLabel(board.date)}
             {tenantName ? ` · ${tenantName}` : ""}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Manual import: today&apos;s routes and itineraries from Amazon Operations, plus an optional
+            timecard spreadsheet for punch times.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -180,7 +211,7 @@ export function LoadOutModule({
               onClick={() => {
                 setSyncOpen(false);
                 setImportOpen((open) => {
-                  if (!open) setImportAlign(menuAlign(importWrapRef, 224));
+                  if (!open) setImportAlign(menuAlign(importWrapRef, 280));
                   return !open;
                 });
               }}
@@ -191,7 +222,7 @@ export function LoadOutModule({
             {importOpen ? (
               <div
                 className={cn(
-                  "absolute z-50 mt-2 w-56 rounded-xl border border-border bg-white py-1 shadow-lg",
+                  "absolute z-50 mt-2 w-72 rounded-xl border border-border bg-white py-1 shadow-lg",
                   importAlign === "right" ? "right-0" : "left-0"
                 )}
               >
@@ -204,7 +235,18 @@ export function LoadOutModule({
                   }}
                 >
                   <p className="text-sm font-semibold text-navy">Routes</p>
-                  <p className="text-xs text-muted-foreground">Upload a routes file</p>
+                  <p className="text-xs text-muted-foreground">Today&apos;s routes (.xlsx from DV Routes)</p>
+                </button>
+                <button
+                  type="button"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50"
+                  onClick={() => {
+                    setImportOpen(false);
+                    itinerariesInputRef.current?.click();
+                  }}
+                >
+                  <p className="text-sm font-semibold text-navy">Itineraries</p>
+                  <p className="text-xs text-muted-foreground">Last stop, stops/hr, return time</p>
                 </button>
                 <button
                   type="button"
@@ -217,13 +259,25 @@ export function LoadOutModule({
                   <p className="text-sm font-semibold text-navy">Timecard</p>
                   <p className="text-xs text-muted-foreground">Punch times → Time In / Out</p>
                 </button>
+                <div className="my-1 border-t border-border" />
+                <button
+                  type="button"
+                  className="w-full px-3 py-2 text-left hover:bg-slate-50"
+                  onClick={() => {
+                    setImportOpen(false);
+                    autoInputRef.current?.click();
+                  }}
+                >
+                  <p className="text-sm font-semibold text-navy">Auto-detect file</p>
+                  <p className="text-xs text-muted-foreground">Routes_export / Itineraries_export names</p>
+                </button>
               </div>
             ) : null}
           </div>
           <input
             ref={routesInputRef}
             type="file"
-            accept=".xlsx,.csv"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -231,20 +285,67 @@ export function LoadOutModule({
             }}
           />
           <input
+            ref={itinerariesInputRef}
+            type="file"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void uploadFile("itineraries", file);
+            }}
+          />
+          <input
             ref={timecardInputRef}
             type="file"
-            accept=".xlsx,.csv"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void uploadFile("timecard", file);
             }}
           />
+          <input
+            ref={autoInputRef}
+            type="file"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void uploadAutoDetected(file);
+            }}
+          />
         </div>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
+      {error ? (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {notice}
+        </p>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {board.manualImports.map((item) => (
+          <div
+            key={item.id}
+            className="rounded-xl border border-border bg-white p-3 shadow-sm"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {item.title}
+            </p>
+            <p className="mt-1 text-sm text-navy">{item.status}</p>
+            {item.importedAt ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Updated {formatAppDate(item.importedAt)}
+              </p>
+            ) : null}
+          </div>
+        ))}
+      </div>
 
       {board.banners.length > 0 ? (
         <div className="space-y-2">

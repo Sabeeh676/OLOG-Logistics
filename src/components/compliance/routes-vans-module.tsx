@@ -1,13 +1,21 @@
 "use client";
 
-import { RefreshCw, Truck } from "lucide-react";
-import { useState } from "react";
+import { RefreshCw, Truck, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { formatRouteDate } from "@/components/scheduling/amazon-route-demand";
 import { apiClient } from "@/lib/api/client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import type { AmazonOperationsSnapshot } from "@/lib/amazon-imports/operations";
 import type { InvoiceReconSummary } from "@/lib/amazon-imports/invoice-recon-types";
+import {
+  amazonWeekOfSunday,
+  defaultReconSunday,
+} from "@/lib/amazon-imports/invoice-recon-dates";
 import { SLOT_LABELS } from "@/lib/amazon-imports/invoice-recon-types";
+import {
+  mapFilesToReconSlots,
+  uploadInvoiceReconBundle,
+} from "@/lib/amazon-imports/upload-invoice-recon";
 import { calendarDateKey } from "@/lib/amazon-imports/operations";
 import { formatAppDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
@@ -16,30 +24,87 @@ type RoutesVansModuleProps = {
   tenantName: string | null;
   initialOperations: AmazonOperationsSnapshot;
   initialInvoiceRecon?: InvoiceReconSummary | null;
+  canUpload?: boolean;
+  defaultStationCode?: string;
 };
+
+const RECON_SLOT_ORDER = ["wst", "capacity", "revenue", "fantastic"] as const;
 
 export function RoutesVansModule({
   tenantName,
   initialOperations,
   initialInvoiceRecon = null,
+  canUpload = false,
+  defaultStationCode = "",
 }: RoutesVansModuleProps) {
   const [operations, setOperations] = useState(initialOperations);
+  const [invoiceRecon, setInvoiceRecon] = useState(initialInvoiceRecon);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reconNotice, setReconNotice] = useState("");
+  const [reconError, setReconError] = useState("");
+  const [reconUploading, setReconUploading] = useState(false);
+  const [stationCode, setStationCode] = useState(defaultStationCode);
+  const [reconSunday, setReconSunday] = useState(defaultReconSunday());
+  const bundleInputRef = useRef<HTMLInputElement>(null);
+  const slotInputRefs = useRef<Partial<Record<(typeof RECON_SLOT_ORDER)[number], HTMLInputElement>>>(
+    {}
+  );
   const hydrated = useHydrated();
+  const weekPreview = useMemo(
+    () => amazonWeekOfSunday(reconSunday)?.label ?? "",
+    [reconSunday]
+  );
   const todayKey = hydrated ? calendarDateKey(new Date()) : null;
 
   async function refresh() {
     setLoading(true);
     setError("");
     try {
-      const data = await apiClient<AmazonOperationsSnapshot>("/api/v1/amazon-imports/operations");
+      const [data, recon] = await Promise.all([
+        apiClient<AmazonOperationsSnapshot>("/api/v1/amazon-imports/operations"),
+        apiClient<InvoiceReconSummary | null>("/api/v1/amazon-imports/invoice-recon"),
+      ]);
       setOperations(data);
+      setInvoiceRecon(recon);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load routes and vans.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function submitRecon(files: Partial<Record<(typeof RECON_SLOT_ORDER)[number], File>>) {
+    setReconUploading(true);
+    setReconError("");
+    setReconNotice("");
+    try {
+      const { summary } = await uploadInvoiceReconBundle({
+        sunday: reconSunday,
+        stationCode,
+        files,
+      });
+      setReconNotice(summary);
+      const recon = await apiClient<InvoiceReconSummary | null>(
+        "/api/v1/amazon-imports/invoice-recon"
+      );
+      setInvoiceRecon(recon);
+    } catch (err) {
+      setReconError(err instanceof Error ? err.message : "Invoice recon upload failed.");
+    } finally {
+      setReconUploading(false);
+      if (bundleInputRef.current) bundleInputRef.current.value = "";
+      for (const slot of RECON_SLOT_ORDER) {
+        const input = slotInputRefs.current[slot];
+        if (input) input.value = "";
+      }
+    }
+  }
+
+  function handleBundleSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const list = event.target.files;
+    if (!list?.length) return;
+    void submitRecon(mapFilesToReconSlots([...list]));
   }
 
   const routes = operations.routes;
@@ -236,22 +301,109 @@ export function RoutesVansModule({
       <section className="rounded-xl border border-border bg-white p-4 shadow-sm">
         <h3 className="text-sm font-semibold text-navy">Invoice recon (Amazon Harmony)</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          DriveIQ-style bundle: WST zip, Capacity Reliability xlsx, revenue + FANTASTIC PDFs. Enable
-          Invoice recon files in Settings → Daily Sync, then Sync now (plugin v1.12+). Uses the prior
-          completed week (Sunday start).
+          Harmony bundle: Work Summary zip, Capacity Reliability xlsx, revenue invoice PDF, and
+          FANTASTIC invoice PDF. Week starts on Sunday (usually the prior completed week). Upload
+          manually here or use Invoice recon in the Chrome plugin.
         </p>
-        {!initialInvoiceRecon ? (
+
+        {canUpload ? (
+          <div className="mt-4 rounded-lg border border-dashed border-border bg-slate-50/80 p-4">
+            <p className="text-sm font-semibold text-navy">Upload invoice recon</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                Station
+                <input
+                  value={stationCode}
+                  onChange={(e) => setStationCode(e.target.value.toUpperCase())}
+                  placeholder="WNY2"
+                  className="w-28 rounded-lg border border-border bg-white px-3 py-2 text-sm text-navy"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                Week start (Sunday)
+                <input
+                  type="date"
+                  value={reconSunday}
+                  onChange={(e) => setReconSunday(e.target.value)}
+                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-navy"
+                />
+              </label>
+              {weekPreview ? (
+                <p className="self-end text-xs text-muted-foreground">Amazon week {weekPreview}</p>
+              ) : (
+                <p className="self-end text-xs text-amber-800">Pick a Sunday for the week start.</p>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              WST zip from Harmony · Capacity Reliability xlsx from Supplementary Reports · revenue and
+              FANTASTIC PDFs from weekly invoices.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <input
+                ref={bundleInputRef}
+                type="file"
+                multiple
+                accept=".zip,.xlsx,.xls,.pdf,application/zip,application/pdf"
+                className="hidden"
+                onChange={handleBundleSelected}
+              />
+              <button
+                type="button"
+                disabled={reconUploading}
+                onClick={() => bundleInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                <Upload className="h-4 w-4" />
+                {reconUploading ? "Uploading…" : "Upload bundle"}
+              </button>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {RECON_SLOT_ORDER.map((slot) => (
+                <li key={slot} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-navy">{SLOT_LABELS[slot]}</span>
+                  <input
+                    ref={(node) => {
+                      if (node) slotInputRefs.current[slot] = node;
+                    }}
+                    type="file"
+                    accept={
+                      slot === "wst"
+                        ? ".zip,application/zip"
+                        : slot === "capacity"
+                          ? ".xlsx,.xls"
+                          : ".pdf,application/pdf"
+                    }
+                    className="max-w-[11rem] text-xs"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void submitRecon({ [slot]: file });
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+            {reconError ? (
+              <p className="mt-3 text-sm text-destructive">{reconError}</p>
+            ) : null}
+            {reconNotice ? (
+              <p className="mt-3 text-sm text-emerald-800">{reconNotice}</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!invoiceRecon ? (
           <p className="mt-3 text-sm text-muted-foreground">No invoice recon import yet.</p>
         ) : (
           <div className="mt-3 space-y-2">
             <p className="text-sm text-navy">
-              {initialInvoiceRecon.stationCode} · {initialInvoiceRecon.weekLabel} · imported{" "}
-              {formatAppDate(initialInvoiceRecon.importedAt)}
+              {invoiceRecon.stationCode} · {invoiceRecon.weekLabel} · imported{" "}
+              {formatAppDate(invoiceRecon.importedAt)}
             </p>
-            <p className="text-sm text-muted-foreground">{initialInvoiceRecon.summary}</p>
+            <p className="text-sm text-muted-foreground">{invoiceRecon.summary}</p>
             <ul className="mt-2 space-y-1 text-sm">
               {(Object.keys(SLOT_LABELS) as Array<keyof typeof SLOT_LABELS>).map((key, index) => {
-                const slot = initialInvoiceRecon.slots[index];
+                const slot = invoiceRecon.slots[index];
                 const tone =
                   slot?.status === "ok"
                     ? "text-emerald-800"
@@ -263,14 +415,12 @@ export function RoutesVansModule({
                     <span className="min-w-[10rem] font-medium text-navy">{SLOT_LABELS[key]}</span>
                     <span className={cn("text-muted-foreground", tone)}>
                       {slot?.text || "—"}
-                      {key === "wst" &&
-                      slot?.status === "ok" &&
-                      initialInvoiceRecon.wstCaptureId ? (
+                      {key === "wst" && slot?.status === "ok" && invoiceRecon.wstCaptureId ? (
                         <>
                           {" "}
                           <a
                             className="font-medium text-teal-700 underline"
-                            href={`/api/v1/amazon-imports/captures/${initialInvoiceRecon.wstCaptureId}/download`}
+                            href={`/api/v1/amazon-imports/captures/${invoiceRecon.wstCaptureId}/download`}
                           >
                             Download zip
                           </a>

@@ -255,6 +255,25 @@ function aggregateFlags(
 export function detectPerformanceWeekFile(fileName: string, text: string): PerformanceWeekFileKind | null {
   const lower = fileName.toLowerCase();
   const head = text.slice(0, 800).toLowerCase();
+  if (
+    lower.includes("dsp_overview") ||
+    lower.includes("overview_dashboard") ||
+    (lower.includes("driver") && lower.includes("scorecard"))
+  ) {
+    return "drivers";
+  }
+  if (lower.includes("quality_rts") || (lower.includes("rts") && lower.endsWith(".csv"))) {
+    return "rts";
+  }
+  if (lower.includes("delivery_feedback") || lower.includes("customer_delivery_feedback")) {
+    return "feedback";
+  }
+  if (lower.includes("delivery_concessions") || lower.includes("dsp_delivery_concessions")) {
+    return "concessions";
+  }
+  if (lower.includes("safety_dashboard") || lower.includes("safety_dsp")) {
+    return "netradyne";
+  }
   if (lower.includes("overview") || (head.includes("overall standing") && head.includes("overall score"))) {
     return "drivers";
   }

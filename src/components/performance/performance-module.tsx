@@ -1,9 +1,10 @@
 "use client";
 
-import { Award, RefreshCw } from "lucide-react";
+import { Award, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
+import { uploadPerformanceWeekBundle } from "@/lib/amazon-performance/upload-week-files";
 import { formatAppDate } from "@/lib/format/date";
 import { SCORECARD_LINES } from "@/lib/amazon-performance/parse";
 import type { PerformanceWeekBoard } from "@/lib/amazon-performance/week-board";
@@ -106,6 +107,10 @@ export function PerformanceModule({
   const [sort, setSort] = useState<"score" | "name">("score");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [importNotice, setImportNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [weekHint, setWeekHint] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -190,6 +195,25 @@ export function PerformanceModule({
     return needle ? rows.filter((row) => row.name.toLowerCase().includes(needle)) : rows;
   }, [weekBoard, query]);
 
+  async function handleWeekFilesSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const list = event.target.files;
+    event.target.value = "";
+    if (!list?.length) return;
+
+    setUploading(true);
+    setError("");
+    setImportNotice("");
+    const { saved, failed } = await uploadPerformanceWeekBundle([...list], weekHint || null);
+    if (saved.length) {
+      setImportNotice(saved.join(" "));
+      await load();
+    }
+    if (failed.length) {
+      setError(failed.join(" "));
+    }
+    setUploading(false);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -198,24 +222,86 @@ export function PerformanceModule({
           <p className="mt-1 text-sm text-muted-foreground">
             Amazon weekly standing{tenantName ? ` for ${tenantName}` : ""}.
             {canManage
-              ? " The Chrome plugin saves the week’s scorecard and driver files."
+              ? " Upload Amazon’s weekly CSV bundle or sync the Chrome plugin."
               : " This is the latest week imported by your company."}
           </p>
+          {canManage ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Files: DSP Overview (drivers), Customer Feedback, Quality RTS, Delivery Concessions,
+              Safety Dashboard, and the weekly POD export. Optional week hint: 2025-W51 or Week 51.
+            </p>
+          ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setLoading(true);
-            void load();
-          }}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-navy hover:bg-muted"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage ? (
+            <>
+              <input
+                value={weekHint}
+                onChange={(e) => setWeekHint(e.target.value)}
+                placeholder="Week hint (optional)"
+                className="w-36 rounded-lg border border-border px-3 py-2 text-sm text-navy"
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf"
+                className="hidden"
+                onChange={(event) => void handleWeekFilesSelected(event)}
+              />
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm font-semibold text-navy disabled:opacity-60"
+              >
+                <Upload className="h-4 w-4" />
+                {uploading ? "Importing…" : "Upload weekly files"}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void load();
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-navy hover:bg-muted"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {importNotice ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {importNotice}
+        </p>
+      ) : null}
+
+      {canManage && board?.manualImports?.length ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {board.manualImports.map((item) => (
+            <div key={item.id} className="rounded-xl border border-border bg-white p-3 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {item.title}
+              </p>
+              <p className="mt-1 line-clamp-3 text-sm text-navy">{item.status}</p>
+              {item.importedAt ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Updated {formatAppDate(item.importedAt)}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading performance…</p>
@@ -224,7 +310,9 @@ export function PerformanceModule({
           <Award className="mx-auto h-8 w-8 text-orange" />
           <p className="mt-3 text-sm font-medium text-navy">No Amazon week imported yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sync the OLOG Chrome plugin while you are signed into Amazon.
+            {canManage
+              ? "Upload Amazon’s weekly performance CSVs or sync the OLOG Chrome plugin while signed into Amazon."
+              : "Your dispatcher has not imported a week yet."}
           </p>
         </div>
       ) : (

@@ -4,7 +4,7 @@ import { Download, Mail, Pencil, Plus, Search, Upload, UserX, X, FolderOpen } fr
 import { downloadEmployeeImportTemplate } from "@/lib/import/download-template";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { DriverLicenseUploads } from "@/components/employees/driver-license-uploads";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ApiClientError } from "@/lib/api/client";
 import { activationUrlForBrowser } from "@/lib/http/activation-url-client";
 import { ROLE_LABELS } from "@/lib/auth/types";
 import {
@@ -359,17 +359,12 @@ export function EmployeesModule({
 
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      setImportNotice("Please select a .csv file.");
-      return;
-    }
-
     setImporting(true);
     setImportNotice(null);
 
     try {
-      const { parseEmployeeCsvFile } = await import("@/lib/employees/parse-csv-client");
-      const { rows, fileName } = await parseEmployeeCsvFile(file);
+      const { parseEmployeeImportFile } = await import("@/lib/employees/parse-import-file");
+      const { rows, fileName } = await parseEmployeeImportFile(file);
 
       const data = await apiClient<{
         message: string;
@@ -396,7 +391,20 @@ export function EmployeesModule({
       setImportNotice(parts.join(" "));
       await refreshEmployees();
     } catch (err) {
-      setImportNotice(err instanceof Error ? err.message : "CSV import failed");
+      let message = err instanceof Error ? err.message : "Import failed";
+      if (err instanceof ApiClientError && Array.isArray(err.details)) {
+        const sample = err.details
+          .slice(0, 3)
+          .map((row) =>
+            row && typeof row === "object" && "message" in row
+              ? `Row ${(row as { rowNumber?: number }).rowNumber}: ${(row as { message: string }).message}`
+              : ""
+          )
+          .filter(Boolean)
+          .join(" ");
+        if (sample) message = `${message} ${sample}`;
+      }
+      setImportNotice(message);
     } finally {
       setImporting(false);
     }
@@ -414,6 +422,12 @@ export function EmployeesModule({
               ? `Create and manage workforce profiles${tenantName ? ` for ${tenantName}` : ""}.`
               : `Read-only team directory${tenantName ? ` for ${tenantName}` : ""}.`}
           </p>
+          {canManage && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Import roster accepts the OLOG template CSV or Amazon&apos;s associate Excel export
+              (.xlsx). Active rows need name and email; Position maps to Employee.
+            </p>
+          )}
           {!canManage && (
             <p className="mt-2 inline-flex rounded-full bg-navy/5 px-3 py-1 text-xs font-medium text-navy">
               Supervisor view — editing is restricted to Company Administrators
@@ -426,7 +440,7 @@ export function EmployeesModule({
             <input
               ref={csvInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={handleCsvSelected}
             />
@@ -445,7 +459,7 @@ export function EmployeesModule({
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange focus-visible:ring-offset-2 disabled:opacity-60"
             >
               <Upload className="h-4 w-4" />
-              {importing ? "Importing…" : "Import CSV"}
+              {importing ? "Importing…" : "Import roster"}
             </button>
             <button
               type="button"

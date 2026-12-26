@@ -1,9 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 import { AmazonPluginSync } from "@/components/compliance/amazon-plugin-sync";
 import { formatAppDate } from "@/lib/format/date";
+import {
+  isAmazonFleetRosterFile,
+  uploadAmazonFleetRoster,
+} from "@/lib/amazon-imports/upload-fleet-roster";
 import type { VansBoard } from "@/lib/amazon-imports/vans-board";
+import { ApiClientError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 type Tab = "dashboard" | "vehicles" | "checklist";
@@ -31,12 +38,19 @@ function weekLabel(weekStart: string, weekNo: number): string {
 export function VansAssetsModule({
   tenantName,
   initialBoard,
+  canUpload = false,
 }: {
   tenantName: string | null;
   initialBoard: VansBoard;
+  canUpload?: boolean;
 }) {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
   const [query, setQuery] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState("");
+  const [uploadError, setUploadError] = useState("");
   const board = initialBoard;
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -52,22 +66,81 @@ export function VansAssetsModule({
     });
   }, [board.rows, query]);
 
+  async function handleFleetFile(file: File) {
+    if (!isAmazonFleetRosterFile(file)) {
+      setUploadError("Choose Amazon VehiclesData (.xlsx) or the fleet roster CSV export.");
+      return;
+    }
+    setUploading(true);
+    setUploadError("");
+    setUploadNotice("");
+    try {
+      const saved = await uploadAmazonFleetRoster(file);
+      setUploadNotice(saved.summary || "Van roster imported.");
+      router.refresh();
+    } catch (err) {
+      let message = err instanceof Error ? err.message : "Could not import the van roster.";
+      if (err instanceof ApiClientError && typeof err.message === "string") {
+        message = err.message;
+      }
+      setUploadError(message);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-navy">Vans and assets</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The Amazon van roster{tenantName ? ` for ${tenantName}` : ""}. Sync the Chrome plugin to
-          refresh it.
-        </p>
-        {board.importedAt ? (
-          <p className="mt-2 text-sm text-navy">
-            Saved {formatAppDate(board.importedAt)}. {board.summary}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-navy">Vans and assets</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The Amazon van roster{tenantName ? ` for ${tenantName}` : ""}. Sync the Chrome plugin or
+            upload VehiclesData manually.
           </p>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">No Amazon van roster yet.</p>
-        )}
+          {board.importedAt ? (
+            <p className="mt-2 text-sm text-navy">
+              Saved {formatAppDate(board.importedAt)}. {board.summary}
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">No Amazon van roster yet.</p>
+          )}
+        </div>
+        {canUpload ? (
+          <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleFleetFile(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-sm font-semibold text-navy disabled:opacity-60"
+            >
+              <Upload className="h-4 w-4" />
+              {uploading ? "Importing…" : "Upload VehiclesData"}
+            </button>
+          </div>
+        ) : null}
       </div>
+      {uploadError ? (
+        <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {uploadError}
+        </p>
+      ) : null}
+      {uploadNotice ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {uploadNotice}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((item) => (
